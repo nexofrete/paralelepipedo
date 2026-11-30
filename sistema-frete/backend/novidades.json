@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Início Conferência agora é lido do Acompanhamento da Separação: o WMS exporta a data com o ano 0026 e sem hora; o Nexofrete corrige o ano e mostra só o dia (sem uma hora inventada)."},
         {"area": "Pedidos", "texto": "Pasta das planilhas (tela Pedidos, ⋯ Mais): salve a Timeline de pedidos e os relatórios do WMS numa pasta do servidor e o Nexofrete carrega sozinho cada planilha nova ou salva por cima, no intervalo escolhido, sem precisar escolher os arquivos. A Quantidade de Volumes (CXS) do Acompanhamento da Separação vira a Qtd. Etiquetas."},
         {"area": "Pedidos", "texto": "Carregar planilhas lê direto os CSV do WMS: Acompanhamento da Separação (situação, data de integração, separadores, início e final da separação, conferentes e fim da conferência; as linhas repetidas de cada pedido são juntadas) e Dados de Expedição (número da expedição, início com hora, fim e situação)."},
         {"area": "Pedidos", "texto": "Botão Carregar planilhas na tela Pedidos: um ou vários arquivos de uma vez (ou arrastados para a tela). A Timeline de pedidos do ERP e a planilha exportada do WMS são reconhecidas pelos títulos e gravadas na hora, sem esperar a consulta ao WMS. A planilha do WMS passa a aceitar também Separador, Conferente, Início Conferência e Fim Conferência."},

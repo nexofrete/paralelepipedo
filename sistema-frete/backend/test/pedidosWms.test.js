@@ -104,7 +104,7 @@ test('CSV do WMS: Acompanhamento da Separação (linhas repetidas, Windows-1252)
   assert.strictEqual(p.separacao_inicio, '2026-11-25 08:40:00');
   assert.strictEqual(p.separacao_fim, '2026-11-25 11:00:00');
   assert.strictEqual(p.conferencia_fim, '2026-11-25 19:57:00');
-  assert.strictEqual(p.conferencia_inicio, undefined);       // "Data Início Conf." vem quebrada (ano 0026): não é lida
+  assert.strictEqual(p.conferencia_inicio, '2026-11-25 00:00:00');   // "Data Início Conf." vem quebrada (ano 0026, sem hora): só o dia
   assert.deepStrictEqual(a.invalidos, {});
   assert.strictEqual(dataHora('25/11/0026 00:00:00'), null);
   const exp = latin1(['COD_EXPEDICAO;CARGA;PEDIDO;CLIENTE;NOME_CLIENTE;CPF_CNPJ;COD_PRODUTO;DSC_GRADE;PRODUTO;QTD_PEDIDO;QTD_ATENDIDA;LOTE;DTH_INICIO;DTH_FINALIZACAO;SITUACAO_EXPEDICAO;;',

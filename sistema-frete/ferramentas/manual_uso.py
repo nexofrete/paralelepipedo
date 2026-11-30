@@ -617,7 +617,9 @@ def parte_uso(g):
         'Separação</b> traz a Situação Wms (Status), a Data Inicial Wms (Data Integração, só o dia), o Separador e o Início e o Final da '
         'Separação, o Conferente, o Fim Conferência (Data Fim Conf.) e o fim da expedição (Data Finalizado). Ele tem uma linha para cada '
         'separador e conferente do pedido: os nomes são juntados, vale o início mais cedo e o fim mais tarde, e o "APONTAMENTO SEPARAÇÃO" '
-        'não conta como conferente. A coluna Data Início Conf. vem quebrada do WMS (ano 0026 e hora 00:00) e não é lida; Peso e Cubagem '
+        'não conta como conferente. A coluna Data Início Conf. vem quebrada do WMS (ano 0026 e hora 00:00:00 em todas as linhas): só o dia '
+        'é verdadeiro, então ela é lida com o ano corrigido (0026 vira 2026, também quando o Excel a transforma em 1926) e a tela mostra só o '
+        'dia, sem hora e sem a duração da conferência (o mesmo vale para a Data Inicial Wms, que vem só com o dia). Peso e Cubagem '
         'também não (vêm do ERP). O <b>Dados de Expedição</b> traz o número da expedição (COD_EXPEDICAO), a Data Inicial com a hora '
         '(DTH_INICIO), o fim (DTH_FINALIZACAO) e a situação; o nome do produto com ";" dentro não desloca as colunas. Uma data só com o dia '
         'não troca a mesma data já gravada com a hora.',
@@ -631,7 +633,7 @@ def parte_uso(g):
         'nem apaga os arquivos. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
-        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), o Início '
+        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), a hora do Início '
         'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
         'essas colunas.',
         'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '

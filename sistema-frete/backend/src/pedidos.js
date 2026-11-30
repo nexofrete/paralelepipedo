@@ -150,7 +150,8 @@ async function pedidos(req, q = {}) {
       lib_comercial_de: libs.get(String(r.pedido))?.email_de || libs.get(String(r.pedido))?.usuario_nome || null, tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
       conferencia_pct: w.conferencia_pct ?? null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
     });
-    r.conf_minutos = r.conf_inicio && r.conf_fim ? Math.round((Date.parse(r.conf_fim.replace(' ', 'T')) - Date.parse(r.conf_inicio.replace(' ', 'T'))) / 60000) : null;
+    // Início da conferência só com o dia (meia-noite: veio da planilha do WMS sem a hora): sem duração.
+    r.conf_minutos = r.conf_inicio && r.conf_fim && !/ 00:00$/.test(r.conf_inicio) ? Math.round((Date.parse(r.conf_fim.replace(' ', 'T')) - Date.parse(r.conf_inicio.replace(' ', 'T'))) / 60000) : null;
     r.sep_minutos = r.sep_inicio && r.sep_fim ? Math.round((Date.parse(r.sep_fim.replace(' ', 'T')) - Date.parse(r.sep_inicio.replace(' ', 'T'))) / 60000) : null;
   }
   const busca = String(q.busca || '').trim().toUpperCase();

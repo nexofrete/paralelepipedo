@@ -36,6 +36,14 @@ const texto = (v) => { if (v == null || v instanceof Date) return null; const t 
 const numeroBr = (v) => { if (v == null || v === '' || v instanceof Date) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null; let t = String(v).replace(/[%\s]/g, ''); if (!t) return null; if (/,/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return Number.isFinite(n) ? n : null; };
 // Nome de pessoa (separador, conferente): "APONTAMENTO SEPARAÇÃO" é o nome de um apontamento do WMS, não de uma pessoa.
 const pessoa = (v) => { const t = texto(v); return t && !/^APONTAMENTO\b/i.test(semAcento(t).toUpperCase()) ? t : null; };
+// "Data Início Conf." do Acompanhamento da Separação: o WMS exporta "08/05/0026 00:00:00" (ano com 00 na frente e sem a hora).
+// Só o dia é verdadeiro: lido com o ano corrigido (0026 → 2026) e à meia-noite, que a tela mostra como "só o dia".
+const diaQuebrado = (v) => {
+  // Salva no Excel, a data quebrada pode virar 08/05/1926 (ou 0026): vale o dia e o mês, no ano 20xx.
+  if (v instanceof Date && !isNaN(v) && v.getFullYear() < 1990) return `20${dois(v.getFullYear() % 100)}-${dois(v.getMonth() + 1)}-${dois(v.getDate())} 00:00:00`;
+  const m = String(v ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/00(\d{2})(?:\s+00:00(?::00)?)?$/);
+  return m ? `20${m[3]}-${dois(m[2])}-${dois(m[1])} 00:00:00` : dataHora(v);
+};
 const pedido = (v) => { const t = String(v ?? '').trim().replace(/\.0+$/, ''); return t ? t.slice(0, 50) : null; };
 
 // Coluna da planilha → campo. Nomes sem acento, sem pontuação e em minúsculas.
@@ -64,7 +72,7 @@ const COLUNAS = [
   ['conferencia_pct', ['conferencia', 'perc conferencia'], numeroBr],
   ['imprimir', ['imprimir'], simNao],
   ['conferente', ['conferente', 'responsavel conferencia', 'quem conferiu', 'nome conferente'], pessoa],
-  ['conferencia_inicio', ['inicio conferencia', 'inicio da conferencia', 'data inicio conferencia'], dataHora],
+  ['conferencia_inicio', ['inicio conferencia', 'inicio da conferencia', 'data inicio conferencia', 'data inicio conf'], diaQuebrado],
   ['conferencia_fim', ['fim conferencia', 'fim da conferencia', 'final da conferencia', 'data fim conferencia', 'data fim conf'], dataHora],
 ];
 const CAMPOS = COLUNAS.map(([c]) => c).filter((c) => c !== 'numero_pedido');

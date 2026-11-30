@@ -192,77 +192,115 @@ async function aplicarRegrasCancelamento(freteId, linha) {
   await pool.query(`UPDATE fretes SET ${campos.join(', ')} WHERE id = $${valores.length}`, valores);
 }
 
-// aoAndar(feitas, total): andamento (opcional; a barra da pasta das planilhas da tela Pedidos).
-async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null) {
-  let criados = 0;
-  let feitas = 0;
-  let aguardando = 0;
-  let atualizados = 0;
-  let pulados = 0;
-  const erros = [];
+// Uma linha da planilha: aplica na nota que já existe (pelo pedido ou pela NF) ou guarda esperando o XML da nota.
+async function importarLinha(linha) {
+  const existente = await pool.query(
+    `SELECT id FROM fretes
+      WHERE frete_principal_id IS NULL AND NOT cte_cancelado
+        AND (numero_pedido = $1 OR ($2::text IS NOT NULL AND LTRIM(numero_nf, '0') = LTRIM($2, '0')))
+      ORDER BY (numero_pedido = $1) DESC LIMIT 1`,
+    [linha.numero_pedido, linha.numero_nf ? String(linha.numero_nf) : null]);
+  let freteId;
 
-  for (const linha of linhasMapeadas) {
-    if (aoAndar && feitas % 25 === 0) aoAndar(feitas, linhasMapeadas.length);
-    feitas += 1;
-    try {
-      const existente = await pool.query(
-        `SELECT id FROM fretes
-          WHERE frete_principal_id IS NULL AND NOT cte_cancelado
-            AND (numero_pedido = $1 OR ($2::text IS NOT NULL AND LTRIM(numero_nf, '0') = LTRIM($2, '0')))
-          ORDER BY (numero_pedido = $1) DESC LIMIT 1`,
-        [linha.numero_pedido, linha.numero_nf ? String(linha.numero_nf) : null]);
-      let freteId;
-
-      if (existente.rows.length > 0) {
-        freteId = existente.rows[0].id;
-        const sets = CAMPOS_PREENCHIVEIS.map((c, i) => (MEDIDAS.includes(c)
-          ? `${c} = CASE WHEN fretes.chave_nfe IS NULL OR COALESCE(fretes.${c}, 0) = 0 THEN COALESCE($${i + 1}, fretes.${c}) ELSE fretes.${c} END`
-          : `${c} = COALESCE(fretes.${c}, $${i + 1})`));
-        const valores = CAMPOS_PREENCHIVEIS.map((c) => linha[c]);
-        valores.push(freteId);
-        // A nota pode ter chegado antes da planilha (achada pelo número da NF): fica com o número do pedido.
-        valores.push(linha.numero_pedido);
-        await pool.query(
-          `UPDATE fretes SET ${sets.join(', ')}, numero_pedido = COALESCE(fretes.numero_pedido, $${valores.length}), atualizado_em = NOW() WHERE id = $${valores.length - 1}`,
-          valores
-        );
-        // Pré-nota: a planilha mais nova enquanto a NF-e não chegou (depois, só se ainda não houver).
-        await pool.query('UPDATE fretes SET pre_nota = $1::jsonb WHERE id = $2 AND (chave_nfe IS NULL OR pre_nota IS NULL)', [preNotaDa(linha), freteId]);
-        // Itens sem medida: vale sempre o da planilha mais nova (o ERP pode ter medido os itens).
-        if (linha.itens_sem_medida != null) {
-          await pool.query('UPDATE fretes SET itens_sem_medida = $1 WHERE id = $2', [Math.round(linha.itens_sem_medida), freteId]);
-        }
-        // Status e tipo do pedido no ERP: valem os da planilha mais nova (o pedido muda de status).
-        if (linha.estatus_pedido || linha.tipo_pedido) await pool.query('UPDATE fretes SET erp_estatus_pedido = COALESCE($1, erp_estatus_pedido), erp_tipo_pedido = COALESCE($2, erp_tipo_pedido) WHERE id = $3', [linha.estatus_pedido || null, linha.tipo_pedido || null, freteId]);
-        // Tipo de expedição: vale o da planilha mais nova (o pedido pode ser antecipado depois).
-        if (linha.expedicao) await pool.query('UPDATE fretes SET expedicao = $1 WHERE id = $2 AND expedicao IS DISTINCT FROM $1', [linha.expedicao, freteId]);
-        await aplicarMapa(freteId, linha);
-        atualizados++;
-      } else {
-        // A planilha NÃO cria mais registros: o sistema acompanha notas
-        // fiscais, e a nota entra pelo XML. A linha fica guardada esperando o
-        // XML da NF-e chegar — aí os dados dela são aplicados na hora.
-        // (Pedido cancelado ou de exportação nem fica esperando.)
-        if (linha._estatus_pedido === 'C' || (linha.cidade || '').trim().toUpperCase() === 'EXTERIOR') {
-          pulados++;
-          continue;
-        }
-        await pool.query(
-          `INSERT INTO erp_pendentes (numero_pedido, numero_nf, dados) VALUES ($1, $2, $3)
-           ON CONFLICT (numero_pedido) DO UPDATE SET numero_nf = EXCLUDED.numero_nf, dados = EXCLUDED.dados, recebido_em = NOW()`,
-          [String(linha.numero_pedido), linha.numero_nf ? String(linha.numero_nf).replace(/^0+(?=\d)/, '') : null, JSON.stringify(linha)]
-        );
-        aguardando++;
-        continue;
-      }
-
-      await aplicarRegrasCancelamento(freteId, linha);
-    } catch (err) {
-      erros.push(`Pedido ${linha.numero_pedido}: ${err.message}`);
+  if (existente.rows.length > 0) {
+    freteId = existente.rows[0].id;
+    const sets = CAMPOS_PREENCHIVEIS.map((c, i) => (MEDIDAS.includes(c)
+      ? `${c} = CASE WHEN fretes.chave_nfe IS NULL OR COALESCE(fretes.${c}, 0) = 0 THEN COALESCE($${i + 1}, fretes.${c}) ELSE fretes.${c} END`
+      : `${c} = COALESCE(fretes.${c}, $${i + 1})`));
+    const valores = CAMPOS_PREENCHIVEIS.map((c) => linha[c]);
+    valores.push(freteId);
+    // A nota pode ter chegado antes da planilha (achada pelo número da NF): fica com o número do pedido.
+    valores.push(linha.numero_pedido);
+    await pool.query(
+      `UPDATE fretes SET ${sets.join(', ')}, numero_pedido = COALESCE(fretes.numero_pedido, $${valores.length}), atualizado_em = NOW() WHERE id = $${valores.length - 1}`,
+      valores
+    );
+    // Pré-nota: a planilha mais nova enquanto a NF-e não chegou (depois, só se ainda não houver).
+    await pool.query('UPDATE fretes SET pre_nota = $1::jsonb WHERE id = $2 AND (chave_nfe IS NULL OR pre_nota IS NULL)', [preNotaDa(linha), freteId]);
+    // Itens sem medida: vale sempre o da planilha mais nova (o ERP pode ter medido os itens).
+    if (linha.itens_sem_medida != null) {
+      await pool.query('UPDATE fretes SET itens_sem_medida = $1 WHERE id = $2', [Math.round(linha.itens_sem_medida), freteId]);
     }
+    // Status e tipo do pedido no ERP: valem os da planilha mais nova (o pedido muda de status).
+    if (linha.estatus_pedido || linha.tipo_pedido) await pool.query('UPDATE fretes SET erp_estatus_pedido = COALESCE($1, erp_estatus_pedido), erp_tipo_pedido = COALESCE($2, erp_tipo_pedido) WHERE id = $3', [linha.estatus_pedido || null, linha.tipo_pedido || null, freteId]);
+    // Tipo de expedição: vale o da planilha mais nova (o pedido pode ser antecipado depois).
+    if (linha.expedicao) await pool.query('UPDATE fretes SET expedicao = $1 WHERE id = $2 AND expedicao IS DISTINCT FROM $1', [linha.expedicao, freteId]);
+    await aplicarMapa(freteId, linha);
+  } else {
+    // A planilha NÃO cria mais registros: o sistema acompanha notas
+    // fiscais, e a nota entra pelo XML. A linha fica guardada esperando o
+    // XML da NF-e chegar — aí os dados dela são aplicados na hora.
+    // (Pedido cancelado ou de exportação nem fica esperando.)
+    if (linha._estatus_pedido === 'C' || (linha.cidade || '').trim().toUpperCase() === 'EXTERIOR') {
+      return { tipo: 'pulado' };
+    }
+    await pool.query(
+      `INSERT INTO erp_pendentes (numero_pedido, numero_nf, dados) VALUES ($1, $2, $3)
+       ON CONFLICT (numero_pedido) DO UPDATE SET numero_nf = EXCLUDED.numero_nf, dados = EXCLUDED.dados, recebido_em = NOW()`,
+      [String(linha.numero_pedido), linha.numero_nf ? String(linha.numero_nf).replace(/^0+(?=\d)/, '') : null, JSON.stringify(linha)]
+    );
+    return { tipo: 'aguardando' };
   }
 
-  return { total: linhasMapeadas.length, criados, atualizados, aguardando, pulados, erros };
+  await aplicarRegrasCancelamento(freteId, linha);
+  return { tipo: 'atualizado', freteId };
+}
+
+// Impressão digital da linha (o que a planilha trouxe para o pedido): igual à da última importação = nada mudou.
+const assinatura = (linha) => require('crypto').createHash('sha1').update(JSON.stringify(linha, (k, v) => (v instanceof Date ? v.toISOString() : v))).digest('base64');
+const SIMULTANEAS = 4;
+
+// aoAndar(feitas, total): andamento (opcional; a barra da pasta das planilhas da tela Pedidos).
+// forcar: aplica todas as linhas, mesmo as que não mudaram desde a última importação.
+async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null, { forcar = false } = {}) {
+  let criados = 0; let aguardando = 0; let atualizados = 0; let pulados = 0; let semMudanca = 0; let feitas = 0;
+  const erros = [];
+  // Linhas que não mudaram desde a última importação (e cuja nota ou espera ainda existe) não são aplicadas de novo:
+  // a Timeline repete quase todos os pedidos a cada exportação e cada linha custa ~10 consultas.
+  const numeros = [...new Set(linhasMapeadas.map((l) => String(l.numero_pedido)))];
+  const vistas = new Map();
+  if (!forcar && numeros.length) {
+    const { rows } = await pool.query(`SELECT v.numero_pedido, v.assinatura, v.frete_id, f.id IS NOT NULL AS frete_ok, p.numero_pedido IS NOT NULL AS pend_ok
+        FROM erp_linhas_vistas v LEFT JOIN fretes f ON f.id = v.frete_id LEFT JOIN erp_pendentes p ON p.numero_pedido = v.numero_pedido
+       WHERE v.numero_pedido = ANY($1::text[])`, [numeros]).catch(() => ({ rows: [] }));
+    rows.forEach((r) => vistas.set(r.numero_pedido, r));
+  }
+  // As linhas do mesmo pedido ficam juntas e na ordem da planilha; pedidos diferentes vão em paralelo.
+  const grupos = new Map();
+  linhasMapeadas.forEach((l) => { const k = String(l.numero_pedido); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(l); });
+  const fila = [...grupos.entries()];
+  const gravar = [];
+  const trabalhador = async () => {
+    for (let item = fila.shift(); item; item = fila.shift()) {
+      const [numero, linhas] = item;
+      const ass = assinatura(linhas);
+      const v = vistas.get(numero);
+      if (v && v.assinatura === ass && ((v.frete_id && v.frete_ok) || (!v.frete_id && v.pend_ok))) {
+        semMudanca += linhas.length; feitas += linhas.length;
+        if (aoAndar) aoAndar(feitas, linhasMapeadas.length);
+        continue;
+      }
+      let ultimo = null; let ok = true;
+      for (const linha of linhas) {
+        try {
+          const r = await importarLinha(linha);
+          if (r.tipo === 'atualizado') atualizados++; else if (r.tipo === 'aguardando') aguardando++; else pulados++;
+          ultimo = r;
+        } catch (err) { ok = false; erros.push(`Pedido ${linha.numero_pedido}: ${err.message}`); }
+        feitas += 1;
+        if (aoAndar && feitas % 25 === 0) aoAndar(feitas, linhasMapeadas.length);
+      }
+      if (ok && ultimo && ultimo.tipo !== 'pulado') gravar.push([numero, ass, ultimo.freteId || null]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(SIMULTANEAS, fila.length || 1) }, trabalhador));
+  if (gravar.length) {
+    await pool.query(`INSERT INTO erp_linhas_vistas (numero_pedido, assinatura, frete_id, visto_em)
+        SELECT * , NOW() FROM UNNEST($1::text[], $2::text[], $3::int[])
+        ON CONFLICT (numero_pedido) DO UPDATE SET assinatura = EXCLUDED.assinatura, frete_id = EXCLUDED.frete_id, visto_em = NOW()`,
+    [gravar.map((g) => g[0]), gravar.map((g) => g[1]), gravar.map((g) => g[2])]).catch((e) => console.error('[importação ERP] assinaturas:', e.message));
+  }
+  return { total: linhasMapeadas.length, criados, atualizados, aguardando, pulados, sem_mudanca: semMudanca, erros };
 }
 
 // Quando o XML da NF-e chega: aplica a linha da planilha que estava esperando
@@ -340,12 +378,14 @@ async function devolverParaAguardandoXml(simular) {
   }
 }
 
-async function importarBuffer(buffer, usuarioId, aoAndar = null) {
+async function importarBuffer(buffer, usuarioId, aoAndar = null, opcoes = {}) {
   const linhas = mapearPlanilha(buffer);
-  const resultado = await importarLinhas(linhas, usuarioId, aoAndar);
-  if (aoAndar) aoAndar(linhas.length, linhas.length, 'juntando CT-e às notas');
-  // Notas novas da planilha podem ser as de CT-e que chegaram antes: junta.
-  await require('./ctesVinculados').reconciliarCtesSoltos().catch(() => {});
+  const resultado = await importarLinhas(linhas, usuarioId, aoAndar, opcoes);
+  // Notas que mudaram podem ser as de CT-e que chegaram antes: junta (nada mudou = nada a juntar).
+  if (resultado.atualizados || resultado.criados) {
+    if (aoAndar) aoAndar(linhas.length, linhas.length, 'juntando CT-e às notas');
+    await require('./ctesVinculados').reconciliarCtesSoltos().catch(() => {});
+  }
   return resultado;
 }
 

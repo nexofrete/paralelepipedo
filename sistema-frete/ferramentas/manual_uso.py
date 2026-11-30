@@ -632,6 +632,11 @@ def parte_uso(g):
         'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
         'nem apaga os arquivos. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
+        '<b>Rapidez da Timeline</b>: a Timeline repete quase todos os pedidos a cada exportação. O Nexofrete guarda uma impressão digital '
+        'de cada pedido carregado e, nas próximas vezes, só aplica os pedidos que <b>mudaram</b> (os outros aparecem como "sem mudança"); '
+        'os que mudaram são aplicados 4 de cada vez. Num teste com 10.000 pedidos, a mesma Timeline carregada de novo levou menos de 1 '
+        'segundo (antes, 26 segundos); só a primeira carga é demorada. <b>Carregar tudo de novo</b> (na janela da pasta) aplica todos os '
+        'pedidos, mesmo os sem mudança. Vale também para a importação do ERP em Configuração.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
         'Sem a coluna Cancelado Wms (os relatórios em CSV não têm), o <b>Cancelado Wms</b> vem da situação: CANCELADO ou CANCELADA marca o pedido como cancelado no WMS.',
         'Fica faltando nesses dois relatórios só a hora do Início Conferência. Placa, motorista, % de conferência, itinerário, tipo do '

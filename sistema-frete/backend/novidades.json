@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Timeline de pedidos muito mais rápida: só os pedidos que mudaram desde a última carga são aplicados (os outros aparecem como sem mudança), 4 de cada vez. Num teste com 10.000 pedidos, carregar de novo caiu de 26 segundos para menos de 1. Carregar tudo de novo aplica todos."},
         {"area": "Pedidos", "texto": "Pasta das planilhas: barra de andamento ao ler a pasta (arquivo 1 de 3, etapa, linhas gravadas da Timeline, porcentagem e tempo)."},
         {"area": "Pedidos", "texto": "Placa, Motorista, % Conferência, Itinerário, Tipo Pedido e Imprimir saíram da tela Pedidos e do Excel (vinham só da consulta automática ao WMS, que deixa de ser usada)."},
         {"area": "Pedidos", "texto": "Planilhas do WMS sem a coluna Cancelado Wms (os relatórios em CSV): o Cancelado Wms passa a vir da situação do pedido (CANCELADO)."},

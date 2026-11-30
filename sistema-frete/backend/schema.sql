@@ -922,6 +922,13 @@ CREATE TABLE IF NOT EXISTS pedidos_config (
     usuario_nome  VARCHAR(150)
 );
 INSERT INTO pedidos_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Impressão digital da última linha da Timeline aplicada em cada pedido (src/importacaoErp.js): a linha igual não é aplicada de novo.
+CREATE TABLE IF NOT EXISTS erp_linhas_vistas (
+    numero_pedido VARCHAR(50) PRIMARY KEY,
+    assinatura    TEXT NOT NULL,
+    frete_id      INTEGER,
+    visto_em      TIMESTAMP NOT NULL DEFAULT NOW()
+);
 -- Pasta das planilhas da tela Pedidos (src/pedidosPasta.js): arquivos = { nome: "mtime:tamanho" } já carregados.
 CREATE TABLE IF NOT EXISTS pedidos_pasta (
     id              INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),

@@ -40,15 +40,15 @@ function listar(pasta) {
 }
 
 // Uma planilha: reconhece pelos títulos e carrega (mesma regra do POST /api/pedidos/planilhas).
-async function processar(buffer, nome, usuario, aoAndar = null) {
+async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false } = {}) {
   const wms = require('./pedidosWms');
   const r = { arquivo: nome };
   const tipo = wms.tipoDaPlanilha(buffer);
   if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
   if (tipo.erp) {
     if (aoAndar) aoAndar({ etapa: 'Timeline do ERP: lendo', feitas: 0, total: 0 });
-    const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null, aoAndar ? (feitas, total, etapa) => aoAndar({ etapa: etapa ? `Timeline do ERP: ${etapa}` : 'Timeline do ERP: gravando os pedidos', feitas, total }) : null);
-    r.erp = { total: e.total, criados: e.criados, atualizados: e.atualizados, aguardando: e.aguardando, erros: (e.erros || []).length };
+    const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null, aoAndar ? (feitas, total, etapa) => aoAndar({ etapa: etapa ? `Timeline do ERP: ${etapa}` : 'Timeline do ERP: gravando os pedidos que mudaram', feitas, total }) : null, { forcar });
+    r.erp = { total: e.total, criados: e.criados, atualizados: e.atualizados, aguardando: e.aguardando, sem_mudanca: e.sem_mudanca, erros: (e.erros || []).length };
     registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_erp', detalhes: `Tela Pedidos: planilha do ERP ${nome}: ${e.criados} criados, ${e.atualizados} atualizados` });
   }
   if (tipo.wms) {
@@ -58,7 +58,7 @@ async function processar(buffer, nome, usuario, aoAndar = null) {
   }
   return r;
 }
-const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : ''].filter(Boolean).join(' · ')}`);
+const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}${r.erp.sem_mudanca ? `, ${r.erp.sem_mudanca} sem mudança` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : ''].filter(Boolean).join(' · ')}`);
 
 // Olha a pasta e carrega o que mudou. todos = carrega tudo de novo (botão "Carregar tudo agora").
 async function verificar({ manual = false, todos = false } = {}) {
@@ -79,7 +79,7 @@ async function verificar({ manual = false, todos = false } = {}) {
     for (const [i, a] of lista.entries()) {
       andar({ i: i + 1, arquivo: a.nome, etapa: 'Abrindo', feitas: 0, total: 0 });
       let r;
-      try { r = await processar(fs.readFileSync(path.join(c.caminho, a.nome)), a.nome, null, andar); } catch (e) { r = { arquivo: a.nome, erro: e.message }; }
+      try { r = await processar(fs.readFileSync(path.join(c.caminho, a.nome)), a.nome, null, andar, { forcar: todos }); } catch (e) { r = { arquivo: a.nome, erro: e.message }; }
       resultados.push(r); vistos[a.nome] = a.chave;
     }
     // Esquece os que saíram da pasta.

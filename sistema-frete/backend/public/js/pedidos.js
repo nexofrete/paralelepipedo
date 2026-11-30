@@ -373,7 +373,7 @@
     const linhas = (j.resultados || []).map((x) => {
       if (x.erro) return `<span style="color:var(--vermelho);">✕ <b>${esc(x.arquivo)}</b>: ${esc(x.erro)}</span>`;
       const partes = [];
-      if (x.erp) partes.push(`ERP: ${num(x.erp.total)} linha(s), ${num(x.erp.criados)} criado(s), ${num(x.erp.atualizados)} atualizado(s)${x.erp.aguardando ? `, ${num(x.erp.aguardando)} aguardando a nota` : ''}${x.erp.erros ? `, ${num(x.erp.erros)} erro(s)` : ''}`);
+      if (x.erp) partes.push(`ERP: ${num(x.erp.total)} linha(s), ${num(x.erp.criados)} criado(s), ${num(x.erp.atualizados)} atualizado(s)${x.erp.aguardando ? `, ${num(x.erp.aguardando)} aguardando a nota` : ''}${x.erp.sem_mudanca ? `, ${num(x.erp.sem_mudanca)} sem mudança` : ''}${x.erp.erros ? `, ${num(x.erp.erros)} erro(s)` : ''}`);
       if (x.wms) {
         const inv = Object.entries(x.wms.invalidos || {}).map(([c, n]) => `${NOMES_WMS[c] || c}: ${num(n)}`);
         partes.push(`WMS: ${num(x.wms.pedidos)} pedido(s) gravados (colunas: ${(x.wms.colunas || []).map((c) => esc(c.coluna)).join(', ')})${inv.length ? ` <span style="color:var(--vermelho);">· valores fora do tipo (ficaram vazios): ${esc(inv.join(' · '))}</span>` : ''}`);

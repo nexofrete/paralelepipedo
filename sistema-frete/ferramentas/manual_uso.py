@@ -633,7 +633,7 @@ def parte_uso(g):
         'nem apaga os arquivos. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
-        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), a hora do Início '
+        'Ficam faltando nesses dois relatórios: a hora do Início '
         'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
         'essas colunas.',
         'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '
@@ -659,7 +659,7 @@ def parte_uso(g):
         'estão sem dados do WMS ou não estão finalizados, até o máximo por rodada (campo <b>Por carga (máx.)</b>, padrão 40; 0 desliga). Quem '
         'foi procurado há pouco fica para a próxima rodada (2 horas se o WMS tinha a carga, 12 horas se não tinha), e pedido FINALIZADO ou '
         'CANCELADO não é mais procurado. A mensagem da consulta diz quantos foram procurados e achados.',
-        '<b>Usuário e Data/Imp. Etq</b> vêm da <b>OS da expedição</b> no WMS (/expedicao/os/index/id/nº da expedição): no histórico da OS '
+        'Quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq) não aparecem mais na tela nem no Excel (a pedido; a consulta ao WMS ainda os guarda). Eles vêm da <b>OS da expedição</b> no WMS (/expedicao/os/index/id/nº da expedição): no histórico da OS '
         '(Data, Usuário, Mapa, Etiqueta, Andamento), a linha com o andamento <b>Etiquetas Impressas</b> (com reimpressão, a primeira); sem '
         'essa linha, as etiquetas ainda não foram impressas e o campo fica vazio. Vale para todos os pedidos daquela expedição. '
         '<b>Separador, Início da Separação e Final da Separação</b> (quem separou e o início e o fim da separação, com data e hora) vêm da tela '
@@ -707,7 +707,7 @@ def parte_uso(g):
         'à vista, sem precisar ir até o fim da lista.',
         'Duas visões (botões <b>Planilha</b> e <b>Resumida</b>; o sistema lembra a escolhida): <b>Planilha</b> mostra cada campo na sua coluna, '
         'na ordem da planilha de pedidos (Número Pedido, Situação, Observações, CNPJ, Cliente, Nome Curto, Pedido Mercus, Liberação Erp, Liberação comercial, Peso, Cubagem, '
-        'Situação Wms, Data Inicial Wms, Expedição Wms, Usuário, Data/Imp. Etq, Qtd. Etiquetas, Separador, Início da Separação, Final da Separação, Conferente, Início Conferência, Fim Conferência, Cancelado Wms, Nota '
+        'Situação Wms, Data Inicial Wms, Expedição Wms, Qtd. Etiquetas, Separador, Início da Separação, Final da Separação, Conferente, Início Conferência, Fim Conferência, Cancelado Wms, Nota '
         'Fiscal e Data de Emissão), no modelo da lista do ERP: uma linha por pedido, linhas zebradas, textos longos cortados com '
         'reticências (o texto inteiro aparece ao passar o mouse) e a linha clicada destacada em azul, com o número do pedido fixo à '
         'esquerda ao rolar para o lado; <b>Resumida</b> agrupa os campos para '
@@ -748,12 +748,11 @@ def parte_uso(g):
         ['108', 'Em separação sem separador apontado: em separação ou conferência no WMS sem o nome do separador', 'Líder do armazém: apontar o separador (sem ele não há responsável nem produtividade). Se o dado do WMS for antigo, Atualizar do WMS antes'],
         ['109', 'Liberados e integrados aguardando separação (fila): liberados pelo comercial e ainda não iniciados, pelo tempo de espera; a coluna No WMS separa os já integrados no WMS (status INTEGRADO) dos que não chegaram ao WMS', 'Armazém: priorizar a fila; pedido que não chegou ao WMS = conferir a integração do ERP com o WMS'],
         ['112', 'Pedidos parados além do limite: aguardando nota ou integrado no WMS sem separar mais de 24 h, em separação ou conferência mais de 4 h, separado sem nota mais de 8 h (Só problemas desmarcado mostra todos)', 'Reunião diária: o gargalo do dia, etapa por etapa'],
-        ['110', 'Tempo de cada etapa: liberação comercial &gt; início da separação &gt; fim &gt; etiquetas &gt; NF, com as médias e a etapa mais demorada de cada pedido', 'Gestão: onde está o gargalo (liberação até separar = falta de gente ou de prioridade; separação longa = processo; separado até NF = faturamento)'],
+        ['110', 'Tempo de cada etapa: liberação comercial &gt; início da separação &gt; fim da separação &gt; fim da conferência &gt; NF, com as médias e a etapa mais demorada de cada pedido', 'Gestão: onde está o gargalo (liberação até separar = falta de gente ou de prioridade; separação longa = processo; separado até NF = faturamento)'],
         ['111', 'Produtividade por separador: pedidos, finalizados, etiquetas, peso, tempo médio por pedido, pedidos por dia e kg por hora (clique para ver os pedidos)', 'Gestão: dimensionar a equipe, treinar e reconhecer'],
         ['116', 'Entrada x saída por dia: liberados, separados e faturados por dia e o saldo acumulado', 'Gestão: se entra mais do que sai, falta capacidade (hora extra, turno, mais separadores)'],
         ['113', 'Resumo por situação: pedidos, % , peso, valor, etiquetas, idade média e o mais antigo de cada situação (clique para ver os pedidos)', 'Panorama para a diretoria'],
         ['114', 'Pedidos com observação (agendamento, aguardando o cliente...), quem escreveu e em que situação estão', 'Comercial e atendimento'],
-        ['115', 'Etiquetas impressas por usuário (OS da expedição): pedidos, etiquetas, peso e etiquetas por dia', 'Expedição'],
     ])
     s += h2('Pré-notas fiscais (406)')
     s += lista([

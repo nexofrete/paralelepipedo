@@ -429,6 +429,8 @@ function telaRelatorios({ pagina, conteudo, P, tela, primeiro, chaveLs, periodoP
   nav.addEventListener('click', async () => {
     try {
       if (!catalogo.length) { const r = await apiFetch(`${api}?tela=${tela}`); catalogo = r.ok ? await r.json() : []; }
+      // Relatório lembrado que não existe mais (ex.: tirado do catálogo): volta para o primeiro.
+      if (catalogo.length && !catalogo.some((x) => x.numero === atual)) atual = catalogo.some((x) => x.numero === primeiro) ? primeiro : catalogo[0].numero;
       if (!catalogo.some((r) => r.numero === atual && !r.atalho)) atual = (catalogo.find((r) => !r.atalho) || {}).numero || primeiro;
       if (!montado) montar();
       await carregar();
@@ -445,7 +447,7 @@ telaRelatorios({ pagina: 'relatorios-operacionais', conteudo: 'oqConteudo', P: '
 // Relatórios de pedidos (407): a mesma lista da tela Pedidos (aberta a todos, como ela).
 const FILTROS_PEDIDOS = [
   { id: 'Cli', p: 'cliente', rot: 'Cliente (nome ou CNPJ)', ph: 'Todos' },
-  { id: 'Sep', p: 'separador', rot: 'Separador ou usuário do WMS', ph: 'Todos' },
+  { id: 'Sep', p: 'separador', rot: 'Separador ou conferente', ph: 'Todos' },
   { id: 'Ped', p: 'pedido', rot: 'Nº do pedido', ph: 'Um ou vários' },
   { id: 'Transp', p: 'transportadora', rot: 'Transportadora', ph: 'Todas', mais: true },
 ];

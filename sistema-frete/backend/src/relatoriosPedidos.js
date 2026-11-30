@@ -6,7 +6,7 @@
 //  109 Liberados aguardando separação (fila)      110 Tempo de cada etapa (ciclo do pedido)
 //  111 Produtividade por separador                112 Pedidos parados além do limite (gargalos)
 //  113 Resumo por situação                        114 Pedidos com observação
-//  115 Etiquetas impressas por usuário            116 Entrada × saída por dia (liberados, separados, faturados)
+//  116 Entrada × saída por dia (liberados, separados, faturados)
 const hojeSP = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 
 const T = 'pedidos';
@@ -36,7 +36,7 @@ module.exports = function criar() {
     const tr = norm(q.transportadora); const sep = norm(q.separador);
     const nums = String(q.pedido || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
     return r.pedidos.filter((p) => (!cli || norm(p.cliente).includes(cli) || norm(p.nome_curto).includes(cli) || (cliNum.length >= 8 && String(p.cnpj || '').includes(cliNum)))
-      && (!tr || norm(p.transportadora).includes(tr)) && (!sep || norm(p.separador).includes(sep) || norm(p.usuario).includes(sep))
+      && (!tr || norm(p.transportadora).includes(tr)) && (!sep || norm(p.separador).includes(sep) || norm(p.conferente).includes(sep))
       && (!nums.length || nums.includes(String(p.pedido))));
   }
   // Relatórios de "agora" (sem período): os pedidos dos últimos 120 dias que ainda estão na etapa.
@@ -56,7 +56,7 @@ module.exports = function criar() {
     }).sort((a, b) => (b.horas ?? -1) - (a.horas ?? -1));
     return {
       colunas: [...COL_BASE, ['situacao', 'Parado há'], ['horas', 'Horas desde a separação', 'dec'], ['sep_fim', 'Fim da separação', 'datahora'], ['separador', 'Separador'],
-        ['etiquetas_em', 'Etiquetas impressas', 'datahora'], ['qtd_etiquetas', 'Etiquetas', 'num'], ['nf', 'NF no ERP'], ['decisao', 'O que fazer'], ...COL_FIM],
+        ['qtd_etiquetas', 'Etiquetas', 'num'], ['nf', 'NF no ERP'], ['decisao', 'O que fazer'], ...COL_FIM],
       linhas,
       resumo: [['Separados sem nota', linhas.length], ['Há mais de 24 h', linhas.filter((l) => (l.horas || 0) > 24).length], ['Com NF no ERP e sem XML', linhas.filter((l) => l.nf).length],
         ['Peso parado (kg)', soma(linhas, 'peso'), 'dec'], ['Valor parado', soma(linhas, 'valor'), 'moeda'], ['Espera média (h)', media(linhas.map((l) => l.horas)), 'dec']],
@@ -75,7 +75,7 @@ module.exports = function criar() {
     }).sort((a, b) => (b.horas ?? -1) - (a.horas ?? -1));
     return {
       colunas: [...COL_BASE, ['situacao', 'Situação'], ['status_wms', 'Status no WMS'], ['inicio', 'Início', 'datahora'], ['horas', 'Horas em andamento', 'dec'],
-        ['usuario', 'Imprimiu as etiquetas'], ['etiquetas_em', 'Etiquetas impressas', 'datahora'], ['exp_wms', 'Expedição WMS'], ['wms_atualizado_em', 'Lido do WMS em', 'datahora'], ['decisao', 'O que fazer'], ...COL_FIM],
+        ['exp_wms', 'Expedição WMS'], ['wms_atualizado_em', 'Lido do WMS em', 'datahora'], ['decisao', 'O que fazer'], ...COL_FIM],
       linhas,
       resumo: [['Sem separador', linhas.length], ['Em separação', linhas.filter((l) => l.situacao === 'Em separação').length], ['Em conferência', linhas.filter((l) => l.situacao === 'Em conferência').length],
         ['Há mais de 4 h', linhas.filter((l) => (l.horas || 0) > 4).length], ['Peso (kg)', soma(linhas, 'peso'), 'dec']],
@@ -105,24 +105,24 @@ module.exports = function criar() {
   async function ciclo(req, q, de, ate) {
     const linhas = (await lista(req, q, de, ate)).filter((p) => p.situacao !== 'Cancelado').map((p) => {
       const lib = liberado(p);
-      const e1 = horas(lib, p.sep_inicio); const e2 = horas(p.sep_inicio, p.sep_fim); const e3 = horas(p.sep_fim, p.etiquetas_em);
-      const e4 = p.emissao_nf ? horas(String(p.sep_fim || p.etiquetas_em || '').slice(0, 10) || null, p.emissao_nf) : null;
+      const e1 = horas(lib, p.sep_inicio); const e2 = horas(p.sep_inicio, p.sep_fim); const e3 = horas(p.sep_fim, p.conf_fim);
+      const e4 = p.emissao_nf ? horas(String(p.conf_fim || p.sep_fim || '').slice(0, 10) || null, p.emissao_nf) : null;
       const total = horas(lib, p.emissao_nf ? `${p.emissao_nf} 12:00` : null);
-      const etapas = { 'Liberação até a separação': e1, Separação: e2, 'Separação até as etiquetas': e3 };
+      const etapas = { 'Liberação até a separação': e1, Separação: e2, 'Separação até o fim da conferência': e3 };
       const maior = Object.entries(etapas).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1])[0];
-      return { ...base(p), situacao: p.situacao, lib, sep_inicio: p.sep_inicio, sep_fim: p.sep_fim, etiquetas_em: p.etiquetas_em, emissao_nf: p.emissao_nf,
+      return { ...base(p), situacao: p.situacao, lib, sep_inicio: p.sep_inicio, sep_fim: p.sep_fim, conf_fim: p.conf_fim, emissao_nf: p.emissao_nf,
         e1, e2, e3, e4: e4 == null ? null : Math.round(e4 / 24), total_dias: total == null ? null : Math.round(total / 2.4) / 10, gargalo: maior ? maior[0] : null };
     });
     const conta = (k) => linhas.filter((l) => l.gargalo === k).length;
     return {
       colunas: [...COL_BASE, ['situacao', 'Situação'], ['lib', 'Liberado pelo comercial', 'datahora'], ['sep_inicio', 'Início separação', 'datahora'], ['sep_fim', 'Fim separação', 'datahora'],
-        ['etiquetas_em', 'Etiquetas', 'datahora'], ['emissao_nf', 'Emissão NF', 'data'], ['e1', 'Liberação → separação (h)', 'dec'], ['e2', 'Separação (h)', 'dec'],
-        ['e3', 'Separação → etiquetas (h)', 'dec'], ['e4', 'Separação → NF (dias)', 'num'], ['total_dias', 'Liberação → NF (dias)', 'dec'], ['gargalo', 'Etapa mais demorada'], ['peso', 'Peso (kg)', 'dec']],
+        ['conf_fim', 'Fim conferência', 'datahora'], ['emissao_nf', 'Emissão NF', 'data'], ['e1', 'Liberação → separação (h)', 'dec'], ['e2', 'Separação (h)', 'dec'],
+        ['e3', 'Separação → fim conferência (h)', 'dec'], ['e4', 'Conferência → NF (dias)', 'num'], ['total_dias', 'Liberação → NF (dias)', 'dec'], ['gargalo', 'Etapa mais demorada'], ['peso', 'Peso (kg)', 'dec']],
       linhas,
       resumo: [['Pedidos', linhas.length], ['Média liberação → separação (h)', media(linhas.map((l) => l.e1)), 'dec'], ['Média da separação (h)', media(linhas.map((l) => l.e2)), 'dec'],
-        ['Média separação → etiquetas (h)', media(linhas.map((l) => l.e3)), 'dec'], ['Média separação → NF (dias)', media(linhas.map((l) => l.e4)), 'dec'],
+        ['Média separação → fim conferência (h)', media(linhas.map((l) => l.e3)), 'dec'], ['Média conferência → NF (dias)', media(linhas.map((l) => l.e4)), 'dec'],
         ['Média liberação → NF (dias)', media(linhas.map((l) => l.total_dias)), 'dec'],
-        ['Gargalo mais comum', ['Liberação até a separação', 'Separação', 'Separação até as etiquetas'].sort((a, b) => conta(b) - conta(a))[0] || '—']],
+        ['Gargalo mais comum', ['Liberação até a separação', 'Separação', 'Separação até o fim da conferência'].sort((a, b) => conta(b) - conta(a))[0] || '—']],
     };
   }
 
@@ -215,28 +215,6 @@ module.exports = function criar() {
     };
   }
 
-  // 115 ---------------------------------------------------------------------------------------------------------------
-  async function etiquetas(req, q, de, ate) {
-    const ls = (await lista(req, q, de, ate)).filter((p) => p.usuario && p.etiquetas_em);
-    const g = new Map();
-    for (const p of ls) {
-      const x = g.get(p.usuario) || { grupo: p.usuario, pedidos: 0, etiquetas: 0, peso: 0, dias: new Set() };
-      x.pedidos += 1; x.etiquetas += Number(p.qtd_etiquetas) || 0; x.peso += Number(p.peso) || 0; x.dias.add(p.etiquetas_em.slice(0, 10)); g.set(p.usuario, x);
-    }
-    const linhas = [...g.values()].map((x) => ({ grupo: x.grupo, pedidos: x.pedidos, etiquetas: x.etiquetas, peso: Math.round(x.peso * 10) / 10, dias: x.dias.size,
-      por_dia: x.dias.size ? Math.round((x.etiquetas / x.dias.size) * 10) / 10 : null })).sort((a, b) => b.etiquetas - a.etiquetas);
-    return {
-      colunas: [['grupo', 'Usuário'], ['pedidos', 'Pedidos', 'num'], ['etiquetas', 'Etiquetas', 'num'], ['peso', 'Peso (kg)', 'dec'], ['dias', 'Dias', 'num'], ['por_dia', 'Etiquetas por dia', 'dec']],
-      linhas, agrupado: true,
-      resumo: [['Usuários', linhas.length], ['Pedidos com etiqueta', ls.length], ['Etiquetas', soma(linhas, 'etiquetas')]],
-    };
-  }
-  async function etiquetasDetalhe(req, q, de, ate, valor) {
-    const ls = (await lista(req, q, de, ate)).filter((p) => p.usuario === valor && p.etiquetas_em);
-    return { colunas: [...COL_BASE, ['situacao', 'Situação'], ['etiquetas_em', 'Impressas em', 'datahora'], ['qtd_etiquetas', 'Etiquetas', 'num'], ['separador', 'Separador'], ['peso', 'Peso (kg)', 'dec']],
-      linhas: ls.map((p) => ({ ...base(p), situacao: p.situacao, etiquetas_em: p.etiquetas_em, qtd_etiquetas: p.qtd_etiquetas, separador: p.separador })) };
-  }
-
   // 116 ---------------------------------------------------------------------------------------------------------------
   async function porDia(req, q, de, ate) {
     // Pedidos de até 30 dias antes do período (os liberados antes podem ser separados/faturados dentro dele).
@@ -273,7 +251,7 @@ module.exports = function criar() {
     112: { titulo: 'Pedidos parados além do limite', grupo: G1, tela: T, semPeriodo: true, rodar: parados,
       desc: 'Cada pedido em aberto pela etapa em que está e há quanto tempo: aguardando ou integrado no WMS sem separar acima de 24 h, em separação ou conferência acima de 4 h, separado sem nota acima de 8 h.' },
     110: { titulo: 'Tempo de cada etapa (ciclo do pedido)', grupo: G2, tela: T, rodar: ciclo,
-      desc: 'Da liberação comercial à nota fiscal: horas até começar a separar, tempo de separação, até imprimir as etiquetas e dias até a NF; as médias mostram onde está o gargalo.' },
+      desc: 'Da liberação comercial à nota fiscal: horas até começar a separar, tempo de separação, até o fim da conferência e dias até a NF; as médias mostram onde está o gargalo.' },
     111: { titulo: 'Produtividade por separador', grupo: G2, tela: T, rodar: produtividade, detalhe: produtividadeDetalhe,
       desc: 'Pedidos, etiquetas, peso e tempo médio de separação de cada separador no período (clique para ver os pedidos). Ajuda a dimensionar a equipe e a treinar.' },
     116: { titulo: 'Entrada × saída por dia', grupo: G2, tela: T, rodar: porDia, detalhe: porDiaDetalhe,
@@ -282,8 +260,6 @@ module.exports = function criar() {
       desc: 'Quantos pedidos (peso e valor) há em cada situação, a idade média e o mais antigo. Clique na situação para ver os pedidos.' },
     114: { titulo: 'Pedidos com observação', grupo: G3, tela: T, rodar: comObservacao,
       desc: 'Pedidos com observação (agendamento, aguardando cliente, retirar...), quem escreveu e em que situação estão.' },
-    115: { titulo: 'Etiquetas impressas por usuário', grupo: G3, tela: T, rodar: etiquetas, detalhe: etiquetasDetalhe,
-      desc: 'Quem imprimiu as etiquetas no WMS (OS da expedição): pedidos, etiquetas e peso por usuário no período.' },
   };
 };
 module.exports.horas = horas;

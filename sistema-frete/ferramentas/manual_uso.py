@@ -613,6 +613,17 @@ def parte_uso(g):
         'dados do WMS de todos os pedidos de uma vez, sem esperar a consulta ao WMS. Uma planilha que tenha as duas coisas é lida das duas '
         'formas; uma que não seja nenhuma das duas é recusada com o motivo. O resultado de cada arquivo aparece embaixo da barra. Usando só '
         'planilhas, pause a consulta automática em <b>⋯ Mais › Pausar integração</b>.',
+        'Os dois relatórios que o WMS exporta em CSV são lidos direto (separados por ";", com ou sem acento): o <b>Acompanhamento da '
+        'Separação</b> traz a Situação Wms (Status), a Data Inicial Wms (Data Integração, só o dia), o Separador e o Início e o Final da '
+        'Separação, o Conferente, o Fim Conferência (Data Fim Conf.) e o fim da expedição (Data Finalizado). Ele tem uma linha para cada '
+        'separador e conferente do pedido: os nomes são juntados, vale o início mais cedo e o fim mais tarde, e o "APONTAMENTO SEPARAÇÃO" '
+        'não conta como conferente. A coluna Data Início Conf. vem quebrada do WMS (ano 0026 e hora 00:00) e não é lida; Peso e Cubagem '
+        'também não (vêm do ERP). O <b>Dados de Expedição</b> traz o número da expedição (COD_EXPEDICAO), a Data Inicial com a hora '
+        '(DTH_INICIO), o fim (DTH_FINALIZACAO) e a situação; o nome do produto com ";" dentro não desloca as colunas. Uma data só com o dia '
+        'não troca a mesma data já gravada com a hora.',
+        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), a Qtd. Etiquetas, o Início '
+        'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
+        'essas colunas.',
         'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '
         'exportada do WMS com a coluna "Número Pedido" e as colunas "Status/WMS", "Data Inicial", "Usuário", "Data/Imp. Etq", '
         '"Qtd. Etiquetas", "Data Início", "Data Finalização", "Cancelado Wms", "Separador", "Conferente", "Início Conferência" e "Fim Conferência" (também com os nomes da tela: "Situação Wms", "Data Inicial Wms", "Início da Separação", "Final da Separação", "Liberação Erp"; as outras colunas são ignoradas; "Liberação" e "Expedição", '

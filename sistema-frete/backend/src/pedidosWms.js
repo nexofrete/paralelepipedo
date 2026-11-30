@@ -22,6 +22,8 @@ function dataHora(v) {
   }
   const t = String(v).trim();
   let m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  // Ano impossível ("08/05/0026 00:00:00" do relatório Acompanhamento da Separação): não é data.
+  if (m && m[3].length === 4 && Number(m[3]) < 1990) return null;
   if (m) { const ano = m[3].length === 2 ? `20${m[3]}` : m[3]; return `${ano}-${dois(m[2])}-${dois(m[1])} ${dois(m[4] || 0)}:${m[5] || '00'}:${m[6] || '00'}`; }
   m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
   if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}`;
@@ -32,44 +34,90 @@ const simNao = (v) => { const t = semAcento(v); if (!t) return null; if (['s', '
 const texto = (v) => { if (v == null || v instanceof Date) return null; const t = String(v).trim(); return t ? t.slice(0, 120) : null; };
 // Número brasileiro: "0,419", "1.234,5", "12%" (ou número do Excel).
 const numeroBr = (v) => { if (v == null || v === '' || v instanceof Date) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null; let t = String(v).replace(/[%\s]/g, ''); if (!t) return null; if (/,/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return Number.isFinite(n) ? n : null; };
+// Nome de pessoa (separador, conferente): "APONTAMENTO SEPARAÇÃO" é o nome de um apontamento do WMS, não de uma pessoa.
+const pessoa = (v) => { const t = texto(v); return t && !/^APONTAMENTO\b/i.test(semAcento(t).toUpperCase()) ? t : null; };
 const pedido = (v) => { const t = String(v ?? '').trim().replace(/\.0+$/, ''); return t ? t.slice(0, 50) : null; };
 
 // Coluna da planilha → campo. Nomes sem acento, sem pontuação e em minúsculas.
 const COLUNAS = [
   // No WMS (Imperium) a Carga é o número do pedido do ERP.
-  ['numero_pedido', ['numero pedido', 'nr pedido', 'pedido', 'n pedido', 'num pedido', 'cargas', 'carga', 'cod carga externo'], pedido],
-  ['status', ['status wms', 'status', 'situacao wms'], texto],
-  ['data_inicial', ['data inicial', 'data inicial wms'], dataHora],
+  ['numero_pedido', ['numero pedido', 'numero do pedido', 'nr pedido', 'pedido', 'n pedido', 'num pedido', 'cargas', 'carga', 'numero da carga', 'cod carga externo'], pedido],
+  ['status', ['status wms', 'status', 'situacao wms', 'situacao expedicao'], texto],
+  ['data_inicial', ['data inicial', 'data inicial wms', 'data integracao', 'dth inicio'], dataHora],
   ['usuario', ['usuario'], texto],
-  ['separador', ['separador', 'responsavel separacao', 'quem separou'], texto],
+  ['separador', ['separador', 'responsavel separacao', 'quem separou', 'nome separador'], pessoa],
   ['etiquetas_impressas_em', ['data imp etq', 'data impressao etiqueta', 'impressao etiquetas', 'data etiqueta'], dataHora],
   ['qtd_etiquetas', ['qtd etiquetas', 'quantidade etiquetas', 'qtde etiquetas'], inteiro],
-  ['separacao_inicio', ['data inicio', 'inicio separacao', 'inicio da separacao'], dataHora],
-  ['separacao_fim', ['data finalizacao', 'fim separacao', 'data fim', 'final da separacao', 'fim da separacao'], dataHora],
+  ['separacao_inicio', ['data inicio', 'inicio separacao', 'inicio da separacao', 'data inicio sep'], dataHora],
+  ['separacao_fim', ['data finalizacao', 'fim separacao', 'data fim', 'final da separacao', 'fim da separacao', 'data fim sep'], dataHora],
   ['cancelado', ['cancelado wms', 'cancelado'], simNao],
   ['liberacao', ['liberacao haila leticia', 'liberacao', 'liberacao erp'], dataHora],
   ['expedicao', ['expedicao', 'expedicao wms'], texto],
   // Tela Expedição Mercadorias do WMS (consulta automática ou o Exportar dela).
-  ['expedicao_numero', ['numero da expedicao', 'numero expedicao', 'n expedicao wms', 'no expedicao wms', 'n expedicao'], texto],
+  ['expedicao_numero', ['numero da expedicao', 'numero expedicao', 'n expedicao wms', 'no expedicao wms', 'n expedicao', 'cod expedicao'], texto],
   ['tipo_pedido', ['tipo pedido'], texto],
   ['placa', ['placa'], texto],
   ['motorista', ['motorista'], texto],
   ['itinerario', ['itinerarios', 'itinerario'], texto],
-  ['expedicao_fim', ['data final'], dataHora],
+  ['expedicao_fim', ['data final', 'data finalizado', 'dth finalizacao'], dataHora],
   ['conferencia_pct', ['conferencia', 'perc conferencia'], numeroBr],
   ['imprimir', ['imprimir'], simNao],
-  ['conferente', ['conferente', 'responsavel conferencia', 'quem conferiu'], texto],
+  ['conferente', ['conferente', 'responsavel conferencia', 'quem conferiu', 'nome conferente'], pessoa],
   ['conferencia_inicio', ['inicio conferencia', 'inicio da conferencia', 'data inicio conferencia'], dataHora],
-  ['conferencia_fim', ['fim conferencia', 'fim da conferencia', 'final da conferencia', 'data fim conferencia'], dataHora],
+  ['conferencia_fim', ['fim conferencia', 'fim da conferencia', 'final da conferencia', 'data fim conferencia', 'data fim conf'], dataHora],
 ];
 const CAMPOS = COLUNAS.map(([c]) => c).filter((c) => c !== 'numero_pedido');
 
+// CSV exportado do WMS: ";" sem aspas, em Windows-1252 (ou UTF-8). Um texto com ";" dentro (o nome do produto no "Dados de
+// Expedição") empurra as colunas: as colunas depois da coluna de texto mais à direita que transborda (PRODUTO, DESCRIÇÃO...)
+// são lidas da direita para a esquerda.
+const ehCsv = (b) => !(b[0] === 0x50 && b[1] === 0x4b) && !(b[0] === 0xd0 && b[1] === 0xcf);
+function textoDoArquivo(b) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b).replace(/^\uFEFF/, ''); } catch { return new TextDecoder('windows-1252').decode(b); }
+}
+function lerCsv(buffer, maxLinhas = Infinity) {
+  const txt = textoDoArquivo(buffer);
+  const sep = (txt.split(/\r?\n/)[0].match(/;/g) || []).length >= (txt.split(/\r?\n/)[0].match(/,/g) || []).length ? ';' : ',';
+  const todas = txt.split(/\r?\n/).slice(0, maxLinhas === Infinity ? undefined : maxLinhas + 1).map((l) => l.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, '$1')));
+  const tirarVazias = (a) => { const x = [...a]; while (x.length && x[x.length - 1] === '') x.pop(); return x; };
+  const cab = tirarVazias(todas[0] || []);
+  const iTexto = cab.map(semAcento).reduce((k, h, i) => (/^(produto|dsc produto|descricao|nome produto|observacao)$/.test(h) ? i : k), -1);
+  const linhas = [];
+  for (const bruta of todas.slice(1)) {
+    let c = tirarVazias(bruta);
+    if (!c.length) continue;
+    if (c.length > cab.length && iTexto >= 0) {
+      const extra = c.length - cab.length;
+      c = [...c.slice(0, iTexto), c.slice(iTexto, iTexto + extra + 1).join(';'), ...c.slice(iTexto + extra + 1)];
+    }
+    const o = {}; cab.forEach((h, i) => { o[h] = c[i] ?? null; }); linhas.push(o);
+  }
+  return { cab, linhas };
+}
+function lerTabela(buffer, maxLinhas) {
+  if (ehCsv(buffer)) return lerCsv(buffer, maxLinhas);
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true, ...(maxLinhas ? { sheetRows: maxLinhas + 1 } : {}) });
+  const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true });
+  return { cab: linhas.length ? Object.keys(linhas[0]) : (XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0] || []), linhas };
+}
+// Mais de uma linha do mesmo pedido (Acompanhamento da Separação: uma linha por separador × conferente; Dados de Expedição: uma
+// por produto): os nomes juntos, o início mais cedo, o fim mais tarde e, nos outros campos, o primeiro preenchido.
+const NOMES_JUNTOS = new Set(['separador', 'conferente']);
+const MAIS_CEDO = new Set(['data_inicial', 'separacao_inicio', 'conferencia_inicio', 'etiquetas_impressas_em', 'liberacao']);
+const MAIS_TARDE = new Set(['separacao_fim', 'conferencia_fim', 'expedicao_fim']);
+function juntar(a, b) {
+  for (const [k, v] of Object.entries(b)) {
+    if (v == null) continue;
+    if (a[k] == null) { a[k] = v; continue; }
+    if (NOMES_JUNTOS.has(k)) { const n = [...new Set([...String(a[k]).split(', '), v])]; a[k] = n.join(', ').slice(0, 200); } else if (MAIS_CEDO.has(k)) { if (v < a[k]) a[k] = v; } else if (MAIS_TARDE.has(k)) { if (v > a[k]) a[k] = v; }
+  }
+  return a;
+}
+
 // Lê a planilha: devolve as linhas por pedido e o que não deu para ler (valor que não é do tipo da coluna).
 function lerPlanilha(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
-  const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true });
+  const { cab, linhas } = lerTabela(buffer);
   if (!linhas.length) throw Object.assign(new Error('A planilha está vazia.'), { status: 400 });
-  const cab = Object.keys(linhas[0]);
   const achar = (nomes) => cab.find((h) => nomes.includes(semAcento(h)));
   const mapa = COLUNAS.map(([campo, nomes, conv]) => ({ campo, col: achar(nomes), conv })).filter((m) => m.col);
   // Exportar da tela do WMS: "Cargas" é o pedido e "Expedição" é o número da expedição (não o tipo do ERP).
@@ -85,9 +133,9 @@ function lerPlanilha(buffer) {
       const bruto = l[col];
       o[campo] = conv(bruto);
       if (bruto != null && String(bruto).trim() !== '') preenchidos[campo] = (preenchidos[campo] || 0) + 1;
-      if (o[campo] == null && bruto != null && String(bruto).trim() !== '' && campo !== 'numero_pedido') invalidos[campo] = (invalidos[campo] || 0) + 1;
+      if (o[campo] == null && bruto != null && String(bruto).trim() !== '' && campo !== 'numero_pedido' && conv !== pessoa) invalidos[campo] = (invalidos[campo] || 0) + 1;
     }
-    if (o.numero_pedido) porPedido.set(o.numero_pedido, o);
+    if (o.numero_pedido) porPedido.set(o.numero_pedido, porPedido.has(o.numero_pedido) ? juntar(porPedido.get(o.numero_pedido), o) : o);
   }
   // Coluna em que a maioria dos valores não é do tipo dela (ex.: "Qtd. Etiquetas" com datas): as colunas estão
   // deslocadas e as outras também podem estar trocadas sem dar para perceber. Não grava nada.
@@ -111,7 +159,10 @@ async function gravar(linhas, origem = 'planilha') {
   const { rowCount } = await pool.query(
     `INSERT INTO pedidos_wms (numero_pedido, ${CAMPOS.join(', ')}, origem, atualizado_em)
      SELECT *, $${CAMPOS.length + 2}::text, NOW() FROM UNNEST($1::text[], ${CAMPOS.map((c, i) => `$${i + 2}::${tipos[c]}[]`).join(', ')})
-     ON CONFLICT (numero_pedido) DO UPDATE SET ${CAMPOS.map((c) => `${c} = COALESCE(EXCLUDED.${c}, pedidos_wms.${c})`).join(', ')},
+     ON CONFLICT (numero_pedido) DO UPDATE SET ${CAMPOS.map((c) => (tipos[c] === 'timestamp'
+    // Data sem hora (ex.: "Data Integração") não troca a mesma data já gravada com hora (ex.: DTH_INICIO do Dados de Expedição).
+    ? `${c} = CASE WHEN EXCLUDED.${c}::time = '00:00' AND EXCLUDED.${c}::date = pedidos_wms.${c}::date THEN pedidos_wms.${c} ELSE COALESCE(EXCLUDED.${c}, pedidos_wms.${c}) END`
+    : `${c} = COALESCE(EXCLUDED.${c}, pedidos_wms.${c})`)).join(', ')},
        origem = EXCLUDED.origem, atualizado_em = NOW()`, params);
   return rowCount;
 }
@@ -121,8 +172,7 @@ const SO_DO_WMS = new Set(['status', 'data_inicial', 'usuario', 'separador', 'et
   'expedicao_numero', 'placa', 'motorista', 'itinerario', 'expedicao_fim', 'conferencia_pct', 'imprimir', 'conferente', 'conferencia_inicio', 'conferencia_fim']);
 // Que planilha é: 'erp' (Timeline de pedidos: NR_PEDIDO), 'wms' (Número Pedido/Cargas e colunas do WMS) ou as duas coisas.
 function tipoDaPlanilha(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', sheetRows: 2 });
-  const cab = (XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0] || []).map(semAcento);
+  const cab = lerTabela(buffer, 2).cab.map(semAcento);
   const erp = cab.includes('nr pedido');
   const wms = COLUNAS.some(([campo, nomes]) => SO_DO_WMS.has(campo) && cab.some((h) => nomes.includes(h)));
   return { erp, wms };
@@ -134,4 +184,4 @@ async function importar(buffer) {
   return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos };
 }
 
-module.exports = { dataHora, numeroBr, lerPlanilha, gravar, importar, tipoDaPlanilha, COLUNAS };
+module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, gravar, importar, tipoDaPlanilha, COLUNAS };

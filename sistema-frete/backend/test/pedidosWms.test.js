@@ -88,3 +88,28 @@ test('Carregar planilhas: reconhece a Timeline do ERP e a planilha do WMS pelos 
   assert.strictEqual(r.linhas[0].conferente, 'FULANO');
   assert.strictEqual(r.linhas[0].conferencia_fim, '2026-11-29 10:30:00');
 });
+
+test('CSV do WMS: Acompanhamento da Separação (linhas repetidas, Windows-1252) e Dados de Expedição (";" no produto)', () => {
+  const { lerPlanilha, dataHora } = require('../src/pedidosWms');
+  const latin1 = (t) => Buffer.from(t, 'latin1');
+  const acomp = latin1(['Número do Pedido;Número da Carga;Data Integração;Data Inicio Sep.;Data Fim Sep.;Nome Separador;Data Início Conf.;Data Fim Conf.;Nome Conferente;Data Finalizado;Quantidade de Volumes (CXS);Quantidade Itens (Produtos);Peso;Cubagem;Status',
+    '900001;900001;23/11/2026;25/11/2026 08:42;25/11/2026 10:32;FULANO UM;25/11/0026 00:00:00;25/11/2026 19:57;APONTAMENTO SEPARAÇÃO;25/11/2026 19:57;10;2;1.234.5;.5;FINALIZADO',
+    '900001;900001;23/11/2026;25/11/2026 08:40;25/11/2026 11:00;FULANO DOIS;25/11/0026 00:00:00;25/11/2026 19:57;CICRANA CONFERENTE;25/11/2026 19:57;10;2;1.234.5;.5;FINALIZADO',
+    ';;;;;;;;;;;;;;', ''].join('\r\n'));
+  const a = lerPlanilha(acomp);
+  assert.strictEqual(a.linhas.length, 1);
+  const p = a.linhas[0];
+  assert.strictEqual(p.separador, 'FULANO UM, FULANO DOIS');
+  assert.strictEqual(p.conferente, 'CICRANA CONFERENTE');   // "APONTAMENTO SEPARAÇÃO" não é pessoa
+  assert.strictEqual(p.separacao_inicio, '2026-11-25 08:40:00');
+  assert.strictEqual(p.separacao_fim, '2026-11-25 11:00:00');
+  assert.strictEqual(p.conferencia_fim, '2026-11-25 19:57:00');
+  assert.strictEqual(p.conferencia_inicio, undefined);       // "Data Início Conf." vem quebrada (ano 0026): não é lida
+  assert.deepStrictEqual(a.invalidos, {});
+  assert.strictEqual(dataHora('25/11/0026 00:00:00'), null);
+  const exp = latin1(['COD_EXPEDICAO;CARGA;PEDIDO;CLIENTE;NOME_CLIENTE;CPF_CNPJ;COD_PRODUTO;DSC_GRADE;PRODUTO;QTD_PEDIDO;QTD_ATENDIDA;LOTE;DTH_INICIO;DTH_FINALIZACAO;SITUACAO_EXPEDICAO;;',
+    '81557;900002;900002;1;CLIENTE X;1;CX1;UNICA;BANDEJA DE MADEIRA;36;36;-;16/10/2026 12:35;21/10/2026 09:11;FINALIZADO;;',
+    '81557;900002;900002;1;CLIENTE X;1;CX2;UNICA;BANDEJA; MATERIAL: BAMBU; TAMANHO: 30X17;48;48;-;16/10/2026 12:35;21/10/2026 09:11;FINALIZADO'].join('\r\n'));
+  const e = lerPlanilha(exp).linhas[0];
+  assert.deepStrictEqual(e, { numero_pedido: '900002', status: 'FINALIZADO', data_inicial: '2026-10-16 12:35:00', expedicao_numero: '81557', expedicao_fim: '2026-10-21 09:11:00' });
+});

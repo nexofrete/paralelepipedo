@@ -213,6 +213,7 @@
           <span class="pd-periodo" title="Período (data do pedido)"><input type="date" id="pdDe" value="${esc(d.de)}"><span>até</span><input type="date" id="pdAte" value="${esc(d.ate)}"></span>
           <span class="pd-visao" title="Planilha: cada campo numa coluna. Resumida: campos agrupados.">
             <button class="${visao === 'planilha' ? 'ativo' : ''}" data-pd-visao="planilha">▦ Planilha</button><button class="${visao === 'resumida' ? 'ativo' : ''}" data-pd-visao="resumida">☰ Resumida</button></span>
+          ${pode ? '<button class="btn btn-primario pd-btn" id="pdPlanilhas" title="Timeline de pedidos do ERP e/ou planilha exportada do WMS (um ou vários arquivos; também dá para arrastar os arquivos para a tela). Cada arquivo é reconhecido pelos títulos das colunas.">⬆ Carregar planilhas</button>' : ''}
           ${pode ? '<button class="btn btn-secundario pd-btn" id="pdWmsAgora" title="Procura no WMS só os pedidos da lista (período, situação e busca da tela)">⟳ Atualizar do WMS</button>' : ''}
           <button class="btn btn-secundario pd-btn" id="pdExcel" title="Todos os pedidos da lista, com todas as colunas">⬇ Excel</button>
           ${pode || admin ? `<div class="pd-mais"><button class="btn btn-secundario pd-btn" id="pdMaisBtn" title="Mais ações">⋯ Mais</button>
@@ -225,7 +226,7 @@
               ${pode ? '<button id="pdFiltroErp" title="Quais status e tipos do ERP aparecem nesta tela">🔎 Filtro de status do ERP</button>' : ''}
               ${admin ? '<button id="pdWmsCfg" title="Endereço, usuário e senha do WMS, consulta automática e testes">⚙ Ligação com o WMS</button>' : ''}
             </div></div>` : ''}
-          ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv" class="oculto">' : ''}
+          ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv" multiple class="oculto">' : ''}
         </div>
       </div>
       <div class="pd-info"><span>${filtroTxt}</span><span id="pdWmsSit"></span></div>
@@ -341,23 +342,43 @@
     cont.querySelectorAll('[data-pd-obs]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); editarObs(a.dataset.pdObs, a.dataset.valor).catch(erro); }));
     cont.querySelectorAll('[data-pd-libcom]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); editarLibCom(a.dataset.pdLibcom, a.dataset.valor).catch(erro); }));
     $('pdWms')?.addEventListener('click', () => $('pdWmsArq').click());
-    $('pdWmsArq')?.addEventListener('change', async (e) => {
-      const arq = e.target.files[0]; if (!arq) return;
-      const res = $('pdWmsRes'); res.textContent = 'Lendo a planilha do WMS...';
-      const fd = new FormData(); fd.append('arquivo', arq);
-      try {
-        const r2 = await apiFetch('/api/pedidos/wms', { method: 'POST', body: fd });
-        const j = await r2.json().catch(() => ({}));
-        if (!r2.ok) throw new Error(j.erro || 'Erro ao importar a planilha do WMS.');
-        const NOMES = { status: 'Situação Wms', data_inicial: 'Data Inicial Wms', usuario: 'Usuário', etiquetas_impressas_em: 'Data/Imp. Etq', qtd_etiquetas: 'Qtd. Etiquetas', separacao_inicio: 'Início da Separação',
-          separacao_fim: 'Final da Separação', cancelado: 'Cancelado Wms', liberacao: 'Liberação Erp', expedicao: 'Expedição Wms' };
-        const inv = Object.entries(j.invalidos || {}).map(([c, n]) => `${NOMES[c] || c}: ${num(n)}`);
-        await desenharPedidos();
-        $('pdWmsRes').innerHTML = `<span style="color:var(--verde);">✓</span> ${num(j.pedidos)} pedido(s) do WMS gravados (${num(j.total)} linhas). Colunas lidas: ${(j.colunas || []).map((c) => esc(c.coluna)).join(', ')}.`
-          + (inv.length ? `<br><span style="color:var(--vermelho);">Valores que não são do tipo da coluna (ficaram vazios): ${esc(inv.join(' · '))}. Confira se as colunas da planilha não estão deslocadas.</span>` : '');
-      } catch (err) { res.innerHTML = `<span style="color:var(--vermelho);">${esc(err.message)}</span>`; } finally { e.target.value = ''; }
-    });
+    $('pdPlanilhas')?.addEventListener('click', () => $('pdWmsArq').click());
+    $('pdWmsArq')?.addEventListener('change', (e) => { const arqs = [...e.target.files]; e.target.value = ''; carregarPlanilhas(arqs).catch(erro); });
   }
+
+  // "Carregar planilhas": Timeline de pedidos do ERP e/ou planilha do WMS, um ou vários arquivos (botão ou arrastando para a tela).
+  const NOMES_WMS = { status: 'Situação Wms', data_inicial: 'Data Inicial Wms', usuario: 'Usuário', etiquetas_impressas_em: 'Data/Imp. Etq', qtd_etiquetas: 'Qtd. Etiquetas', separacao_inicio: 'Início da Separação',
+    separacao_fim: 'Final da Separação', cancelado: 'Cancelado Wms', liberacao: 'Liberação Erp', expedicao: 'Expedição Wms', conferente: 'Conferente', conferencia_inicio: 'Início Conferência', conferencia_fim: 'Fim Conferência' };
+  async function carregarPlanilhas(arqs) {
+    arqs = arqs.filter((a) => /\.(xlsx|xls|csv)$/i.test(a.name));
+    if (!arqs.length) { mostrarAlerta('Escolha planilhas .xlsx, .xls ou .csv.', { tipo: 'erro' }); return; }
+    const res = $('pdWmsRes');
+    if (res) res.textContent = `Lendo ${arqs.length > 1 ? `${arqs.length} planilhas` : 'a planilha'}...`;
+    const fd = new FormData(); arqs.slice(0, 10).forEach((a) => fd.append('arquivos', a));
+    const r2 = await apiFetch('/api/pedidos/planilhas', { method: 'POST', body: fd });
+    const j = await r2.json().catch(() => ({}));
+    if (!r2.ok) { if (res) res.innerHTML = `<span style="color:var(--vermelho);">${esc(j.erro || 'Erro ao carregar as planilhas.')}</span>`; return; }
+    await desenharPedidos();
+    const linhas = (j.resultados || []).map((x) => {
+      if (x.erro) return `<span style="color:var(--vermelho);">✕ <b>${esc(x.arquivo)}</b>: ${esc(x.erro)}</span>`;
+      const partes = [];
+      if (x.erp) partes.push(`ERP: ${num(x.erp.total)} linha(s), ${num(x.erp.criados)} criado(s), ${num(x.erp.atualizados)} atualizado(s)${x.erp.aguardando ? `, ${num(x.erp.aguardando)} aguardando a nota` : ''}${x.erp.erros ? `, ${num(x.erp.erros)} erro(s)` : ''}`);
+      if (x.wms) {
+        const inv = Object.entries(x.wms.invalidos || {}).map(([c, n]) => `${NOMES_WMS[c] || c}: ${num(n)}`);
+        partes.push(`WMS: ${num(x.wms.pedidos)} pedido(s) gravados (colunas: ${(x.wms.colunas || []).map((c) => esc(c.coluna)).join(', ')})${inv.length ? ` <span style="color:var(--vermelho);">· valores fora do tipo (ficaram vazios): ${esc(inv.join(' · '))}</span>` : ''}`);
+      }
+      return `<span style="color:var(--verde);">✓</span> <b>${esc(x.arquivo)}</b> — ${partes.join(' · ')}`;
+    });
+    const r3 = $('pdWmsRes'); if (r3) r3.innerHTML = linhas.join('<br>');
+  }
+  // Arrastar as planilhas para a tela Pedidos.
+  cont.addEventListener('dragover', (e) => { if (aba !== 'pedidos' || !podeImportar() || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); cont.classList.add('pd-soltar'); });
+  cont.addEventListener('dragleave', (e) => { if (!cont.contains(e.relatedTarget)) cont.classList.remove('pd-soltar'); });
+  cont.addEventListener('drop', (e) => {
+    cont.classList.remove('pd-soltar');
+    if (aba !== 'pedidos' || !podeImportar() || !e.dataTransfer?.files?.length) return;
+    e.preventDefault(); carregarPlanilhas([...e.dataTransfer.files]).catch(erro);
+  });
 
   // ---------- Ligação com o WMS (administrador): cadastro e diagnóstico da conexão (src/wms.js) ----------
   async function abrirWms() {

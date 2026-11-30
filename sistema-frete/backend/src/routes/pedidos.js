@@ -48,4 +48,30 @@ router.post('/wms', autenticar, permitir('pode_editar_registros'), upload.single
   registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'importar_wms', detalhes: `Importou a planilha do WMS: ${r.pedidos} pedido(s)` });
   return r;
 }));
+// POST /api/pedidos/planilhas — "Carregar planilhas" da tela Pedidos: um ou vários arquivos; cada um é reconhecido pelos
+// títulos: Timeline de pedidos do ERP (NR_PEDIDO) e/ou planilha do WMS (Número Pedido ou Cargas com colunas do WMS).
+router.post('/planilhas', autenticar, permitir('pode_editar_registros'), upload.array('arquivos', 10), rota(async (req) => {
+  if (!req.files?.length) throw Object.assign(new Error('Nenhum arquivo enviado.'), { status: 400 });
+  const wms = require('../pedidosWms');
+  const resultados = [];
+  for (const f of req.files) {
+    const nome = String(f.originalname || '').slice(0, 200);
+    const r = { arquivo: nome };
+    try {
+      const tipo = wms.tipoDaPlanilha(f.buffer);
+      if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
+      if (tipo.erp) {
+        const e = await require('../importacaoErp').importarBuffer(f.buffer, req.usuario.id);
+        r.erp = { total: e.total, criados: e.criados, atualizados: e.atualizados, aguardando: e.aguardando, erros: (e.erros || []).length };
+        registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'importar_erp', detalhes: `Tela Pedidos: planilha do ERP ${nome}: ${e.criados} criados, ${e.atualizados} atualizados` });
+      }
+      if (tipo.wms) {
+        r.wms = await wms.importar(f.buffer);
+        registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'importar_wms', detalhes: `Tela Pedidos: planilha do WMS ${nome}: ${r.wms.pedidos} pedido(s)` });
+      }
+    } catch (e) { r.erro = e.message; }
+    resultados.push(r);
+  }
+  return { resultados };
+}));
 module.exports = router;

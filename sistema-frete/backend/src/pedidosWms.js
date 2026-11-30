@@ -58,6 +58,9 @@ const COLUNAS = [
   ['expedicao_fim', ['data final'], dataHora],
   ['conferencia_pct', ['conferencia', 'perc conferencia'], numeroBr],
   ['imprimir', ['imprimir'], simNao],
+  ['conferente', ['conferente', 'responsavel conferencia', 'quem conferiu'], texto],
+  ['conferencia_inicio', ['inicio conferencia', 'inicio da conferencia', 'data inicio conferencia'], dataHora],
+  ['conferencia_fim', ['fim conferencia', 'fim da conferencia', 'final da conferencia', 'data fim conferencia'], dataHora],
 ];
 const CAMPOS = COLUNAS.map(([c]) => c).filter((c) => c !== 'numero_pedido');
 
@@ -102,7 +105,8 @@ async function gravar(linhas, origem = 'planilha') {
   const arr = (c) => linhas.map((l) => l[c] ?? null);
   const tipos = { status: 'text', data_inicial: 'timestamp', usuario: 'text', etiquetas_impressas_em: 'timestamp', qtd_etiquetas: 'int', separacao_inicio: 'timestamp',
     separacao_fim: 'timestamp', cancelado: 'boolean', liberacao: 'timestamp', expedicao: 'text', expedicao_numero: 'text', tipo_pedido: 'text', placa: 'text',
-    motorista: 'text', itinerario: 'text', expedicao_fim: 'timestamp', conferencia_pct: 'numeric', imprimir: 'boolean', separador: 'text' };
+    motorista: 'text', itinerario: 'text', expedicao_fim: 'timestamp', conferencia_pct: 'numeric', imprimir: 'boolean', separador: 'text',
+    conferente: 'text', conferencia_inicio: 'timestamp', conferencia_fim: 'timestamp' };
   const params = [arr('numero_pedido'), ...CAMPOS.map(arr), origem];
   const { rowCount } = await pool.query(
     `INSERT INTO pedidos_wms (numero_pedido, ${CAMPOS.join(', ')}, origem, atualizado_em)
@@ -112,10 +116,22 @@ async function gravar(linhas, origem = 'planilha') {
   return rowCount;
 }
 
+// Colunas que só existem em planilha do WMS (a Timeline do ERP também tem Expedição e Liberação, que não contam).
+const SO_DO_WMS = new Set(['status', 'data_inicial', 'usuario', 'separador', 'etiquetas_impressas_em', 'qtd_etiquetas', 'separacao_inicio', 'separacao_fim', 'cancelado',
+  'expedicao_numero', 'placa', 'motorista', 'itinerario', 'expedicao_fim', 'conferencia_pct', 'imprimir', 'conferente', 'conferencia_inicio', 'conferencia_fim']);
+// Que planilha é: 'erp' (Timeline de pedidos: NR_PEDIDO), 'wms' (Número Pedido/Cargas e colunas do WMS) ou as duas coisas.
+function tipoDaPlanilha(buffer) {
+  const wb = XLSX.read(buffer, { type: 'buffer', sheetRows: 2 });
+  const cab = (XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0] || []).map(semAcento);
+  const erp = cab.includes('nr pedido');
+  const wms = COLUNAS.some(([campo, nomes]) => SO_DO_WMS.has(campo) && cab.some((h) => nomes.includes(h)));
+  return { erp, wms };
+}
+
 async function importar(buffer) {
   const r = lerPlanilha(buffer);
   const gravados = await gravar(r.linhas);
   return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos };
 }
 
-module.exports = { dataHora, numeroBr, lerPlanilha, gravar, importar, COLUNAS };
+module.exports = { dataHora, numeroBr, lerPlanilha, gravar, importar, tipoDaPlanilha, COLUNAS };

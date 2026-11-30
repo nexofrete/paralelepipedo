@@ -2362,3 +2362,6 @@ html.menu-recolhido .barra-lateral:not(:hover) .rodape-menu #btnSair { margin-le
 .pd-chip-lib.ativo { background: #d97706; border-color: #d97706; border-style: solid; color: #fff; }
 .pd-th-filtro { cursor: pointer; user-select: none; }
 .pd-th-filtro:hover, .pd-th-filtro.ativo { color: #d97706; }
+
+/* Pedidos: arrastando planilhas para a tela. */
+#pdConteudo.pd-soltar { outline: 2px dashed var(--azul, #3b82f6); outline-offset: 4px; border-radius: 10px; }

@@ -606,9 +606,16 @@ def parte_uso(g):
         'Da planilha do ERP (Timeline de pedidos) vêm o pedido, o CNPJ, o cliente, o nome curto (NM_CURTO), o Pedido Mercus, a liberação '
         '(DT_PEDIDO_LIBERADO), o peso, a cubagem, a expedição (EXPEDICAO), a nota e a emissão.',
         '<b>Do WMS</b> vêm o status, a data inicial, o usuário, a data e a quantidade de etiquetas, o início e o fim da separação e o '
-        'cancelamento. Enquanto não houver ligação direta com o WMS, use <b>⋯ Mais › Importar planilha do WMS</b> (quem edita registros): uma planilha '
+        'cancelamento.',
+        '<b>Carregar planilhas</b> (botão azul no alto da tela, quem edita registros): o jeito mais rápido de atualizar a tela. Escolha um ou '
+        'vários arquivos (até 10) ou arraste-os para a tela: cada um é reconhecido pelos títulos das colunas. A <b>Timeline de pedidos</b> do '
+        'ERP (coluna NR_PEDIDO) entra como na importação do ERP; a <b>planilha do WMS</b> (Número Pedido ou Cargas, com colunas do WMS) grava os '
+        'dados do WMS de todos os pedidos de uma vez, sem esperar a consulta ao WMS. Uma planilha que tenha as duas coisas é lida das duas '
+        'formas; uma que não seja nenhuma das duas é recusada com o motivo. O resultado de cada arquivo aparece embaixo da barra. Usando só '
+        'planilhas, pause a consulta automática em <b>⋯ Mais › Pausar integração</b>.',
+        'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '
         'exportada do WMS com a coluna "Número Pedido" e as colunas "Status/WMS", "Data Inicial", "Usuário", "Data/Imp. Etq", '
-        '"Qtd. Etiquetas", "Data Início", "Data Finalização" e "Cancelado Wms" (também com os nomes da tela: "Situação Wms", "Data Inicial Wms", "Início da Separação", "Final da Separação", "Liberação Erp"; as outras colunas são ignoradas; "Liberação" e "Expedição", '
+        '"Qtd. Etiquetas", "Data Início", "Data Finalização", "Cancelado Wms", "Separador", "Conferente", "Início Conferência" e "Fim Conferência" (também com os nomes da tela: "Situação Wms", "Data Inicial Wms", "Início da Separação", "Final da Separação", "Liberação Erp"; as outras colunas são ignoradas; "Liberação" e "Expedição", '
         'se vierem preenchidas, valem mais que as do ERP). Célula vazia não apaga o que já estava.',
         'Se a maioria dos valores de uma coluna não for do tipo dela (por exemplo, datas em "Qtd. Etiquetas"), a planilha é <b>recusada '
         'sem gravar nada</b>: é sinal de colunas deslocadas. Valores estranhos isolados ficam vazios e são avisados.',

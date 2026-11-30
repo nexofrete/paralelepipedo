@@ -76,3 +76,15 @@ test('filtro da tela Pedidos pelo status/tipo do ERP', () => {
   assert.strictEqual(passaFiltro({ ...cfg, tipos: [] }, 'A', 'X'), true, 'tipo vazio aceita qualquer');
   assert.strictEqual(passaFiltro({ ...cfg, filtrar: false }, null, null), true);
 });
+
+test('Carregar planilhas: reconhece a Timeline do ERP e a planilha do WMS pelos títulos', () => {
+  const XLSX = require('xlsx');
+  const { tipoDaPlanilha, lerPlanilha } = require('../src/pedidosWms');
+  const buf = (linhas) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), 'P'); return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }); };
+  assert.deepStrictEqual(tipoDaPlanilha(buf([['NR_PEDIDO', 'NM_CLIENTE', 'EXPEDICAO'], ['1', 'X', 'EXPEDICAO']])), { erp: true, wms: false });
+  assert.deepStrictEqual(tipoDaPlanilha(buf([['Número Pedido', 'Situação Wms', 'Conferente'], ['1', 'INTEGRADO', 'FULANO']])), { erp: false, wms: true });
+  assert.deepStrictEqual(tipoDaPlanilha(buf([['Produto', 'Preço'], ['X', 1]])), { erp: false, wms: false });
+  const r = lerPlanilha(buf([['Número Pedido', 'Conferente', 'Início Conferência', 'Fim Conferência'], ['77', 'FULANO', '29/11/2026 10:10', '29/11/2026 10:30']]));
+  assert.strictEqual(r.linhas[0].conferente, 'FULANO');
+  assert.strictEqual(r.linhas[0].conferencia_fim, '2026-11-29 10:30:00');
+});

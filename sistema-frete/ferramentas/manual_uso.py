@@ -634,9 +634,8 @@ def parte_uso(g):
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
         'Sem a coluna Cancelado Wms (os relatórios em CSV não têm), o <b>Cancelado Wms</b> vem da situação: CANCELADO ou CANCELADA marca o pedido como cancelado no WMS.',
-        'Ficam faltando nesses dois relatórios: a hora do Início '
-        'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
-        'essas colunas.',
+        'Fica faltando nesses dois relatórios só a hora do Início Conferência. Placa, motorista, % de conferência, itinerário, tipo do '
+        'pedido e Imprimir (que só a consulta ao WMS trazia) não aparecem mais na tela nem no Excel.',
         'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '
         'exportada do WMS com a coluna "Número Pedido" e as colunas "Status/WMS", "Data Inicial", "Usuário", "Data/Imp. Etq", '
         '"Qtd. Etiquetas", "Data Início", "Data Finalização", "Cancelado Wms", "Separador", "Conferente", "Início Conferência" e "Fim Conferência" (também com os nomes da tela: "Situação Wms", "Data Inicial Wms", "Início da Separação", "Final da Separação", "Liberação Erp"; as outras colunas são ignoradas; "Liberação" e "Expedição", '
@@ -712,7 +711,7 @@ def parte_uso(g):
         'Fiscal e Data de Emissão), no modelo da lista do ERP: uma linha por pedido, linhas zebradas, textos longos cortados com '
         'reticências (o texto inteiro aparece ao passar o mouse) e a linha clicada destacada em azul, com o número do pedido fixo à '
         'esquerda ao rolar para o lado; <b>Resumida</b> agrupa os campos para '
-        'caber na tela (etiquetas e separação na mesma coluna, placa e motorista embaixo do status).',
+        'caber na tela (etiquetas, separação e conferência na mesma coluna).',
         '<b>Observações</b>: anotação livre de cada pedido (ex.: "pedido agendando", "cliente vai retirar"), até 500 caracteres, também em '
         'pedido que ainda não tem nota. O lápis abre a janela de edição, com atalhos para as anotações mais comuns (Pedido agendando, '
         'Entrega agendada, Aguardando pagamento, Aguardando o cliente, Cliente vai retirar, Pedido bloqueado, Faturar junto com outro '

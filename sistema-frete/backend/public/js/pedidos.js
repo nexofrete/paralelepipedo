@@ -82,7 +82,7 @@
         <td style="max-width:220px; min-width:200px; white-space:normal;">${esc(p.cliente || '—')}${fraco([p.nome_curto, cnpjF(p.cnpj)].filter(Boolean).map(esc).join(' · ') || '&nbsp;')}</td>
         <td style="white-space:nowrap;">${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}${fraco(esc(p.expedicao || '—'))}${p.lib_comercial || podeImportar() ? fraco(`comercial: ${libCom(p)}`) : ''}</td>
         <td style="white-space:nowrap;">${num(p.peso, 1)} kg${fraco(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}</td>
-        <td>${esc(p.status_wms || '—')}${buscarWms(p)}${p.conferencia_pct != null ? ` <small>${num(p.conferencia_pct, 0)}% conf.</small>` : ''}${p.data_inicial || p.exp_wms ? fraco([p.exp_wms ? `exp. ${esc(p.exp_wms)}` : '', p.data_inicial ? `desde ${dhDia(p.data_inicial)}` : ''].filter(Boolean).join(' · ')) : ''}${p.placa || p.motorista ? fraco(`🚚 ${[p.placa, p.motorista].filter(Boolean).map(esc).join(' · ')}`) : ''}${p.cancelado_wms ? '<br><span class="oc-sit cancelado">cancelado no WMS</span>' : ''}</td>
+        <td>${esc(p.status_wms || '—')}${buscarWms(p)}${p.data_inicial || p.exp_wms ? fraco([p.exp_wms ? `exp. ${esc(p.exp_wms)}` : '', p.data_inicial ? `desde ${dhDia(p.data_inicial)}` : ''].filter(Boolean).join(' · ')) : ''}${p.cancelado_wms ? '<br><span class="oc-sit cancelado">cancelado no WMS</span>' : ''}</td>
         <td style="white-space:nowrap;">${[
           p.qtd_etiquetas != null ? `${num(p.qtd_etiquetas)} etq.` : '',
           p.sep_inicio ? `separação ${dh(p.sep_inicio)}${p.sep_fim ? ` → ${String(p.sep_fim).slice(11, 16)}${p.sep_minutos != null ? ` (${duracao(p.sep_minutos)})` : ''}` : ' (em andamento)'}${p.separador ? ` · 👤 ${esc(p.separador)}` : ''}` : (p.separador ? `separador ${esc(p.separador)}` : ''),
@@ -104,7 +104,7 @@
         ${nw(esc(p.nome_curto || '—'))}${nw(esc(p.pedido_cliente || '—'))}
         ${nw(`${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}`)}${nw(libCom(p))}
         ${nw(p.peso == null ? '—' : `${num(p.peso, 1)} kg`)}${nw(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}
-        ${nw(`${esc(p.status_wms || '—')}${p.conferencia_pct != null ? ` <small>${num(p.conferencia_pct, 0)}%</small>` : ''}${buscarWms(p)}`)}${nw(dhDia(p.data_inicial))}${nw(esc(p.expedicao || '—'))}
+        ${nw(`${esc(p.status_wms || '—')}${buscarWms(p)}`)}${nw(dhDia(p.data_inicial))}${nw(esc(p.expedicao || '—'))}
         ${nw(p.qtd_etiquetas == null ? '—' : num(p.qtd_etiquetas))}${nw(esc(p.separador || '—'))}${nw(dh(p.sep_inicio))}${nw(dh(p.sep_fim))}${nw(esc(p.conferente || '—'))}${nw(dhDia(p.conf_inicio))}${nw(dh(p.conf_fim))}
         ${nw(p.tem_wms ? (p.cancelado_wms ? '<span class="oc-sit cancelado">S</span>' : 'N') : '—')}
         ${nw(p.id && p.nf ? `<a href="#" data-pd-nota="${p.id}">${esc(p.nf)}</a>` : esc(p.nf || '—'))}${nw(dia(p.emissao_nf))}</tr>`).join('')
@@ -262,11 +262,11 @@
     $('pdExcel').addEventListener('click', () => {
       window.exportarExcel?.(`pedidos-${d.de}-a-${d.ate}`, [{ nome: 'Pedidos', colunas: ['Número Pedido', 'CNPJ', 'Cliente', 'Nome Curto', 'Pedido Mercus', 'Liberação Erp', 'Liberação comercial', 'Peso (kg)', 'Cubagem (m³)',
         'Situação Wms', 'Data Inicial Wms', 'Expedição Wms', 'Qtd. Etiquetas', 'Separador', 'Início da Separação', 'Final da Separação', 'Conferente', 'Início Conferência', 'Fim Conferência', 'Cancelado Wms', 'Nota Fiscal', 'Data de Emissão',
-        'Situação', 'Observações', 'Destino', 'Transportadora', 'CT-e', 'Nº Expedição WMS', 'Tipo Pedido', 'Placa', 'Motorista', 'Itinerário', 'Data Final (WMS)', '% Conferência', 'Imprimir'],
+        'Situação', 'Observações', 'Destino', 'Transportadora', 'CT-e', 'Nº Expedição WMS', 'Data Final (WMS)'],
       linhas: ultimaLista.map((p) => [p.pedido, cnpjF(p.cnpj), p.cliente || '', p.nome_curto || '', p.pedido_cliente || '', dh(p.liberado_em || p.data_pedido).replace('—', ''), dh(p.lib_comercial).replace('—', ''), p.peso, p.cubagem,
         p.status_wms || '', dhDia(p.data_inicial).replace('—', ''), p.expedicao || '', p.qtd_etiquetas, p.separador || '', dh(p.sep_inicio).replace('—', ''),
         dh(p.sep_fim).replace('—', ''), p.conferente || '', dhDia(p.conf_inicio).replace('—', ''), dh(p.conf_fim).replace('—', ''), p.cancelado_wms ? 'S' : (p.tem_wms ? 'N' : ''), p.nf || '', p.emissao_nf ? dia(p.emissao_nf) : '', p.situacao, p.obs || '', p.destino || '', p.transportadora || '', p.numero_cte || '',
-        p.exp_wms || '', p.tipo_pedido || '', p.placa || '', p.motorista || '', p.itinerario || '', dh(p.exp_fim).replace('—', ''), p.conferencia_pct, p.imprimir == null ? '' : (p.imprimir ? 'SIM' : 'NÃO')])}]).catch(erro);
+        p.exp_wms || '', dh(p.exp_fim).replace('—', '')])}]).catch(erro);
     });
     $('pdWmsCfg')?.addEventListener('click', () => abrirWms().catch(erro));
     $('pdPasta')?.addEventListener('click', () => abrirPasta().catch(erro));

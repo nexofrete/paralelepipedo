@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Placa, Motorista, % Conferência, Itinerário, Tipo Pedido e Imprimir saíram da tela Pedidos e do Excel (vinham só da consulta automática ao WMS, que deixa de ser usada)."},
         {"area": "Pedidos", "texto": "Planilhas do WMS sem a coluna Cancelado Wms (os relatórios em CSV): o Cancelado Wms passa a vir da situação do pedido (CANCELADO)."},
         {"area": "Pedidos", "texto": "Colunas Usuário e Data/Imp. Etq (quem imprimiu as etiquetas) saíram da tela Pedidos, do Excel e dos relatórios; o relatório 115 (etiquetas por usuário) foi tirado e o 110 mede agora a etapa até o fim da conferência."},
         {"area": "Pedidos", "texto": "Início Conferência agora é lido do Acompanhamento da Separação: o WMS exporta a data com o ano 0026 e sem hora; o Nexofrete corrige o ano e mostra só o dia (sem uma hora inventada)."},

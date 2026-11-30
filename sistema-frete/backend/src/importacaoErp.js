@@ -192,14 +192,18 @@ async function aplicarRegrasCancelamento(freteId, linha) {
   await pool.query(`UPDATE fretes SET ${campos.join(', ')} WHERE id = $${valores.length}`, valores);
 }
 
-async function importarLinhas(linhasMapeadas, usuarioId) {
+// aoAndar(feitas, total): andamento (opcional; a barra da pasta das planilhas da tela Pedidos).
+async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null) {
   let criados = 0;
+  let feitas = 0;
   let aguardando = 0;
   let atualizados = 0;
   let pulados = 0;
   const erros = [];
 
   for (const linha of linhasMapeadas) {
+    if (aoAndar && feitas % 25 === 0) aoAndar(feitas, linhasMapeadas.length);
+    feitas += 1;
     try {
       const existente = await pool.query(
         `SELECT id FROM fretes
@@ -336,9 +340,10 @@ async function devolverParaAguardandoXml(simular) {
   }
 }
 
-async function importarBuffer(buffer, usuarioId) {
+async function importarBuffer(buffer, usuarioId, aoAndar = null) {
   const linhas = mapearPlanilha(buffer);
-  const resultado = await importarLinhas(linhas, usuarioId);
+  const resultado = await importarLinhas(linhas, usuarioId, aoAndar);
+  if (aoAndar) aoAndar(linhas.length, linhas.length, 'juntando CT-e às notas');
   // Notas novas da planilha podem ser as de CT-e que chegaram antes: junta.
   await require('./ctesVinculados').reconciliarCtesSoltos().catch(() => {});
   return resultado;

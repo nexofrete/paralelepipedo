@@ -9,6 +9,9 @@ const pool = require('./db');
 const { registrar } = require('./auditoria');
 
 let rodando = false;
+// Andamento da leitura da pasta (para a barra da janela): arquivo i de n, etapa e linhas feitas do arquivo.
+let andamento = { rodando: false };
+const andar = (x) => { andamento = { ...andamento, ...x, em: Date.now() }; };
 const EXT = /\.(xlsx|xls|csv)$/i;
 
 async function config() {
@@ -37,17 +40,19 @@ function listar(pasta) {
 }
 
 // Uma planilha: reconhece pelos títulos e carrega (mesma regra do POST /api/pedidos/planilhas).
-async function processar(buffer, nome, usuario) {
+async function processar(buffer, nome, usuario, aoAndar = null) {
   const wms = require('./pedidosWms');
   const r = { arquivo: nome };
   const tipo = wms.tipoDaPlanilha(buffer);
   if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
   if (tipo.erp) {
-    const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null);
+    if (aoAndar) aoAndar({ etapa: 'Timeline do ERP: lendo', feitas: 0, total: 0 });
+    const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null, aoAndar ? (feitas, total, etapa) => aoAndar({ etapa: etapa ? `Timeline do ERP: ${etapa}` : 'Timeline do ERP: gravando os pedidos', feitas, total }) : null);
     r.erp = { total: e.total, criados: e.criados, atualizados: e.atualizados, aguardando: e.aguardando, erros: (e.erros || []).length };
     registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_erp', detalhes: `Tela Pedidos: planilha do ERP ${nome}: ${e.criados} criados, ${e.atualizados} atualizados` });
   }
   if (tipo.wms) {
+    if (aoAndar) aoAndar({ etapa: 'WMS: lendo e gravando', feitas: 0, total: 0 });
     r.wms = await wms.importar(buffer);
     registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_wms', detalhes: `Tela Pedidos: planilha do WMS ${nome}: ${r.wms.pedidos} pedido(s)` });
   }
@@ -62,6 +67,7 @@ async function verificar({ manual = false, todos = false } = {}) {
   if (!manual && !c.ativo) return { desligado: true };
   if (!c.caminho) throw Object.assign(new Error('Configure a pasta primeiro.'), { status: 400 });
   rodando = true;
+  andamento = { rodando: true, inicio: Date.now(), i: 0, n: 0, arquivo: null, etapa: 'Lendo a pasta', feitas: 0, total: 0 };
   const vistos = { ...(c.arquivos || {}) };
   const resultados = [];
   try {
@@ -69,9 +75,11 @@ async function verificar({ manual = false, todos = false } = {}) {
     // A Timeline do ERP primeiro (cria os pedidos), depois as do WMS.
     const lista = arquivos.filter((a) => todos || vistos[a.nome] !== a.chave).filter((a) => !a.recente)
       .sort((a, b) => Number(!/timeline|pedido/i.test(a.nome)) - Number(!/timeline|pedido/i.test(b.nome)));
-    for (const a of lista) {
+    andar({ n: lista.length });
+    for (const [i, a] of lista.entries()) {
+      andar({ i: i + 1, arquivo: a.nome, etapa: 'Abrindo', feitas: 0, total: 0 });
       let r;
-      try { r = await processar(fs.readFileSync(path.join(c.caminho, a.nome)), a.nome, null); } catch (e) { r = { arquivo: a.nome, erro: e.message }; }
+      try { r = await processar(fs.readFileSync(path.join(c.caminho, a.nome)), a.nome, null, andar); } catch (e) { r = { arquivo: a.nome, erro: e.message }; }
       resultados.push(r); vistos[a.nome] = a.chave;
     }
     // Esquece os que saíram da pasta.
@@ -83,7 +91,7 @@ async function verificar({ manual = false, todos = false } = {}) {
   } catch (e) {
     await pool.query(`UPDATE pedidos_pasta SET ultima_em = NOW(), ultima_status = 'erro', ultima_mensagem = $1 WHERE id = 1`, [e.message.slice(0, 2000)]);
     throw Object.assign(e, { status: e.status || 400 });
-  } finally { rodando = false; }
+  } finally { rodando = false; andamento = { rodando: false }; }
 }
 
 // A cada minuto vê se já passou o intervalo desde a última verificação.
@@ -97,4 +105,4 @@ function agendar() {
   });
 }
 
-module.exports = { config, salvarConfig, verificar, processar, listar, agendar };
+module.exports = { config, salvarConfig, verificar, processar, listar, agendar, andamento: () => andamento };

@@ -67,5 +67,6 @@ router.put('/pasta', autenticar, apenasAdminPasta, rota(async (req) => {
   registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'config_pedidos', detalhes: r.ativo ? `Pasta das planilhas de pedidos: ${r.caminho} a cada ${r.intervalo_min} min` : 'Pasta das planilhas de pedidos desligada' });
   return r;
 }));
+router.get('/pasta/andamento', autenticar, permitir('pode_editar_registros'), rota(() => require('../pedidosPasta').andamento()));
 router.post('/pasta/verificar', autenticar, permitir('pode_editar_registros'), rota((req) => require('../pedidosPasta').verificar({ manual: true, todos: !!req.body?.todos })));
 module.exports = router;

@@ -422,14 +422,29 @@
         <button class="btn btn-secundario" id="ppTodos" style="width:auto;" title="Carrega de novo todas as planilhas da pasta, mesmo as que não mudaram">Carregar tudo de novo</button>
         <button class="btn btn-secundario" id="ppVerificar" style="width:auto;">Verificar agora</button>
         ${admin ? '<button class="btn btn-primario" id="ppSalvar" style="width:auto;">Salvar</button>' : ''}</div>`;
+    // Barra de andamento: arquivo i de n e, dentro dele, as linhas já gravadas (a Timeline do ERP é a mais demorada).
+    const barra = (a) => {
+      const pArq = a.n ? (a.i - 1 + (a.total ? Math.min(1, a.feitas / a.total) : 0.5)) / a.n : 0;
+      const pct = Math.max(3, Math.min(100, Math.round(pArq * 100)));
+      const seg = Math.round((Date.now() - (a.inicio || Date.now())) / 1000);
+      return `<div class="pp-barra"><div style="width:${pct}%;"></div></div>
+        <div style="display:flex; justify-content:space-between; gap:10px; margin-top:4px;"><span>${a.n ? `Arquivo <b>${a.i}</b> de <b>${a.n}</b>: ${esc(a.arquivo || '')}` : esc(a.etapa || 'Lendo a pasta')}</span><span>${pct}% · ${seg}s</span></div>
+        ${a.n ? `<div style="color:var(--texto-fraco);">${esc(a.etapa || '')}${a.total ? ` — ${num(a.feitas)} de ${num(a.total)} linhas` : ''}</div>` : ''}`;
+    };
     const rodar = async (todos) => {
-      $('ppUltima').textContent = 'Lendo a pasta...';
+      $('ppUltima').innerHTML = barra({ etapa: 'Lendo a pasta', inicio: Date.now() });
+      ['ppVerificar', 'ppTodos'].forEach((id) => { if ($(id)) $(id).disabled = true; });
+      const t = setInterval(async () => {
+        try { const a = await pedir('/pasta/andamento'); if (a.rodando && $('ppUltima')) $('ppUltima').innerHTML = barra(a); } catch (e) { /* segue esperando */ }
+      }, 700);
       try {
         const r = await pedir('/pasta/verificar', json({ todos }));
         if (r.ocupado) { $('ppUltima').textContent = 'A pasta já está sendo lida; tente de novo em instantes.'; return; }
         $('ppUltima').innerHTML = esc(r.mensagem || '').split(' | ').join('<br>');
         await desenharPedidos();
-      } catch (e) { $('ppUltima').innerHTML = `<span style="color:var(--vermelho);">${esc(e.message)}</span>`; }
+      } catch (e) { $('ppUltima').innerHTML = `<span style="color:var(--vermelho);">${esc(e.message)}</span>`; } finally {
+        clearInterval(t); ['ppVerificar', 'ppTodos'].forEach((id) => { if ($(id)) $(id).disabled = false; });
+      }
     };
     $('ppVerificar').addEventListener('click', () => rodar(false));
     $('ppTodos').addEventListener('click', () => rodar(true));

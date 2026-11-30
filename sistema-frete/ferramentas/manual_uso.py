@@ -630,7 +630,7 @@ def parte_uso(g):
         'enxerga (\\\\servidor\\compartilhada\\Pedidos). O administrador informa o caminho, o intervalo e liga; quem edita registros '
         'pode usar <b>Verificar agora</b> e <b>Carregar tudo de novo</b>. A Timeline é carregada primeiro. Arquivo que ainda está sendo '
         'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
-        'nem apaga os arquivos. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
+        'nem apaga os arquivos. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
         'Sem a coluna Cancelado Wms (os relatórios em CSV não têm), o <b>Cancelado Wms</b> vem da situação: CANCELADO ou CANCELADA marca o pedido como cancelado no WMS.',

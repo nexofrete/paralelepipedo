@@ -2365,3 +2365,7 @@ html.menu-recolhido .barra-lateral:not(:hover) .rodape-menu #btnSair { margin-le
 
 /* Pedidos: arrastando planilhas para a tela. */
 #pdConteudo.pd-soltar { outline: 2px dashed var(--azul, #3b82f6); outline-offset: 4px; border-radius: 10px; }
+
+/* Pedidos: barra de andamento da leitura da pasta das planilhas. */
+.pp-barra { height: 10px; background: var(--borda); border-radius: 6px; overflow: hidden; }
+.pp-barra > div { height: 100%; background: linear-gradient(90deg, #3b82f6, #60a5fa); border-radius: 6px; transition: width .5s ease; }

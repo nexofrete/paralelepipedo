@@ -47,7 +47,8 @@ const COLUNAS = [
   ['usuario', ['usuario'], texto],
   ['separador', ['separador', 'responsavel separacao', 'quem separou', 'nome separador'], pessoa],
   ['etiquetas_impressas_em', ['data imp etq', 'data impressao etiqueta', 'impressao etiquetas', 'data etiqueta'], dataHora],
-  ['qtd_etiquetas', ['qtd etiquetas', 'quantidade etiquetas', 'qtde etiquetas'], inteiro],
+  // Cada caixa leva uma etiqueta: a "Quantidade de Volumes (CXS)" do Acompanhamento da Separação é a quantidade de etiquetas.
+  ['qtd_etiquetas', ['qtd etiquetas', 'quantidade etiquetas', 'qtde etiquetas', 'quantidade de volumes cxs'], inteiro],
   ['separacao_inicio', ['data inicio', 'inicio separacao', 'inicio da separacao', 'data inicio sep'], dataHora],
   ['separacao_fim', ['data finalizacao', 'fim separacao', 'data fim', 'final da separacao', 'fim da separacao', 'data fim sep'], dataHora],
   ['cancelado', ['cancelado wms', 'cancelado'], simNao],

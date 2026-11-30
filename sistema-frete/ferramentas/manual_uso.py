@@ -621,7 +621,17 @@ def parte_uso(g):
         'também não (vêm do ERP). O <b>Dados de Expedição</b> traz o número da expedição (COD_EXPEDICAO), a Data Inicial com a hora '
         '(DTH_INICIO), o fim (DTH_FINALIZACAO) e a situação; o nome do produto com ";" dentro não desloca as colunas. Uma data só com o dia '
         'não troca a mesma data já gravada com a hora.',
-        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), a Qtd. Etiquetas, o Início '
+        '<b>Pasta das planilhas</b> (<b>⋯ Mais › Pasta das planilhas</b>): em vez de escolher os arquivos toda vez, salve a Timeline de '
+        'pedidos e os dois relatórios do WMS numa pasta e o Nexofrete carrega sozinho cada planilha <b>nova ou salva por cima</b>, no '
+        'intervalo escolhido (padrão 10 minutos; as que não mudaram não são lidas de novo). Basta exportar do ERP e do WMS por cima dos '
+        'arquivos de sempre. A pasta é do <b>servidor</b> do Nexofrete (ex.: C:\\Planilhas\\Pedidos) ou uma pasta da rede que o servidor '
+        'enxerga (\\\\servidor\\compartilhada\\Pedidos). O administrador informa o caminho, o intervalo e liga; quem edita registros '
+        'pode usar <b>Verificar agora</b> e <b>Carregar tudo de novo</b>. A Timeline é carregada primeiro. Arquivo que ainda está sendo '
+        'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
+        'nem apaga os arquivos. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
+        'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
+        'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
+        'Ficam faltando nesses dois relatórios: quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq), o Início '
         'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
         'essas colunas.',
         'Planilha do WMS (também em <b>⋯ Mais › Importar planilha do WMS</b>): uma planilha '

@@ -922,6 +922,19 @@ CREATE TABLE IF NOT EXISTS pedidos_config (
     usuario_nome  VARCHAR(150)
 );
 INSERT INTO pedidos_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Pasta das planilhas da tela Pedidos (src/pedidosPasta.js): arquivos = { nome: "mtime:tamanho" } já carregados.
+CREATE TABLE IF NOT EXISTS pedidos_pasta (
+    id              INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    ativo           BOOLEAN NOT NULL DEFAULT FALSE,
+    caminho         TEXT,
+    intervalo_min   INTEGER NOT NULL DEFAULT 10,
+    arquivos        JSONB NOT NULL DEFAULT '{}',
+    ultima_em       TIMESTAMP,
+    ultima_status   VARCHAR(10),
+    ultima_mensagem TEXT,
+    usuario_nome    VARCHAR(150)
+);
+INSERT INTO pedidos_pasta (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 -- Observações dos pedidos (tela Pedidos): anotação livre da equipe ("pedido agendando"...), também de pedido ainda sem nota.
 CREATE TABLE IF NOT EXISTS pedidos_observacoes (
     numero_pedido  VARCHAR(50) PRIMARY KEY,

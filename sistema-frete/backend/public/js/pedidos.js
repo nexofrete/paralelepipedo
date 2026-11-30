@@ -219,6 +219,7 @@
           ${pode || admin ? `<div class="pd-mais"><button class="btn btn-secundario pd-btn" id="pdMaisBtn" title="Mais ações">⋯ Mais</button>
             <div class="pd-menu oculto" id="pdMenu">
               ${pode ? '<button id="pdLibPdf" title="E-mails de liberação do comercial impressos em PDF: a data do e-mail vira a liberação comercial dos pedidos listados nele">📧 Liberação comercial (PDF)</button>' : ''}
+              ${pode ? '<button id="pdPasta" title="Pasta do servidor onde ficam a Timeline e as planilhas do WMS: o sistema carrega sozinho as novas ou alteradas">📁 Pasta das planilhas</button>' : ''}
               ${pode ? '<button id="pdWms" title="Planilha exportada do WMS (Número Pedido, Situação Wms ou Status/WMS, Data Inicial...)">⬆ Importar planilha do WMS</button>' : ''}
               ${pode ? '<button id="pdWmsTodos" class="oculto" title="Procura no WMS, um por vez, todos os pedidos dos últimos 60 dias sem dados ou não finalizados">🔎 Buscar todos sem dados no WMS</button>' : ''}
               ${pode ? '<button id="pdWmsPausar" class="oculto"></button>' : ''}
@@ -229,7 +230,7 @@
           ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv" multiple class="oculto">' : ''}
         </div>
       </div>
-      <div class="pd-info"><span>${filtroTxt}</span><span id="pdWmsSit"></span></div>
+      <div class="pd-info"><span>${filtroTxt}</span><span id="pdPastaSit"></span><span id="pdWmsSit"></span></div>
       <div id="pdWmsRes" style="font-size:12.5px; margin-top:6px;"></div>
       ${tabelaPedidos(d)}`;
     ligar(st, desenharPedidos);
@@ -266,6 +267,14 @@
         p.exp_wms || '', p.tipo_pedido || '', p.placa || '', p.motorista || '', p.itinerario || '', dh(p.exp_fim).replace('—', ''), p.conferencia_pct, p.imprimir == null ? '' : (p.imprimir ? 'SIM' : 'NÃO')])}]).catch(erro);
     });
     $('pdWmsCfg')?.addEventListener('click', () => abrirWms().catch(erro));
+    $('pdPasta')?.addEventListener('click', () => abrirPasta().catch(erro));
+    // Situação da pasta das planilhas.
+    if (pode) apiFetch('/api/pedidos/pasta').then((x) => x.json()).then((p) => {
+      const el = $('pdPastaSit'); if (!el || !p) return;
+      if (!p.ativo) { el.innerHTML = ''; return; }
+      el.innerHTML = `Pasta: <span style="color:var(--verde);">● ligada</span>${p.ultima_em ? ` · lida ${dh(p.ultima_em)} ${p.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}` : ''}`;
+      el.title = `${p.caminho} (a cada ${p.intervalo_min} min)${p.ultima_mensagem ? `\n${p.ultima_mensagem}` : ''}`;
+    }).catch(() => {});
     $('pdFiltroErp')?.addEventListener('click', (e) => { e.preventDefault(); filtroErp(d.filtro_erp || {}).catch(erro); });
     // Situação da consulta ao WMS e o "Atualizar do WMS".
     apiFetch('/api/wms/situacao').then((x) => x.json()).then((w) => {
@@ -379,6 +388,59 @@
     if (aba !== 'pedidos' || !podeImportar() || !e.dataTransfer?.files?.length) return;
     e.preventDefault(); carregarPlanilhas([...e.dataTransfer.files]).catch(erro);
   });
+
+  // ---------- Pasta das planilhas (src/pedidosPasta.js): o servidor carrega sozinho as planilhas novas ou alteradas ----------
+  async function abrirPasta() {
+    const pedir = async (c, op = {}) => { const r = await apiFetch(`/api/pedidos${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro na pasta das planilhas.'); return j; };
+    const json = (b) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    const c = await pedir('/pasta');
+    const w = await apiFetch('/api/wms/situacao').then((x) => x.json()).catch(() => null);
+    const admin = usuario?.perfil === 'admin';
+    let m = $('modalPdPasta');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalPdPasta';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:640px; max-height:94vh; overflow-y:auto; padding:22px 24px;" id="pdPastaModal"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-pp-fechar]')) m.classList.add('oculto'); });
+    }
+    m.classList.remove('oculto');
+    const dis = admin ? '' : ' disabled';
+    $('pdPastaModal').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><h3 style="margin:0;">📁 Pasta das planilhas</h3><span style="cursor:pointer; font-size:18px;" data-pp-fechar>✕</span></div>
+      <p style="font-size:12.5px; color:var(--texto-fraco); margin-top:0;">Salve na pasta a <b>Timeline de pedidos</b> (ERP) e os relatórios do WMS (<b>Acompanhamento da Separação</b> e <b>Dados de Expedição</b>, em CSV ou Excel).
+        O Nexofrete olha a pasta no intervalo escolhido e carrega sozinho cada planilha <b>nova ou salva por cima</b> (as que não mudaram não são lidas de novo). Ele não move nem apaga os arquivos.
+        A pasta é do <b>servidor</b> do Nexofrete (ou uma pasta da rede que o servidor enxerga).</p>
+      <label style="display:block; font-size:13px;">Caminho da pasta no servidor<input style="display:block; width:100%; margin-top:3px;" id="ppCaminho" value="${esc(c.caminho || '')}" placeholder="C:\\Planilhas\\Pedidos  ou  \\\\servidor\\compartilhada\\Pedidos"${dis}></label>
+      <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:13px;">
+        <label>Olhar a pasta a cada <input type="number" id="ppIntervalo" min="2" max="240" value="${esc(c.intervalo_min || 10)}" style="width:70px;"${dis}> min</label>
+        <label><input type="checkbox" id="ppAtivo" ${c.ativo ? 'checked' : ''}${dis}> Ligada</label></div>
+      ${w?.configurado ? `<label style="display:block; font-size:13px; margin-top:8px;"><input type="checkbox" id="ppPausarWms" ${w.ativo ? 'checked' : ''}${w.ativo ? '' : ' disabled'}> ${w.ativo ? 'Pausar a consulta automática ao WMS (com a pasta ela não é mais necessária)' : 'A consulta automática ao WMS está pausada.'}</label>` : ''}
+      ${admin ? '' : '<p style="font-size:12px; color:var(--texto-fraco);">Só o administrador muda a pasta e o intervalo.</p>'}
+      <div style="margin-top:10px; padding:8px 10px; background:var(--bg-elevado); border-radius:8px; font-size:12.5px;" id="ppUltima">${c.ultima_em ? `Última leitura: <b>${dh(c.ultima_em)}</b> ${c.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}<br>${esc(c.ultima_mensagem || '').split(' | ').join('<br>')}` : 'A pasta ainda não foi lida.'}</div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button class="btn btn-secundario" id="ppTodos" style="width:auto;" title="Carrega de novo todas as planilhas da pasta, mesmo as que não mudaram">Carregar tudo de novo</button>
+        <button class="btn btn-secundario" id="ppVerificar" style="width:auto;">Verificar agora</button>
+        ${admin ? '<button class="btn btn-primario" id="ppSalvar" style="width:auto;">Salvar</button>' : ''}</div>`;
+    const rodar = async (todos) => {
+      $('ppUltima').textContent = 'Lendo a pasta...';
+      try {
+        const r = await pedir('/pasta/verificar', json({ todos }));
+        if (r.ocupado) { $('ppUltima').textContent = 'A pasta já está sendo lida; tente de novo em instantes.'; return; }
+        $('ppUltima').innerHTML = esc(r.mensagem || '').split(' | ').join('<br>');
+        await desenharPedidos();
+      } catch (e) { $('ppUltima').innerHTML = `<span style="color:var(--vermelho);">${esc(e.message)}</span>`; }
+    };
+    $('ppVerificar').addEventListener('click', () => rodar(false));
+    $('ppTodos').addEventListener('click', () => rodar(true));
+    $('ppSalvar')?.addEventListener('click', async () => {
+      try {
+        await pedir('/pasta', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caminho: $('ppCaminho').value, intervalo_min: $('ppIntervalo').value, ativo: $('ppAtivo').checked }) });
+        if ($('ppPausarWms')?.checked && w?.ativo) await apiFetch('/api/wms/pausar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo: false }) });
+        m.classList.add('oculto');
+        await desenharPedidos();
+        if ($('ppAtivo') && $('ppAtivo').checked) mostrarAlerta('Pasta salva. Use "Verificar agora" para carregar já, ou espere o intervalo.', { tipo: 'sucesso' });
+      } catch (e) { erro(e); }
+    });
+  }
 
   // ---------- Ligação com o WMS (administrador): cadastro e diagnóstico da conexão (src/wms.js) ----------
   async function abrirWms() {

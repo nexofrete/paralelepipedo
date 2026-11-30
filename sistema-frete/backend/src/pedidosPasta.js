@@ -1,0 +1,100 @@
+// Pasta das planilhas da tela Pedidos: o servidor olha a pasta configurada de tempos em tempos e carrega sozinho cada
+// planilha nova ou alterada (Timeline de pedidos do ERP, Acompanhamento da Separação e Dados de Expedição do WMS, ou qualquer
+// planilha com as colunas do WMS), do mesmo jeito do botão "Carregar planilhas". Só lê a pasta: não move nem apaga arquivos.
+// O arquivo é lembrado pela data de alteração e pelo tamanho (salvar por cima com o mesmo nome vale como novo).
+const fs = require('fs');
+const path = require('path');
+const cron = require('node-cron');
+const pool = require('./db');
+const { registrar } = require('./auditoria');
+
+let rodando = false;
+const EXT = /\.(xlsx|xls|csv)$/i;
+
+async function config() {
+  const { rows: [c] } = await pool.query(`SELECT ativo, caminho, intervalo_min, to_char(ultima_em, 'YYYY-MM-DD HH24:MI') AS ultima_em, ultima_status, ultima_mensagem, arquivos
+    FROM pedidos_pasta WHERE id = 1`);
+  return c || { ativo: false, caminho: null, intervalo_min: 10, arquivos: {} };
+}
+async function salvarConfig(b, usuario) {
+  const caminho = String(b.caminho || '').trim() || null;
+  const ativo = !!b.ativo;
+  if (ativo && !caminho) throw Object.assign(new Error('Informe a pasta.'), { status: 400 });
+  if (caminho && !path.isAbsolute(caminho)) throw Object.assign(new Error('Informe o caminho completo da pasta no servidor (ex.: C:\\Planilhas\\Pedidos ou \\\\servidor\\compartilhada\\Pedidos).'), { status: 400 });
+  const intervalo = Math.min(240, Math.max(2, Number(b.intervalo_min) || 10));
+  await pool.query(`UPDATE pedidos_pasta SET ativo = $1, caminho = $2, intervalo_min = $3, usuario_nome = $4,
+      arquivos = CASE WHEN caminho IS DISTINCT FROM $2 THEN '{}'::jsonb ELSE arquivos END WHERE id = 1`, [ativo, caminho, intervalo, usuario?.nome || null]);
+  return config();
+}
+
+// Arquivos da pasta (sem subpastas): planilhas, sem os temporários do Excel (~$...) e sem os que ainda estão sendo gravados
+// (alterados há menos de 20 segundos; ficam para a próxima vez).
+function listar(pasta) {
+  if (!fs.existsSync(pasta)) throw new Error(`Pasta não encontrada no servidor: ${pasta}`);
+  return fs.readdirSync(pasta, { withFileTypes: true })
+    .filter((d) => d.isFile() && EXT.test(d.name) && !d.name.startsWith('~$'))
+    .map((d) => { const st = fs.statSync(path.join(pasta, d.name)); return { nome: d.name, chave: `${Math.floor(st.mtimeMs)}:${st.size}`, recente: Date.now() - st.mtimeMs < 20000 }; });
+}
+
+// Uma planilha: reconhece pelos títulos e carrega (mesma regra do POST /api/pedidos/planilhas).
+async function processar(buffer, nome, usuario) {
+  const wms = require('./pedidosWms');
+  const r = { arquivo: nome };
+  const tipo = wms.tipoDaPlanilha(buffer);
+  if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
+  if (tipo.erp) {
+    const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null);
+    r.erp = { total: e.total, criados: e.criados, atualizados: e.atualizados, aguardando: e.aguardando, erros: (e.erros || []).length };
+    registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_erp', detalhes: `Tela Pedidos: planilha do ERP ${nome}: ${e.criados} criados, ${e.atualizados} atualizados` });
+  }
+  if (tipo.wms) {
+    r.wms = await wms.importar(buffer);
+    registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_wms', detalhes: `Tela Pedidos: planilha do WMS ${nome}: ${r.wms.pedidos} pedido(s)` });
+  }
+  return r;
+}
+const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : ''].filter(Boolean).join(' · ')}`);
+
+// Olha a pasta e carrega o que mudou. todos = carrega tudo de novo (botão "Carregar tudo agora").
+async function verificar({ manual = false, todos = false } = {}) {
+  if (rodando) return { ocupado: true };
+  const c = await config();
+  if (!manual && !c.ativo) return { desligado: true };
+  if (!c.caminho) throw Object.assign(new Error('Configure a pasta primeiro.'), { status: 400 });
+  rodando = true;
+  const vistos = { ...(c.arquivos || {}) };
+  const resultados = [];
+  try {
+    const arquivos = listar(c.caminho);
+    // A Timeline do ERP primeiro (cria os pedidos), depois as do WMS.
+    const lista = arquivos.filter((a) => todos || vistos[a.nome] !== a.chave).filter((a) => !a.recente)
+      .sort((a, b) => Number(!/timeline|pedido/i.test(a.nome)) - Number(!/timeline|pedido/i.test(b.nome)));
+    for (const a of lista) {
+      let r;
+      try { r = await processar(fs.readFileSync(path.join(c.caminho, a.nome)), a.nome, null); } catch (e) { r = { arquivo: a.nome, erro: e.message }; }
+      resultados.push(r); vistos[a.nome] = a.chave;
+    }
+    // Esquece os que saíram da pasta.
+    Object.keys(vistos).forEach((n) => { if (!arquivos.some((a) => a.nome === n)) delete vistos[n]; });
+    const msg = resultados.length ? resultados.map(resumo).join(' | ') : `Nada novo na pasta (${arquivos.length} planilha(s) já carregada(s)).`;
+    await pool.query(`UPDATE pedidos_pasta SET ultima_em = NOW(), ultima_status = $1, ultima_mensagem = $2, arquivos = $3 WHERE id = 1`,
+      [resultados.some((r) => r.erro) ? 'erro' : 'ok', msg.slice(0, 2000), JSON.stringify(vistos)]);
+    return { resultados, mensagem: msg };
+  } catch (e) {
+    await pool.query(`UPDATE pedidos_pasta SET ultima_em = NOW(), ultima_status = 'erro', ultima_mensagem = $1 WHERE id = 1`, [e.message.slice(0, 2000)]);
+    throw Object.assign(e, { status: e.status || 400 });
+  } finally { rodando = false; }
+}
+
+// A cada minuto vê se já passou o intervalo desde a última verificação.
+function agendar() {
+  cron.schedule('* * * * *', async () => {
+    try {
+      const { rows: [c] } = await pool.query(`SELECT ativo, caminho FROM pedidos_pasta WHERE id = 1 AND ativo AND caminho IS NOT NULL
+          AND (ultima_em IS NULL OR ultima_em <= NOW() - make_interval(mins => intervalo_min))`);
+      if (c) await verificar();
+    } catch (e) { console.error('[pasta das planilhas de pedidos]', e.message); }
+  });
+}
+
+module.exports = { config, salvarConfig, verificar, processar, listar, agendar };

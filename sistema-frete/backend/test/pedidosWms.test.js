@@ -111,5 +111,6 @@ test('CSV do WMS: Acompanhamento da Separação (linhas repetidas, Windows-1252)
     '81557;900002;900002;1;CLIENTE X;1;CX1;UNICA;BANDEJA DE MADEIRA;36;36;-;16/10/2026 12:35;21/10/2026 09:11;FINALIZADO;;',
     '81557;900002;900002;1;CLIENTE X;1;CX2;UNICA;BANDEJA; MATERIAL: BAMBU; TAMANHO: 30X17;48;48;-;16/10/2026 12:35;21/10/2026 09:11;FINALIZADO'].join('\r\n'));
   const e = lerPlanilha(exp).linhas[0];
-  assert.deepStrictEqual(e, { numero_pedido: '900002', status: 'FINALIZADO', data_inicial: '2026-10-16 12:35:00', expedicao_numero: '81557', expedicao_fim: '2026-10-21 09:11:00' });
+  assert.deepStrictEqual(e, { numero_pedido: '900002', status: 'FINALIZADO', data_inicial: '2026-10-16 12:35:00', expedicao_numero: '81557', expedicao_fim: '2026-10-21 09:11:00', cancelado: false });
+  assert.strictEqual(lerPlanilha(latin1('Número do Pedido;Status\r\n900003;CANCELADO')).linhas[0].cancelado, true);
 });

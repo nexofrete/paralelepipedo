@@ -633,6 +633,7 @@ def parte_uso(g):
         'nem apaga os arquivos. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'A <b>Quantidade de Volumes (CXS)</b> do Acompanhamento da Separação vira a <b>Qtd. Etiquetas</b> (cada caixa leva uma etiqueta).',
+        'Sem a coluna Cancelado Wms (os relatórios em CSV não têm), o <b>Cancelado Wms</b> vem da situação: CANCELADO ou CANCELADA marca o pedido como cancelado no WMS.',
         'Ficam faltando nesses dois relatórios: a hora do Início '
         'Conferência, a placa, o motorista e a % de conferência. Esses vêm da consulta ao WMS (OS da expedição) ou de outra planilha com '
         'essas colunas.',

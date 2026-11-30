@@ -144,6 +144,8 @@ function lerPlanilha(buffer) {
       if (bruto != null && String(bruto).trim() !== '') preenchidos[campo] = (preenchidos[campo] || 0) + 1;
       if (o[campo] == null && bruto != null && String(bruto).trim() !== '' && campo !== 'numero_pedido' && conv !== pessoa) invalidos[campo] = (invalidos[campo] || 0) + 1;
     }
+    // Sem a coluna Cancelado Wms (relatórios do WMS em CSV): o cancelamento vem da situação (CANCELADO / CANCELADA).
+    if (o.status && o.cancelado == null && !mapa.some((m) => m.campo === 'cancelado')) o.cancelado = /CANCELAD/i.test(o.status);
     if (o.numero_pedido) porPedido.set(o.numero_pedido, porPedido.has(o.numero_pedido) ? juntar(porPedido.get(o.numero_pedido), o) : o);
   }
   // Coluna em que a maioria dos valores não é do tipo dela (ex.: "Qtd. Etiquetas" com datas): as colunas estão

@@ -767,6 +767,7 @@ def parte_uso(g):
         'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão), a observação, as tratativas com os '
         'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
         '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',
+        '<b>Esconder a fila</b>: tira a fila de exceções da direita para caber mais colunas em telas menores (o sistema lembra a escolha; Mostrar a fila traz de volta). Nos cartões, o separador ou conferente aparece com o primeiro e o último nome (o nome inteiro ao passar o mouse; vários nomes aparecem como "+N").',
         'Tudo o que é assumido, resolvido, reaberto e priorizado fica na auditoria.',
     ])
     s += h2('Relatórios de pedidos (407)')

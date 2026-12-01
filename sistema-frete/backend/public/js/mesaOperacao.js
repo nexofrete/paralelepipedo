@@ -18,11 +18,18 @@
   const dh = (v) => (v ? `${dia(v)}${/ 00:00$/.test(String(v).slice(0, 16)) || String(v).length <= 10 ? '' : ` ${String(v).slice(11, 16)}`}` : '—');
   const tempo = (h) => (h == null ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${num(h, h < 10 ? 1 : 0)} h` : `${num(h / 24, 1)} d`);
   const erro = (e) => mostrarAlerta(e.message, { tipo: 'erro' });
+  // Nome curto no cartão: primeiro e último nome ("JANSSEY DA SILVA PEREREIRA LIMA" → "JANSSEY LIMA"); vários, o primeiro e "+N".
+  const curto = (nomes) => {
+    const ls2 = String(nomes || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const um = (n) => { const p = n.split(/\s+/).filter((x) => !/^(D[AEO]S?|E)$/i.test(x)); return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : n; };
+    return ls2.length ? `${um(ls2[0])}${ls2.length > 1 ? ` +${ls2.length - 1}` : ''}` : '';
+  };
   const api = async (c, op = {}) => { const r = await apiFetch(`/api/mesa${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro na mesa de operação.'); return j; };
   const post = (c, b) => api(c, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   const filtro = { cliente: '', transportadora: '', uf: '', so_prioridade: false, regra: '', minhas: false };
   let dados = null; let timer = null; let carregando = false;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteMesa.${k}`); localStorage.setItem(`nexofreteMesa.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
+  let semFila = ls('semFila') === '1';
 
   async function carregar() {
     if (carregando) return; carregando = true;
@@ -51,6 +58,7 @@
         <label class="mx-check"><input type="checkbox" id="mxPrio" ${filtro.so_prioridade ? 'checked' : ''}> ⚡ Só prioritários</label>
         <span class="mx-hora" title="Atualiza sozinha a cada 60 segundos">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxAtualizar">⟳ Atualizar</button>
+        <button class="btn btn-secundario mx-btn" id="mxFila" title="Esconde ou mostra a fila de exceções, para ver mais colunas">${semFila ? '▤ Mostrar a fila' : '▥ Esconder a fila'}</button>
         <button class="btn btn-secundario mx-btn" id="mxTela" title="Só o painel, em tela cheia (para um monitor). Esc sai.">⛶ Tela cheia</button>
       </div>
       <div class="mx-kpis">
@@ -59,14 +67,14 @@
         <div><span>Faturados hoje</span><b>${num(k.faturados_hoje)}</b></div>
         <div><span>Coletados hoje</span><b>${num(k.coletados_hoje)}</b></div>
         <div><span>Entregues hoje</span><b>${num(k.entregues_hoje)}</b></div>
-        <div class="${foraTotal ? 'mx-ruim' : 'mx-bom'}"><span>Fora do prazo nas etapas</span><b>${num(foraTotal)}</b><small>${['liberado', 'integrado', 'separacao', 'conferencia', 'separado', 'faturado'].filter((c) => fp[c]).map((c) => `${{ liberado: 'fora do WMS', integrado: 'integrado', separacao: 'separação', conferencia: 'conferência', separado: 'sem nota', faturado: 'sem coleta' }[c]} ${fp[c]}`).join(' · ') || 'tudo no prazo'}</small></div>
-        <div><span>Em aberto (sem nota)</span><b>${num(k.em_aberto)}</b><small>${num(k.peso_em_aberto)} kg</small></div>
-        <div class="${k.dias_de_fila > 1 ? 'mx-ruim' : ''}" title="Pedidos a separar ÷ média de separados por dia nos últimos 7 dias"><span>Fila de separação</span><b>${k.dias_de_fila == null ? '—' : `${num(k.dias_de_fila, 1)} dia(s)`}</b><small>${num(k.a_separar)} a separar · ${num(k.separados_por_dia, 1)}/dia</small></div>
-        <div class="${k.risco_entrega ? 'mx-ruim' : ''}"><span>Entregas atrasadas</span><b>${num(k.risco_entrega)}</b><small>em trânsito, passou da previsão</small></div>
+        <div class="${foraTotal ? 'mx-ruim' : 'mx-bom'}" title="Fora do prazo nas etapas: ${esc(['liberado', 'integrado', 'separacao', 'conferencia', 'separado', 'faturado'].filter((c) => fp[c]).map((c) => `${{ liberado: 'fora do WMS', integrado: 'integrado', separacao: 'separação', conferencia: 'conferência', separado: 'sem nota', faturado: 'sem coleta' }[c]} ${fp[c]}`).join(', '))}"><span>Fora do prazo</span><b>${num(foraTotal)}</b><small>${['liberado', 'integrado', 'separacao', 'conferencia', 'separado', 'faturado'].filter((c) => fp[c]).map((c) => `${{ liberado: 'fora do WMS', integrado: 'integrado', separacao: 'separação', conferencia: 'conferência', separado: 'sem nota', faturado: 'sem coleta' }[c]} ${fp[c]}`).join(' · ') || 'tudo no prazo'}</small></div>
+        <div title="Pedidos ainda sem nota fiscal"><span>Em aberto</span><b>${num(k.em_aberto)}</b><small>${num(k.peso_em_aberto)} kg</small></div>
+        <div class="${k.dias_de_fila > 1 ? 'mx-ruim' : ''}" title="Pedidos a separar ÷ média de separados por dia nos últimos 7 dias"><span>Fila de separação</span><b>${k.dias_de_fila == null ? '—' : `${num(k.dias_de_fila, 1)} d`}</b><small>${num(k.a_separar)} a separar · ${num(k.separados_por_dia, 1)}/dia</small></div>
+        <div class="${k.risco_entrega ? 'mx-ruim' : ''}" title="Em trânsito e já passou da previsão de entrega"><span>Entregas atrasadas</span><b>${num(k.risco_entrega)}</b><small>em trânsito, passou da previsão</small></div>
       </div>
-      <div class="mx-grade">
+      <div class="mx-grade${semFila ? ' mx-sem-fila' : ''}">
         <div class="mx-fluxo">${d.colunas.map(coluna).join('')}</div>
-        <div class="mx-excecoes painel">${excecoes()}</div>
+        ${semFila ? '' : `<div class="mx-excecoes painel">${excecoes()}</div>`}
       </div>`;
     if (foco && $(foco)) { const el = $(foco); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
     ligar();
@@ -79,7 +87,8 @@
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
           <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
-          <div class="mx-l3">${x.peso ? `${num(x.peso)} kg` : ''}${x.pessoa ? ` · 👤 ${esc(String(x.pessoa).split(',')[0])}${String(x.pessoa).includes(',') ? ' +' : ''}` : ''}${x.obs ? ' · 📝' : ''}</div></div>`).join('')
+          ${x.peso || x.obs ? `<div class="mx-l3">${[x.peso ? `${num(x.peso)} kg` : '', x.obs ? 'obs.' : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${x.pessoa ? `<div class="mx-l3" title="${esc(x.pessoa)}">👤 ${esc(curto(x.pessoa))}</div>` : ''}</div>`).join('')
         || '<div class="mx-vazio">—</div>'}${c.total > c.cartoes.length ? `<div class="mx-vazio">+ ${num(c.total - c.cartoes.length)} pedido(s)</div>` : ''}</div></div>`;
   }
 
@@ -103,7 +112,7 @@
           ${ult ? `<div class="mx-l3">💬 ${esc(ult.por)}: ${esc(ult.texto)}</div>` : ''}
           <div class="mx-acoes">${t?.responsavel_nome ? `<span class="mx-dono${meu ? ' meu' : ''}">👤 ${esc(t.responsavel_nome)}</span>` : '<span class="mx-dono sem">sem dono</span>'}
             ${meu ? `<button data-mx-acao="soltar" data-chave="${esc(e.chave)}">Soltar</button>` : `<button data-mx-acao="assumir" data-chave="${esc(e.chave)}">Assumir</button>`}
-            <button data-mx-acao="comentar" data-chave="${esc(e.chave)}" title="Comentar">💬</button>
+            <button data-mx-acao="comentar" data-chave="${esc(e.chave)}" title="Comentar">Comentar</button>
             <button data-mx-acao="resolver" data-chave="${esc(e.chave)}" class="mx-ok" title="Resolvida (some da fila; se continuar assim por mais 24 h, volta)">✓ Resolver</button></div></div>`;
       }).join('') || '<div class="mx-vazio">Nada pendente aqui. 👍</div>'}</div>`;
   }
@@ -116,6 +125,7 @@
     $('mxPrio').addEventListener('change', (e) => { filtro.so_prioridade = e.target.checked; carregar().catch(erro); });
     $('mxAtualizar').addEventListener('click', () => carregar().catch(erro));
     $('mxTela').addEventListener('click', alternarTela);
+    $('mxFila').addEventListener('click', () => { semFila = !semFila; ls('semFila', semFila ? '1' : '0'); desenhar(); });
     cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
     cont.querySelectorAll('[data-mx-regra]').forEach((b) => b.addEventListener('click', () => { filtro.regra = b.dataset.mxRegra; filtro.minhas = false; desenhar(); }));
     cont.querySelector('[data-mx-minhas]')?.addEventListener('click', () => { filtro.minhas = !filtro.minhas; filtro.regra = ''; desenhar(); });

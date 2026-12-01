@@ -72,6 +72,7 @@
         <div class="${k.dias_de_fila > 1 ? 'mx-ruim' : ''}" title="Pedidos a separar ÷ média de separados por dia nos últimos 7 dias"><span>Fila de separação</span><b>${k.dias_de_fila == null ? '—' : `${num(k.dias_de_fila, 1)} d`}</b><small>${num(k.a_separar)} a separar · ${num(k.separados_por_dia, 1)}/dia</small></div>
         <div class="${k.risco_entrega ? 'mx-ruim' : ''}" title="Em trânsito e já passou da previsão de entrega"><span>Entregas atrasadas</span><b>${num(k.risco_entrega)}</b><small>em trânsito, passou da previsão</small></div>
       </div>
+      ${painelVolumes(k.volumes)}
       <div class="mx-grade${semFila ? ' mx-sem-fila' : ''}">
         <div class="mx-fluxo">${d.colunas.map(coluna).join('')}</div>
         ${semFila ? '' : `<div class="mx-excecoes painel">${excecoes()}</div>`}
@@ -80,14 +81,34 @@
     ligar();
   }
 
+  // Volumes da expedição (etiquetas, uma por caixa): a etiqueta é impressa quando o pedido entra em separação; os volumes ficam
+  // "na expedição" até a separação/conferência terminar. Pode mandar = capacidade − na expedição.
+  function painelVolumes(v) {
+    if (!v) return '';
+    const pode = v.pode_mandar; const cap = v.capacidade;
+    const pct = cap ? Math.max(0, Math.min(100, Math.round((v.em_andamento / cap) * 100))) : 0;
+    const cor = cap == null ? '' : pode <= 0 ? 'ruim' : pode < cap * 0.25 ? 'medio' : 'bom';
+    const podeEditar = usuario?.perfil === 'admin' || usuario?.pode_editar_registros;
+    return `<div class="mx-vols">
+      <div class="mx-vols-tit">📦 Volumes da expedição <small>(etiquetas · 1 por caixa)</small></div>
+      <div><span>Etiquetas impressas hoje</span><b>${num(v.impressos_hoje)}</b><small>${num(v.impressos_hoje_pedidos)} pedido(s) entraram em separação</small></div>
+      <div><span>Na expedição agora</span><b>${num(v.em_andamento)}</b><small>${num(v.em_andamento_pedidos)} pedido(s) em separação/conferência${v.sem_volume ? ` · ${v.sem_volume} sem volume` : ''}</small></div>
+      <div><span>Separados hoje</span><b>${num(v.separados_hoje)}</b><small>volumes que terminaram</small></div>
+      <div><span>Aguardando impressão</span><b>${num(v.aguardando_impressao)}</b><small>liberados e integrados</small></div>
+      <div><span>Capacidade ${podeEditar ? '<a href="#" id="mxCap" title="Mudar a capacidade">⚙</a>' : ''}</span><b>${cap == null ? '—' : num(cap)}</b><small>${cap == null ? (podeEditar ? 'clique em ⚙ para informar' : 'não informada') : 'volumes ao mesmo tempo'}</small></div>
+      <div class="mx-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
+        ${cap == null ? '<small>informe a capacidade</small>' : `<div class="mx-pode-barra"><div style="width:${pct}%;"></div></div><small>${pct}% ocupada${pode < 0 ? ` · ${num(-pode)} acima da capacidade` : ''}</small>`}</div>
+    </div>`;
+  }
+
   function coluna(c) {
     return `<div class="mx-col">
-      <div class="mx-col-cab"><b>${esc(c.nome)}</b><span class="mx-qtd">${num(c.total)}</span>
+      <div class="mx-col-cab"><b>${esc(c.nome)}</b><span class="mx-qtd">${num(c.total)}</span>${c.volumes ? `<span class="mx-vol" title="Volumes (etiquetas) dos pedidos desta coluna">${num(c.volumes)} vol.</span>` : ''}
         <small>${c.fora ? `<span class="mx-txt-ruim">${c.fora} fora do prazo</span> · ` : ''}${c.media_horas != null ? `média ${tempo(c.media_horas)}` : ''}${c.limite ? ` · limite ${c.limite} h` : ''}</small></div>
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
           <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
-          ${x.peso || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.peso ? `${num(x.peso)} kg` : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${x.peso || x.volumes || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.volumes ? `${num(x.volumes)} vol.` : '', x.peso ? `${num(x.peso)} kg` : ''].filter(Boolean).join(' · ')}</div>` : ''}
           ${x.obs ? `<div class="mx-obs" title="${esc(x.obs)}">📝 ${esc(x.obs)}</div>` : ''}
           ${x.pessoa ? `<div class="mx-l3" title="${esc(x.pessoa)}">👤 ${esc(curto(x.pessoa))}</div>` : ''}</div>`).join('')
         || '<div class="mx-vazio">—</div>'}${c.total > c.cartoes.length ? `<div class="mx-vazio">+ ${num(c.total - c.cartoes.length)} pedido(s)</div>` : ''}</div></div>`;
@@ -128,6 +149,11 @@
     $('mxPrio').addEventListener('change', (e) => { filtro.so_prioridade = e.target.checked; carregar().catch(erro); });
     $('mxAtualizar').addEventListener('click', () => carregar().catch(erro));
     $('mxTela').addEventListener('click', alternarTela);
+    $('mxCap')?.addEventListener('click', async () => {
+      const v = await pedirTexto('Quantos volumes (etiquetas) a expedição aguenta em separação e conferência ao mesmo tempo? Deixe vazio para tirar.', { titulo: 'Capacidade da expedição', valor: dados.indicadores.volumes.capacidade ?? '', textoOk: 'Salvar' });
+      if (v === null) return;
+      try { await api('/capacidade', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capacidade: v.trim() }) }); await carregar(); } catch (e) { erro(e); }
+    });
     $('mxFila').addEventListener('click', () => { semFila = !semFila; ls('semFila', semFila ? '1' : '0'); desenhar(); });
     cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
     cont.querySelectorAll('[data-mx-regra]').forEach((b) => b.addEventListener('click', () => { filtro.regra = b.dataset.mxRegra; filtro.minhas = false; desenhar(); }));

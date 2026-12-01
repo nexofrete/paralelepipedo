@@ -946,6 +946,14 @@ CREATE TABLE IF NOT EXISTS mesa_tratativas (
     criado_em        TIMESTAMP NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_mesa_tratativas_pedido ON mesa_tratativas (numero_pedido);
+-- Mesa de operação: capacidade da expedição (volumes = etiquetas, uma por caixa, que podem estar em separação/conferência ao mesmo tempo).
+CREATE TABLE IF NOT EXISTS mesa_config (
+    id                  INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    capacidade_volumes  INTEGER,
+    usuario_nome        VARCHAR(150),
+    atualizado_em       TIMESTAMP
+);
+INSERT INTO mesa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS mesa_prioridades (
     numero_pedido VARCHAR(50) PRIMARY KEY,
     motivo        VARCHAR(200),

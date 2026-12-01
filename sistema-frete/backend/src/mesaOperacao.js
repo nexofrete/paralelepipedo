@@ -101,6 +101,21 @@ async function painel(req, q = {}) {
     a_separar: aSeparar.length, separados_por_dia: porDia, dias_de_fila: porDia ? Math.round((aSeparar.length / porDia) * 10) / 10 : null,
     risco_entrega: lista.filter((p) => p.situacao === 'Coletado / em trânsito' && p.previsao && p.previsao < hoje).length,
   };
+  // Volumes da expedição (etiquetas: uma por caixa). A etiqueta é impressa quando o pedido entra em separação: a partir daí os
+  // volumes contam como "na expedição" até a separação/conferência terminar (Separado).
+  const vol = (p) => Number(p.qtd_etiquetas) || 0;
+  const naExpedicao = lista.filter((p) => ['Em separação', 'Em conferência'].includes(p.situacao));
+  const { rows: [cfg] } = await pool.query('SELECT capacidade_volumes FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
+  const capacidade = cfg?.capacidade_volumes ?? null;
+  const emAndamento = naExpedicao.reduce((t, p) => t + vol(p), 0);
+  indicadores.volumes = {
+    impressos_hoje: lista.filter((p) => doDia(p.sep_inicio)).reduce((t, p) => t + vol(p), 0),
+    impressos_hoje_pedidos: lista.filter((p) => doDia(p.sep_inicio)).length,
+    em_andamento: emAndamento, em_andamento_pedidos: naExpedicao.length, sem_volume: naExpedicao.filter((p) => !vol(p)).length,
+    separados_hoje: lista.filter((p) => doDia(p.conf_fim || p.sep_fim) && ['Separado', 'Faturado', 'Em embarque', 'Coleta pedida', 'Coletado / em trânsito', 'Entregue'].includes(p.situacao)).reduce((t, p) => t + vol(p), 0),
+    aguardando_impressao: lista.filter((p) => ['Aguardando nota', 'Integrado'].includes(p.situacao)).reduce((t, p) => t + vol(p), 0),
+    capacidade, pode_mandar: capacidade == null ? null : capacidade - emAndamento,
+  };
 
   // Colunas do fluxo.
   const colunas = COLUNAS.map((c) => {
@@ -108,10 +123,10 @@ async function painel(req, q = {}) {
     const cartoes = lista.filter((p) => c.sits.includes(p.situacao) && (c.id !== 'entregue' || doDia(p.data_entrega))).map((p) => {
       const h = horas(c.desde(p), agora);
       return { id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
-        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0 };
+        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null };
     }).sort((a, b) => Number(!!b.prioridade) - Number(!!a.prioridade) || (b.horas ?? -1) - (a.horas ?? -1));
     const tempos = cartoes.map((x) => x.horas).filter((x) => x != null);
-    return { id: c.id, nome: c.nome, limite: lim ?? null, total: cartoes.length, fora: cartoes.filter((x) => x.cor === 'vermelho').length,
+    return { id: c.id, nome: c.nome, limite: lim ?? null, total: cartoes.length, fora: cartoes.filter((x) => x.cor === 'vermelho').length, volumes: cartoes.reduce((t, x) => t + (x.volumes || 0), 0),
       media_horas: tempos.length ? Math.round((tempos.reduce((t, x) => t + x, 0) / tempos.length) * 10) / 10 : null, cartoes: cartoes.slice(0, 60) };
   });
   indicadores.fora_do_prazo = Object.fromEntries(colunas.filter((c) => c.limite != null).map((c) => [c.id, c.fora]));
@@ -187,4 +202,12 @@ async function priorizar(pedido, ligar, motivo, usuario) {
   return { pedido: n, prioridade: !!ligar };
 }
 
-module.exports = { painel, ficha, tratar, priorizar, REGRAS, COLUNAS, corDoTempo };
+// Capacidade da expedição (volumes em separação/conferência ao mesmo tempo); vazio apaga.
+async function salvarCapacidade(valor, usuario) {
+  const n = valor === '' || valor == null ? null : Math.round(Number(String(valor).replace(/\./g, '').replace(',', '.')));
+  if (n != null && (!Number.isFinite(n) || n < 0 || n > 10000000)) throw Object.assign(new Error('Capacidade inválida.'), { status: 400 });
+  await pool.query('UPDATE mesa_config SET capacidade_volumes = $1, usuario_nome = $2, atualizado_em = NOW() WHERE id = 1', [n, usuario?.nome || null]);
+  return { capacidade: n };
+}
+
+module.exports = { salvarCapacidade, painel, ficha, tratar, priorizar, REGRAS, COLUNAS, corDoTempo };

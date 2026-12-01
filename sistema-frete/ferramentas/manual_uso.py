@@ -759,6 +759,13 @@ def parte_uso(g):
         '<b>Indicadores do dia</b>: liberados, separados, faturados, coletados e entregues hoje; pedidos fora do prazo nas etapas; pedidos em '
         'aberto (sem nota) e o peso; <b>fila de separação</b> em dias (pedidos a separar divididos pela média de separados por dia nos '
         'últimos 7 dias); e entregas atrasadas (em trânsito, passou da previsão).',
+        '<b>Volumes da expedição</b> (volume = etiqueta, uma por caixa; a quantidade vem da Quantidade de Volumes (CXS) do Acompanhamento '
+        'da Separação). A etiqueta é impressa quando o pedido entra em separação: a partir daí os volumes dele contam como <b>na expedição</b> '
+        'e saem da conta quando a separação/conferência termina (Separado). O painel mostra as etiquetas impressas hoje, os volumes na '
+        'expedição agora (em separação e conferência), os separados hoje, os que aguardam impressão (liberados e integrados), a '
+        '<b>capacidade</b> (quantos volumes a expedição aguenta ao mesmo tempo; quem edita registros informa pela engrenagem) e '
+        '<b>Pode mandar para a expedição</b> = capacidade menos os volumes na expedição, com a barra de ocupação: verde, amarela abaixo de '
+        '25% livre e vermelha "Cheia" quando passa da capacidade. Cada coluna do fluxo e cada cartão mostram também os volumes.',
         '<b>Fluxo em colunas</b>: Liberado, Integrado, Em separação, Em conferência, Separado, Faturado, Em trânsito e Entregue hoje. Cada '
         'coluna mostra a quantidade, quantos estão fora do prazo, o tempo médio e o limite. Cada cartão mostra o pedido, o cliente, o peso, '
         'o separador (ou o conferente), a observação do pedido (até duas linhas; o texto inteiro ao passar o mouse) e o tempo na etapa, com a cor: verde, amarelo a partir de 75% do limite e vermelho acima do limite '

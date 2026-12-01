@@ -87,7 +87,8 @@
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
           <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
-          ${x.peso || x.obs || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.peso ? `${num(x.peso)} kg` : '', x.obs ? 'obs.' : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${x.peso || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.peso ? `${num(x.peso)} kg` : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${x.obs ? `<div class="mx-obs" title="${esc(x.obs)}">📝 ${esc(x.obs)}</div>` : ''}
           ${x.pessoa ? `<div class="mx-l3" title="${esc(x.pessoa)}">👤 ${esc(curto(x.pessoa))}</div>` : ''}</div>`).join('')
         || '<div class="mx-vazio">—</div>'}${c.total > c.cartoes.length ? `<div class="mx-vazio">+ ${num(c.total - c.cartoes.length)} pedido(s)</div>` : ''}</div></div>`;
   }
@@ -109,6 +110,7 @@
           <div class="mx-l1"><span><b>${esc(e.nome)}</b></span><span class="mx-tempo">${e.horas != null ? `há ${tempo(e.horas)}` : ''}</span></div>
           <div class="mx-l2"><a href="#" data-mx-ped="${esc(e.pedido)}">${e.prioridade ? '⚡ ' : ''}${esc(e.pedido)}</a> · ${esc(e.cliente || '—')} <small>(${esc(e.situacao)})</small></div>
           <div class="mx-l3">➜ ${esc(e.acao)}</div>
+          ${e.obs ? `<div class="mx-obs" title="${esc(e.obs)}">📝 ${esc(e.obs)}</div>` : ''}
           ${e.sem_lib && e.regra !== 'sem_lib_comercial' ? '<div class="mx-sem-email">⚠ Sem e-mail de liberação do comercial</div>' : ''}
           ${ult ? `<div class="mx-l3">💬 ${esc(ult.por)}: ${esc(ult.texto)}</div>` : ''}
           <div class="mx-acoes">${t?.responsavel_nome ? `<span class="mx-dono${meu ? ' meu' : ''}">👤 ${esc(t.responsavel_nome)}</span>` : '<span class="mx-dono sem">sem dono</span>'}

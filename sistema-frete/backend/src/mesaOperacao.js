@@ -124,7 +124,7 @@ async function painel(req, q = {}) {
     for (const rg of REGRAS) {
       if (!rg.testa(p, h ?? 0, hoje)) continue;
       brutas.push({ chave: `${rg.id}:${p.pedido}`, regra: rg.id, nome: rg.nome, gravidade: rg.grav, acao: rg.acao, pedido: p.pedido, id: p.id, cliente: p.nome_curto || p.cliente,
-        situacao: p.situacao, horas: h, prioridade: prio.get(String(p.pedido)) || null, sem_lib: !p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) });
+        situacao: p.situacao, horas: h, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, sem_lib: !p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) });
     }
   }
   const trat = await tratativas(brutas.map((e) => e.chave));

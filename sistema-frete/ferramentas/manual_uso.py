@@ -761,11 +761,11 @@ def parte_uso(g):
         'últimos 7 dias); e entregas atrasadas (em trânsito, passou da previsão).',
         '<b>Fluxo em colunas</b>: Liberado, Integrado, Em separação, Em conferência, Separado, Faturado, Em trânsito e Entregue hoje. Cada '
         'coluna mostra a quantidade, quantos estão fora do prazo, o tempo médio e o limite. Cada cartão mostra o pedido, o cliente, o peso, '
-        'o separador (ou o conferente) e o tempo na etapa, com a cor: verde, amarelo a partir de 75% do limite e vermelho acima do limite '
+        'o separador (ou o conferente), a observação do pedido (até duas linhas; o texto inteiro ao passar o mouse) e o tempo na etapa, com a cor: verde, amarelo a partir de 75% do limite e vermelho acima do limite '
         '(liberado e integrado 24 h, separação e conferência 4 h, separado sem nota 8 h, faturado sem coleta 24 h). Os prioritários (marcados com um raio) vêm '
         'primeiro. Clique no cartão para abrir a ficha.',
         '<b>O que fazer agora</b> (fila de exceções), da mais grave para a menos grave: separado e sem nota fiscal; NF emitida no ERP sem o '
-        'XML; entrega atrasada; integrado e sem separar; liberado e fora do WMS; separação ou conferência além do limite; faturado e sem '
+        'XML (cada item mostra também a observação do pedido); entrega atrasada; integrado e sem separar; liberado e fora do WMS; separação ou conferência além do limite; faturado e sem '
         'coleta; em separação sem separador; sem liberação comercial; liberado de novo pelo comercial; e pedido agendado (observação com "agend"). Cada uma diz o que fazer. '
         '<b>Assumir</b> deixa a pessoa como dona (Soltar devolve); o balão comenta; <b>Resolver</b> tira da fila com o que foi feito. '
         'Se a condição continuar 24 horas depois de resolvida, a exceção volta. Os botões no alto filtram por tipo e <b>Minhas</b> mostra só '

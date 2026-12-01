@@ -2451,3 +2451,7 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 /* Pedido sem e-mail de liberação do comercial (tela Pedidos e Mesa de operação). */
 .pd-sem-email, .mx-sem-email { color: #c2410c; font-size: 11.5px; font-weight: 600; }
 .mx-sem-email { margin-top: 2px; }
+
+/* Mesa de operação: observação do pedido no cartão e na fila (até 2 linhas; o texto inteiro ao passar o mouse). */
+.mx-obs { font-size: 11.5px; color: #92400e; background: rgba(245, 158, 11, .12); border-radius: 5px; padding: 1px 5px; margin-top: 3px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }

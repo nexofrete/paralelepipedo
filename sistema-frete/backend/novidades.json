@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Frases prontas da observação cadastráveis: na janela da observação, Editar frases (uma por linha) e + Salvar o texto como frase. Valem para todos os usuários."},
         {"area": "Pedidos", "texto": "Nova tela Mesa de operação (Faturamento, Ctrl+K 408): torre de controle dos pedidos com os indicadores do dia, o fluxo em colunas com o tempo de cada pedido na etapa (verde, amarelo, vermelho), a fila do que fazer agora (separado sem nota, entrega atrasada, integrado parado, sem separador...) com Assumir, comentar e Resolver, pedidos prioritários, a ficha do pedido com a linha do tempo e o modo tela cheia para um monitor."},
         {"area": "Pedidos", "texto": "Timeline de pedidos muito mais rápida: só os pedidos que mudaram desde a última carga são aplicados (os outros aparecem como sem mudança), 4 de cada vez. Num teste com 10.000 pedidos, carregar de novo caiu de 26 segundos para menos de 1. Carregar tudo de novo aplica todos."},
         {"area": "Pedidos", "texto": "Pasta das planilhas: barra de andamento ao ler a pasta (arquivo 1 de 3, etapa, linhas gravadas da Timeline, porcentagem e tempo)."},

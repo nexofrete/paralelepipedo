@@ -720,7 +720,9 @@ def parte_uso(g):
         '<b>Observações</b>: anotação livre de cada pedido (ex.: "pedido agendando", "cliente vai retirar"), até 500 caracteres, também em '
         'pedido que ainda não tem nota. O lápis abre a janela de edição, com atalhos para as anotações mais comuns (Pedido agendando, '
         'Entrega agendada, Aguardando pagamento, Aguardando o cliente, Cliente vai retirar, Pedido bloqueado, Faturar junto com outro '
-        'pedido); Apagar tira a observação. Quem pode editar: quem edita registros. Passar o mouse mostra quem escreveu e quando; o '
+        'pedido); Apagar tira a observação. As <b>frases prontas</b> são cadastradas na própria janela: <b>Editar frases</b> abre a lista '
+        '(uma frase por linha, na ordem dos botões, até 40; linhas repetidas ou em branco são ignoradas) e <b>+ Salvar o texto como frase</b> '
+        'guarda o que foi digitado como um botão novo. As frases valem para todos os usuários. Quem pode editar: quem edita registros. Passar o mouse mostra quem escreveu e quando; o '
         'buscador acha pelo texto da observação; vai também para o Excel. Na visão Planilha fica logo depois da Situação.',
         '<b>Liberação comercial</b>: a data e a hora em que o comercial de fato liberou o pedido. Vem do e-mail de liberação impresso em '
         'PDF (<b>⋯ Mais › Liberação comercial (PDF)</b>, quem edita registros; dá para mandar vários PDFs de uma vez): a data do cabeçalho do '

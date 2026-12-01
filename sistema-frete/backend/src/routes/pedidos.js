@@ -69,4 +69,11 @@ router.put('/pasta', autenticar, apenasAdminPasta, rota(async (req) => {
 }));
 router.get('/pasta/andamento', autenticar, permitir('pode_editar_registros'), rota(() => require('../pedidosPasta').andamento()));
 router.post('/pasta/verificar', autenticar, permitir('pode_editar_registros'), rota((req) => require('../pedidosPasta').verificar({ manual: true, todos: !!req.body?.todos })));
+// Frases prontas da observação: todos leem; quem edita registros cadastra.
+router.get('/frases', autenticar, rota(async () => ({ frases: await p.obsProntas() })));
+router.put('/frases', autenticar, permitir('pode_editar_registros'), rota(async (req) => {
+  const frases = await p.salvarObsProntas(req.body?.frases);
+  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'config_pedidos', detalhes: `Frases prontas da observação: ${frases.length} frase(s)` });
+  return { frases };
+}));
 module.exports = router;

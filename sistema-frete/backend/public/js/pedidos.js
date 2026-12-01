@@ -141,19 +141,29 @@
   }
 
   // Janela da observação do pedido (com atalhos para as mais usadas).
-  const OBS_PRONTAS = ['Pedido agendando', 'Entrega agendada', 'Aguardando pagamento', 'Aguardando o cliente', 'Cliente vai retirar', 'Pedido bloqueado', 'Faturar junto com outro pedido'];
+  // Frases prontas da observação: cadastradas no sistema (todos usam as mesmas); quem edita registros muda pelo ✏ da janela.
+  let frasesProntas = null;
+  const carregarFrases = async () => { if (!frasesProntas) frasesProntas = (await api('/frases')).frases || []; return frasesProntas; };
+  const salvarFrases = async (lista) => {
+    const r2 = await apiFetch('/api/pedidos/frases', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ frases: lista }) });
+    const j = await r2.json().catch(() => ({})); if (!r2.ok) throw new Error(j.erro || 'Erro ao salvar as frases.');
+    frasesProntas = j.frases; return j.frases;
+  };
   async function editarObs(pedido, valor) {
     let m = $('modalPdObs');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalPdObs';
-      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:480px; padding:22px 24px;" id="pdObsCard"></div>';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:520px; padding:22px 24px;" id="pdObsCard"></div>';
       document.body.appendChild(m);
       m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-po-fechar]')) m.classList.add('oculto'); });
     }
     m.classList.remove('oculto');
+    const frases = await carregarFrases().catch(() => []);
+    const pode = podeImportar();
     $('pdObsCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><h3 style="margin:0;">Observação · pedido ${esc(pedido)}</h3><span style="cursor:pointer; font-size:18px;" data-po-fechar>✕</span></div>
       <textarea id="poTexto" maxlength="500" rows="3" style="width:100%;" placeholder="Ex.: pedido agendando para 02/12">${esc(valor || '')}</textarea>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;">${OBS_PRONTAS.map((t) => `<button class="btn btn-secundario" data-po-pronta="${esc(t)}" style="width:auto; padding:3px 9px; font-size:12px;">${esc(t)}</button>`).join('')}</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;">${frases.map((t) => `<button class="btn btn-secundario" data-po-pronta="${esc(t)}" style="width:auto; padding:3px 9px; font-size:12px;">${esc(t)}</button>`).join('') || '<span style="font-size:12px; color:var(--texto-fraco);">Nenhuma frase pronta cadastrada.</span>'}</div>
+      ${pode ? `<div style="display:flex; gap:12px; font-size:12.5px; margin-bottom:10px;"><a href="#" id="poEditarFrases">✏ Editar frases</a><a href="#" id="poGuardarFrase" title="Guarda o texto digitado como uma frase pronta">+ Salvar o texto como frase</a></div>` : ''}
       <div style="display:flex; gap:8px; justify-content:flex-end;"><button class="btn btn-secundario" id="poApagar" style="width:auto;">Apagar</button><button class="btn btn-primario" id="poSalvar" style="width:auto;">Salvar</button></div>`;
     $('poTexto').focus();
     $('pdObsCard').querySelectorAll('[data-po-pronta]').forEach((b) => b.addEventListener('click', () => { const t = $('poTexto'); t.value = t.value.trim() ? `${t.value.trim()} · ${b.dataset.poPronta}` : b.dataset.poPronta; t.focus(); }));
@@ -166,6 +176,26 @@
     $('poSalvar').addEventListener('click', () => enviar($('poTexto').value).catch(erro));
     $('poApagar').addEventListener('click', () => enviar('').catch(erro));
     $('poTexto').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) enviar($('poTexto').value).catch(erro); });
+    $('poGuardarFrase')?.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const t = $('poTexto').value.trim();
+      if (!t) { mostrarAlerta('Digite o texto da frase na caixa e clique de novo.', { tipo: 'erro' }); return; }
+      try { await salvarFrases([...frases, t]); await editarObs(pedido, $('poTexto').value); } catch (err) { erro(err); }
+    });
+    // Editar as frases: uma por linha, na ordem dos botões.
+    $('poEditarFrases')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      const atual = $('poTexto').value;
+      $('pdObsCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><h3 style="margin:0;">Frases prontas da observação</h3><span style="cursor:pointer; font-size:18px;" data-po-fechar>✕</span></div>
+        <p style="font-size:12.5px; color:var(--texto-fraco); margin-top:0;">Uma frase por linha, na ordem em que os botões aparecem (até 40). Valem para todos os usuários.</p>
+        <textarea id="poFrases" rows="10" style="width:100%;">${esc(frases.join('\n'))}</textarea>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;"><button class="btn btn-secundario" id="poVoltar" style="width:auto;">Voltar</button><button class="btn btn-primario" id="poSalvarFrases" style="width:auto;">Salvar frases</button></div>`;
+      $('poFrases').focus();
+      $('poVoltar').addEventListener('click', () => editarObs(pedido, atual).catch(erro));
+      $('poSalvarFrases').addEventListener('click', async () => {
+        try { await salvarFrases($('poFrases').value.split('\n')); await editarObs(pedido, atual); } catch (err) { erro(err); }
+      });
+    });
   }
 
   // Janela para digitar (ou apagar) a liberação comercial de um pedido.

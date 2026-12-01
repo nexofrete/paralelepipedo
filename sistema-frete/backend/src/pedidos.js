@@ -93,6 +93,19 @@ async function config() {
   const { rows: [c] } = await pool.query('SELECT filtrar, estatus, tipos, usuario_nome, to_char(atualizado_em, \'YYYY-MM-DD HH24:MI\') AS atualizado_em FROM pedidos_config WHERE id = 1').catch(() => ({ rows: [] }));
   return c || { filtrar: true, estatus: ['A'], tipos: ['P'] };
 }
+// Frases prontas da observação (botões da janela da observação). Até 40, de até 100 caracteres, sem repetir.
+async function obsProntas() {
+  const { rows: [c] } = await pool.query('SELECT obs_prontas FROM pedidos_config WHERE id = 1').catch(() => ({ rows: [] }));
+  return c?.obs_prontas || [];
+}
+async function salvarObsProntas(lista) {
+  const vistas = new Set();
+  const frases = (Array.isArray(lista) ? lista : String(lista || '').split(/\r?\n/)).map((t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 100))
+    .filter((t) => t && !vistas.has(t.toUpperCase()) && vistas.add(t.toUpperCase()));
+  if (frases.length > 40) throw Object.assign(new Error('No máximo 40 frases.'), { status: 400 });
+  await pool.query('UPDATE pedidos_config SET obs_prontas = $1 WHERE id = 1', [frases]);
+  return frases;
+}
 async function salvarConfig(b = {}, usuario) {
   const estatus = letras(b.estatus); const tipos = letras(b.tipos);
   if (b.filtrar !== false && !estatus.length) throw Object.assign(new Error('Informe pelo menos um status (ex.: A).'), { status: 400 });
@@ -216,4 +229,4 @@ async function prenotas(req, q = {}) {
   };
 }
 
-module.exports = { config, salvarConfig, passaFiltro, salvarObservacao, situacaoPedido, situacaoPrenota, pedidos, prenotas, SITUACOES_PEDIDO, DIAS_PARADA };
+module.exports = { obsProntas, salvarObsProntas, config, salvarConfig, passaFiltro, salvarObservacao, situacaoPedido, situacaoPrenota, pedidos, prenotas, SITUACOES_PEDIDO, DIAS_PARADA };

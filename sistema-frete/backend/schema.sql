@@ -922,6 +922,8 @@ CREATE TABLE IF NOT EXISTS pedidos_config (
     usuario_nome  VARCHAR(150)
 );
 INSERT INTO pedidos_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Frases prontas da observação dos pedidos (cadastradas na própria janela da observação).
+ALTER TABLE pedidos_config ADD COLUMN IF NOT EXISTS obs_prontas TEXT[] NOT NULL DEFAULT ARRAY['Pedido agendando', 'Entrega agendada', 'Aguardando pagamento', 'Aguardando o cliente', 'Cliente vai retirar', 'Pedido bloqueado', 'Faturar junto com outro pedido'];
 -- Impressão digital da última linha da Timeline aplicada em cada pedido (src/importacaoErp.js): a linha igual não é aplicada de novo.
 CREATE TABLE IF NOT EXISTS erp_linhas_vistas (
     numero_pedido VARCHAR(50) PRIMARY KEY,

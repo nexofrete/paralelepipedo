@@ -35,11 +35,13 @@
   const carregar = () => (aba === 'prenotas' ? desenharPrenotas() : desenharPedidos());
   const chips = (d, st) => `<div class="pd-chips"><button class="pd-chip${!st.situacao ? ' ativo' : ''}" data-pd-sit="">Todos</button>
     ${d.situacoes.filter((s) => d.contagem[s] || s === st.situacao).map((s) => `<button class="pd-chip${s === st.situacao ? ' ativo' : ''}" data-pd-sit="${esc(s)}">${esc(s)} <b>${d.contagem[s]}</b></button>`).join('')}
+    ${d.relib_comercial ? `<button class="pd-chip pd-chip-relib${st.relib ? ' ativo' : ''}" data-pd-relib title="Pedidos liberados mais de uma vez pelo comercial">${st.relib ? '✕ ' : ''}2ª liberação <b>${d.relib_comercial}</b></button>` : ''}
     ${d.sem_lib_comercial != null ? `<button class="pd-chip pd-chip-lib${st.semLib ? ' ativo' : ''}" data-pd-semlib title="Pedidos sem a data de liberação comercial (o e-mail do comercial não trouxe o pedido). Junta com a situação escolhida; clique de novo para tirar.">${st.semLib ? '✕ ' : ''}Sem liberação comercial <b>${d.sem_lib_comercial}</b></button>` : ''}</div>`;
   const ligar = (st, recarregar) => {
     cont.querySelectorAll('[data-pd-sit]').forEach((b) => b.addEventListener('click', () => { st.situacao = b.dataset.pdSit; recarregar().catch(erro); }));
     // Filtro "Sem liberação comercial" (o chip e o título da coluna ligam e desligam).
     cont.querySelectorAll('[data-pd-semlib]').forEach((b) => b.addEventListener('click', () => { st.semLib = !st.semLib; recarregar().catch(erro); }));
+    cont.querySelectorAll('[data-pd-relib]').forEach((b) => b.addEventListener('click', () => { st.relib = !st.relib; recarregar().catch(erro); }));
     cont.querySelectorAll('[data-pd-nota]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); window.abrirNotaDetalhe?.(Number(a.dataset.pdNota)); }));
   };
 
@@ -69,7 +71,10 @@
     + (podeImportar() ? ` <a href="#" data-pd-obs="${esc(p.pedido)}" data-valor="${esc(p.obs || '')}" title="Editar a observação" style="text-decoration:none;">✏</a>` : '');
   // Liberação comercial (do e-mail em PDF ou digitada); ✏ edita (quem edita registros).
   const libCom = (p) => `${p.lib_comercial ? `<span title="${esc(p.lib_comercial_origem === 'manual' ? `Digitada por ${p.lib_comercial_de || '?'}` : `Do e-mail de ${p.lib_comercial_de || '?'}`)}">${dh(p.lib_comercial)}${p.lib_comercial_origem === 'manual' ? ' <small>(manual)</small>' : ''}</span>` : '—'}`
+    + relib(p)
     + (podeImportar() ? ` <a href="#" data-pd-libcom="${esc(p.pedido)}" data-valor="${esc(p.lib_comercial || '')}" title="Editar a liberação comercial" style="text-decoration:none;">✏</a>` : '');
+  // Pedido liberado mais de uma vez pelo comercial: selo "2ª lib." (a lista das liberações ao passar o mouse).
+  const relib = (p) => (p.lib_comercial_qtd > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${p.lib_comercial_qtd} vezes pelo comercial:\n${p.lib_comercial_lista.map((l, i) => `${i + 1}ª ${dh(l.em)}${l.de ? ` (${l.de})` : ''}`).join('\n')}`)}">${p.lib_comercial_qtd}ª lib. ${dh(p.lib_comercial_ultima)}</span>` : '');
   // Pedido sem dados do WMS: "🔎 buscar" consulta só ele, na hora.
   const buscarWms = (p) => (!p.tem_wms && podeImportar() && /^\d+$/.test(String(p.pedido || ''))
     ? ` <a href="#" data-pd-wmsbuscar="${esc(p.pedido)}" style="font-size:11.5px; white-space:nowrap;" title="Procura este pedido no WMS agora">🔎 buscar</a>` : '');
@@ -224,7 +229,7 @@
 
   async function desenharPedidos() {
     const st = estado.pedidos;
-    const d = await api(`/?${new URLSearchParams({ situacao: st.situacao, busca: st.busca, de: st.de, ate: st.ate, sem_lib: st.semLib ? '1' : '' })}`);
+    const d = await api(`/?${new URLSearchParams({ situacao: st.situacao, busca: st.busca, de: st.de, ate: st.ate, sem_lib: st.semLib ? '1' : '', relib: st.relib ? '1' : '' })}`);
     const r = d.resumo;
     ultimaLista = d.pedidos;
     const pode = podeImportar(); const admin = usuario?.perfil === 'admin';
@@ -259,7 +264,7 @@
               ${pode ? '<button id="pdFiltroErp" title="Quais status e tipos do ERP aparecem nesta tela">🔎 Filtro de status do ERP</button>' : ''}
               ${admin ? '<button id="pdWmsCfg" title="Endereço, usuário e senha do WMS, consulta automática e testes">⚙ Ligação com o WMS</button>' : ''}
             </div></div>` : ''}
-          ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv" multiple class="oculto">' : ''}
+          ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv,.pdf" multiple class="oculto">' : ''}
         </div>
       </div>
       <div class="pd-info"><span>${filtroTxt}</span><span id="pdPastaSit"></span><span id="pdWmsSit"></span></div>
@@ -290,10 +295,10 @@
     cont.querySelectorAll('[data-pd-visao]').forEach((b) => b.addEventListener('click', () => { visao = b.dataset.pdVisao; try { localStorage.setItem('nexofretePedidosVisao', visao); } catch (e) { /* sem armazenamento */ } desenharPedidos().catch(erro); }));
     ['pdDe', 'pdAte'].forEach((id) => $(id).addEventListener('change', () => { st.de = $('pdDe').value; st.ate = $('pdAte').value; desenharPedidos().catch(erro); }));
     $('pdExcel').addEventListener('click', () => {
-      window.exportarExcel?.(`pedidos-${d.de}-a-${d.ate}`, [{ nome: 'Pedidos', colunas: ['Número Pedido', 'CNPJ', 'Cliente', 'Nome Curto', 'Pedido Mercus', 'Liberação Erp', 'Liberação comercial', 'Peso (kg)', 'Cubagem (m³)',
+      window.exportarExcel?.(`pedidos-${d.de}-a-${d.ate}`, [{ nome: 'Pedidos', colunas: ['Número Pedido', 'CNPJ', 'Cliente', 'Nome Curto', 'Pedido Mercus', 'Liberação Erp', 'Liberação comercial', 'Liberações comerciais', 'Última liberação comercial', 'Peso (kg)', 'Cubagem (m³)',
         'Situação Wms', 'Data Inicial Wms', 'Expedição Wms', 'Qtd. Etiquetas', 'Separador', 'Início da Separação', 'Final da Separação', 'Conferente', 'Início Conferência', 'Fim Conferência', 'Cancelado Wms', 'Nota Fiscal', 'Data de Emissão',
         'Situação', 'Observações', 'Destino', 'Transportadora', 'CT-e', 'Nº Expedição WMS', 'Data Final (WMS)'],
-      linhas: ultimaLista.map((p) => [p.pedido, cnpjF(p.cnpj), p.cliente || '', p.nome_curto || '', p.pedido_cliente || '', dh(p.liberado_em || p.data_pedido).replace('—', ''), dh(p.lib_comercial).replace('—', ''), p.peso, p.cubagem,
+      linhas: ultimaLista.map((p) => [p.pedido, cnpjF(p.cnpj), p.cliente || '', p.nome_curto || '', p.pedido_cliente || '', dh(p.liberado_em || p.data_pedido).replace('—', ''), dh(p.lib_comercial).replace('—', ''), p.lib_comercial_qtd || '', p.lib_comercial_qtd > 1 ? dh(p.lib_comercial_ultima) : '', p.peso, p.cubagem,
         p.status_wms || '', dhDia(p.data_inicial).replace('—', ''), p.expedicao || '', p.qtd_etiquetas, p.separador || '', dh(p.sep_inicio).replace('—', ''),
         dh(p.sep_fim).replace('—', ''), p.conferente || '', dhDia(p.conf_inicio).replace('—', ''), dh(p.conf_fim).replace('—', ''), p.cancelado_wms ? 'S' : (p.tem_wms ? 'N' : ''), p.nf || '', p.emissao_nf ? dia(p.emissao_nf) : '', p.situacao, p.obs || '', p.destino || '', p.transportadora || '', p.numero_cte || '',
         p.exp_wms || '', dh(p.exp_fim).replace('—', '')])}]).catch(erro);
@@ -391,8 +396,8 @@
   const NOMES_WMS = { status: 'Situação Wms', data_inicial: 'Data Inicial Wms', usuario: 'Usuário', etiquetas_impressas_em: 'Data/Imp. Etq', qtd_etiquetas: 'Qtd. Etiquetas', separacao_inicio: 'Início da Separação',
     separacao_fim: 'Final da Separação', cancelado: 'Cancelado Wms', liberacao: 'Liberação Erp', expedicao: 'Expedição Wms', conferente: 'Conferente', conferencia_inicio: 'Início Conferência', conferencia_fim: 'Fim Conferência' };
   async function carregarPlanilhas(arqs) {
-    arqs = arqs.filter((a) => /\.(xlsx|xls|csv)$/i.test(a.name));
-    if (!arqs.length) { mostrarAlerta('Escolha planilhas .xlsx, .xls ou .csv.', { tipo: 'erro' }); return; }
+    arqs = arqs.filter((a) => /\.(xlsx|xls|csv|pdf)$/i.test(a.name));
+    if (!arqs.length) { mostrarAlerta('Escolha planilhas .xlsx, .xls ou .csv (ou o PDF do e-mail de liberação).', { tipo: 'erro' }); return; }
     const res = $('pdWmsRes');
     if (res) res.textContent = `Lendo ${arqs.length > 1 ? `${arqs.length} planilhas` : 'a planilha'}...`;
     const fd = new FormData(); arqs.slice(0, 10).forEach((a) => fd.append('arquivos', a));
@@ -403,6 +408,7 @@
     const linhas = (j.resultados || []).map((x) => {
       if (x.erro) return `<span style="color:var(--vermelho);">✕ <b>${esc(x.arquivo)}</b>: ${esc(x.erro)}</span>`;
       const partes = [];
+      if (x.lib) partes.push(`Liberação comercial: ${num(x.lib.pedidos)} pedido(s)${x.lib.novas ? `, <b>${num(x.lib.novas)} liberado(s) de novo</b>` : ''}`);
       if (x.erp) partes.push(`ERP: ${num(x.erp.total)} linha(s), ${num(x.erp.criados)} criado(s), ${num(x.erp.atualizados)} atualizado(s)${x.erp.aguardando ? `, ${num(x.erp.aguardando)} aguardando a nota` : ''}${x.erp.sem_mudanca ? `, ${num(x.erp.sem_mudanca)} sem mudança` : ''}${x.erp.erros ? `, ${num(x.erp.erros)} erro(s)` : ''}`);
       if (x.wms) {
         const inv = Object.entries(x.wms.invalidos || {}).map(([c, n]) => `${NOMES_WMS[c] || c}: ${num(n)}`);

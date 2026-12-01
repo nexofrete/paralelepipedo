@@ -56,8 +56,15 @@ async function textoDoPdf(buffer) {
 async function gravarDoEmail(email, usuario, arquivo = null) {
   if (!email.data) throw falha('Não achei a data do e-mail no PDF (a linha "Data ..." do cabeçalho).');
   if (!email.pedidos.length) throw falha('Não achei nenhum "Nr. Pedido:" no PDF.');
-  const r = { data: email.data, de: email.de, assunto: email.assunto, arquivo, pedidos: email.pedidos.length, gravados: 0, manuais: 0, ja_mais_antigos: 0 };
+  const r = { data: email.data, de: email.de, assunto: email.assunto, arquivo, pedidos: email.pedidos.length, gravados: 0, manuais: 0, ja_mais_antigos: 0, novas_liberacoes: 0 };
   for (const p of email.pedidos) {
+    // Histórico: cada e-mail é uma liberação; o mesmo pedido em outro e-mail (outro dia) é uma nova liberação.
+    const h = await pool.query(`INSERT INTO liberacoes_comerciais_hist (numero_pedido, liberado_em, email_de, email_assunto, arquivo) VALUES ($1, $2::timestamp, $3, $4, $5)
+      ON CONFLICT DO NOTHING`, [p.numero, email.data, email.de, email.assunto, arquivo]);
+    if (h.rowCount) {
+      const { rows: [c] } = await pool.query('SELECT COUNT(*)::int AS n FROM liberacoes_comerciais_hist WHERE numero_pedido = $1', [p.numero]);
+      if (c.n > 1) r.novas_liberacoes += 1;
+    }
     const { rows: [atual] } = await pool.query('SELECT origem, liberado_em FROM liberacoes_comerciais WHERE numero_pedido = $1', [p.numero]);
     if (atual?.origem === 'manual') { r.manuais += 1; continue; }
     const { rowCount } = await pool.query(`INSERT INTO liberacoes_comerciais (numero_pedido, liberado_em, origem, email_de, email_assunto, arquivo, cliente, usuario_nome, atualizado_em)
@@ -95,7 +102,12 @@ async function dosPedidos(numeros) {
   if (!ids.length) return new Map();
   const { rows } = await pool.query(`SELECT numero_pedido, to_char(liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, origem, email_de, usuario_nome
     FROM liberacoes_comerciais WHERE numero_pedido = ANY($1::text[])`, [ids]).catch(() => ({ rows: [] }));
-  return new Map(rows.map((r) => [r.numero_pedido, r]));
+  // Todas as liberações (a 1ª, a 2ª...), da mais antiga para a mais nova.
+  const { rows: hist } = await pool.query(`SELECT numero_pedido, to_char(liberado_em, 'YYYY-MM-DD HH24:MI') AS em, email_de AS de
+    FROM liberacoes_comerciais_hist WHERE numero_pedido = ANY($1::text[]) ORDER BY liberado_em`, [ids]).catch(() => ({ rows: [] }));
+  const lista = new Map();
+  hist.forEach((h) => { if (!lista.has(h.numero_pedido)) lista.set(h.numero_pedido, []); lista.get(h.numero_pedido).push({ em: h.em, de: h.de }); });
+  return new Map(rows.map((r) => [r.numero_pedido, { ...r, liberacoes: lista.get(r.numero_pedido) || [] }]));
 }
 
 module.exports = { dataDoEmail, lerEmail, textoDoPdf, gravarDoEmail, importarPdf, salvarManual, dosPedidos };

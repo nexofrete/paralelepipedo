@@ -2443,3 +2443,7 @@ body.mx-tv .barra-lateral, body.mx-tv #pagina-mesa-operacao .cabecalho-pagina, b
 body.mx-tv .conteudo { margin-left: 0 !important; padding: 10px 14px !important; max-width: none !important; }
 body.mx-tv .mx-col { max-height: calc(100vh - 200px); }
 body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
+
+/* Pedidos: pedido liberado mais de uma vez pelo comercial ("2ª lib."). */
+.pd-relib { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: rgba(139, 92, 246, .14); color: #7c3aed; white-space: nowrap; }
+.pd-chip-relib.ativo { background: #7c3aed; border-color: #7c3aed; color: #fff; }

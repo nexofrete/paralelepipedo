@@ -12,7 +12,7 @@ let rodando = false;
 // Andamento da leitura da pasta (para a barra da janela): arquivo i de n, etapa e linhas feitas do arquivo.
 let andamento = { rodando: false };
 const andar = (x) => { andamento = { ...andamento, ...x, em: Date.now() }; };
-const EXT = /\.(xlsx|xls|csv)$/i;
+const EXT = /\.(xlsx|xls|csv|pdf)$/i;
 
 async function config() {
   const { rows: [c] } = await pool.query(`SELECT ativo, caminho, intervalo_min, to_char(ultima_em, 'YYYY-MM-DD HH24:MI') AS ultima_em, ultima_status, ultima_mensagem, arquivos
@@ -43,6 +43,14 @@ function listar(pasta) {
 async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false } = {}) {
   const wms = require('./pedidosWms');
   const r = { arquivo: nome };
+  // PDF: e-mail de liberação do comercial impresso em PDF (Liberação comercial dos pedidos listados nele).
+  if (/\.pdf$/i.test(nome) || (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46)) {
+    if (aoAndar) aoAndar({ etapa: 'E-mail de liberação comercial (PDF)', feitas: 0, total: 0 });
+    const l = await require('./liberacaoComercial').importarPdf(buffer, usuario || { nome: 'Pasta das planilhas (automático)' }, nome);
+    r.lib = { pedidos: l.pedidos, gravados: l.gravados, novas: l.novas_liberacoes, data: l.data };
+    registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'liberacao_comercial', detalhes: `Tela Pedidos: e-mail de liberação ${nome}: ${l.pedidos} pedido(s)${l.novas_liberacoes ? `, ${l.novas_liberacoes} liberado(s) de novo` : ''}` });
+    return r;
+  }
   const tipo = wms.tipoDaPlanilha(buffer);
   if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
   if (tipo.erp) {
@@ -58,7 +66,7 @@ async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false
   }
   return r;
 }
-const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}${r.erp.sem_mudanca ? `, ${r.erp.sem_mudanca} sem mudança` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : ''].filter(Boolean).join(' · ')}`);
+const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.lib ? `liberação comercial de ${String(r.lib.data || '').slice(0, 16)}: ${r.lib.pedidos} pedido(s)${r.lib.novas ? `, ${r.lib.novas} liberado(s) de novo` : ''}` : '', r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}${r.erp.sem_mudanca ? `, ${r.erp.sem_mudanca} sem mudança` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : ''].filter(Boolean).join(' · ')}`);
 
 // Olha a pasta e carrega o que mudou. todos = carrega tudo de novo (botão "Carregar tudo agora").
 async function verificar({ manual = false, todos = false } = {}) {
@@ -74,7 +82,7 @@ async function verificar({ manual = false, todos = false } = {}) {
     const arquivos = listar(c.caminho);
     // A Timeline do ERP primeiro (cria os pedidos), depois as do WMS.
     const lista = arquivos.filter((a) => todos || vistos[a.nome] !== a.chave).filter((a) => !a.recente)
-      .sort((a, b) => Number(!/timeline|pedido/i.test(a.nome)) - Number(!/timeline|pedido/i.test(b.nome)));
+      .sort((a, b) => Number(!/timeline|pedido/i.test(a.nome) || /\.pdf$/i.test(a.nome)) - Number(!/timeline|pedido/i.test(b.nome) || /\.pdf$/i.test(b.nome)));
     andar({ n: lista.length });
     for (const [i, a] of lista.entries()) {
       andar({ i: i + 1, arquivo: a.nome, etapa: 'Abrindo', feitas: 0, total: 0 });

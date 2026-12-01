@@ -984,6 +984,19 @@ CREATE TABLE IF NOT EXISTS liberacoes_comerciais (
     usuario_nome   VARCHAR(150),
     atualizado_em  TIMESTAMP NOT NULL DEFAULT NOW()
 );
+-- Todas as liberações comerciais de cada pedido (um pedido pode ser liberado de novo: "2ª liberação").
+CREATE TABLE IF NOT EXISTS liberacoes_comerciais_hist (
+    numero_pedido  VARCHAR(50) NOT NULL,
+    liberado_em    TIMESTAMP NOT NULL,
+    email_de       VARCHAR(200),
+    email_assunto  VARCHAR(300),
+    arquivo        VARCHAR(200),
+    criado_em      TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (numero_pedido, liberado_em)
+);
+INSERT INTO liberacoes_comerciais_hist (numero_pedido, liberado_em, email_de, email_assunto, arquivo)
+  SELECT numero_pedido, liberado_em, email_de, email_assunto, arquivo FROM liberacoes_comerciais WHERE origem = 'email'
+  ON CONFLICT DO NOTHING;
 -- Ligação com o WMS (src/wms.js): endereço, usuário e senha (criptografada como a dos portais das transportadoras).
 CREATE TABLE IF NOT EXISTS wms_config (
     id              INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),

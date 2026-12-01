@@ -87,7 +87,7 @@
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
           <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
-          ${x.peso || x.obs ? `<div class="mx-l3">${[x.peso ? `${num(x.peso)} kg` : '', x.obs ? 'obs.' : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${x.peso || x.obs || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.peso ? `${num(x.peso)} kg` : '', x.obs ? 'obs.' : ''].filter(Boolean).join(' · ')}</div>` : ''}
           ${x.pessoa ? `<div class="mx-l3" title="${esc(x.pessoa)}">👤 ${esc(curto(x.pessoa))}</div>` : ''}</div>`).join('')
         || '<div class="mx-vazio">—</div>'}${c.total > c.cartoes.length ? `<div class="mx-vazio">+ ${num(c.total - c.cartoes.length)} pedido(s)</div>` : ''}</div></div>`;
   }
@@ -165,7 +165,8 @@
     }
     m.classList.remove('oculto');
     const passos = [
-      ['Liberação comercial', p.lib_comercial, p.lib_comercial_de ? `por ${p.lib_comercial_de}` : ''],
+      ...(p.lib_comercial_qtd > 1 ? p.lib_comercial_lista.map((l, i) => [`${i + 1}ª liberação comercial`, l.em, l.de ? `por ${l.de}` : ''])
+        : [['Liberação comercial', p.lib_comercial, p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '']]),
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
       ['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : ''],
       ['Início da separação', p.sep_inicio, p.separador ? `👤 ${p.separador}` : ''],

@@ -24,7 +24,8 @@ const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toU
 const faixa = (h) => (h == null ? 'Sem data' : h <= 4 ? 'Até 4 h' : h <= 24 ? '4 a 24 h' : h <= 72 ? '1 a 3 dias' : 'Mais de 3 dias');
 const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // Quando o comercial liberou: a data do e-mail (ou digitada); sem ela, a liberação do ERP/WMS.
-const liberado = (p) => p.lib_comercial || p.liberado_em || null;
+// Quando o comercial liberou (a última liberação, se o pedido foi liberado de novo); sem e-mail, a liberação do ERP.
+const liberado = (p) => (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || p.liberado_em || null;
 
 module.exports = function criar() {
   const pedidosMod = () => require('./pedidos');

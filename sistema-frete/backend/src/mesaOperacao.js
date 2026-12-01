@@ -11,7 +11,8 @@ const { horas, LIMITE } = require('./relatoriosPedidos');
 const agoraSP = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16);
 const hojeSP = () => agoraSP().slice(0, 10);
 const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const liberado = (p) => p.lib_comercial || p.liberado_em || null;
+// Quando o comercial liberou (a última liberação, se o pedido foi liberado de novo); sem e-mail, a liberação do ERP.
+const liberado = (p) => (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || p.liberado_em || null;
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 
 // Colunas do fluxo (as situações da tela Pedidos agrupadas) e quando o pedido entrou em cada uma.
@@ -51,6 +52,8 @@ const REGRAS = [
     testa: (p) => ['Em separação', 'Em conferência'].includes(p.situacao) && !p.separador },
   { id: 'sem_lib_comercial', nome: 'Sem liberação comercial', grav: 3, acao: 'Conferir com o comercial',
     testa: (p) => ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) && !p.lib_comercial },
+  { id: 'reliberado', nome: 'Liberado de novo pelo comercial', grav: 3, acao: 'Conferir com o comercial o motivo da nova liberação',
+    testa: (p) => p.lib_comercial_qtd > 1 && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) },
   { id: 'agendado', nome: 'Pedido agendado', grav: 3, acao: 'Acompanhar a data do agendamento',
     testa: (p) => /AGEND/.test(norm(p.obs)) && !['Entregue', 'Cancelado'].includes(p.situacao) },
 ];
@@ -105,7 +108,7 @@ async function painel(req, q = {}) {
     const cartoes = lista.filter((p) => c.sits.includes(p.situacao) && (c.id !== 'entregue' || doDia(p.data_entrega))).map((p) => {
       const h = horas(c.desde(p), agora);
       return { id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
-        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null };
+        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0 };
     }).sort((a, b) => Number(!!b.prioridade) - Number(!!a.prioridade) || (b.horas ?? -1) - (a.horas ?? -1));
     const tempos = cartoes.map((x) => x.horas).filter((x) => x != null);
     return { id: c.id, nome: c.nome, limite: lim ?? null, total: cartoes.length, fora: cartoes.filter((x) => x.cor === 'vermelho').length,

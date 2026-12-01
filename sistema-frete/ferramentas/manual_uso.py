@@ -730,6 +730,13 @@ def parte_uso(g):
         'a primeira liberação. O lápis ao lado da data edita à mão: a data digitada fica marcada como (manual) e não é trocada pelos '
         'e-mails importados depois; Apagar faz o pedido voltar a esperar o e-mail. A coluna aparece na visão Planilha (depois de '
         'Liberação), na Resumida (embaixo da liberação) e no Excel.',
+        '<b>Pedido liberado de novo</b>: cada e-mail de liberação fica guardado. Quando o mesmo pedido aparece num e-mail de outro dia, ele '
+        'ganha o selo roxo <b>"2ª lib."</b> (3ª, 4ª...) com a data da última liberação, ao lado da Liberação comercial; ao passar o mouse '
+        'aparecem todas as liberações e quem mandou. O botão <b>2ª liberação</b>, ao lado das situações, mostra só esses pedidos. A '
+        'Liberação comercial continua sendo a primeira; o tempo de espera (relatórios e Mesa de operação) conta a partir da última. O Excel '
+        'leva a quantidade de liberações e a última. Para marcar os pedidos de e-mails antigos, carregue de novo os PDFs desses e-mails.',
+        'Os PDFs dos e-mails de liberação também podem ir pelo <b>Carregar planilhas</b> ou ficar na <b>Pasta das planilhas</b>: o '
+        'Nexofrete reconhece o PDF e lê a liberação sozinho.',
         '<b>Sem liberação comercial</b>: o botão laranja tracejado, ao lado das situações, mostra só os pedidos (não cancelados) com a '
         'Liberação comercial vazia, isto é, que não vieram em nenhum e-mail de liberação nem tiveram a data digitada: são os que precisam '
         'ser vistos com o comercial. O número no botão conta os da situação escolhida; dá para juntar com uma situação (ex.: Integrado e '
@@ -758,13 +765,13 @@ def parte_uso(g):
         'primeiro. Clique no cartão para abrir a ficha.',
         '<b>O que fazer agora</b> (fila de exceções), da mais grave para a menos grave: separado e sem nota fiscal; NF emitida no ERP sem o '
         'XML; entrega atrasada; integrado e sem separar; liberado e fora do WMS; separação ou conferência além do limite; faturado e sem '
-        'coleta; em separação sem separador; sem liberação comercial; e pedido agendado (observação com "agend"). Cada uma diz o que fazer. '
+        'coleta; em separação sem separador; sem liberação comercial; liberado de novo pelo comercial; e pedido agendado (observação com "agend"). Cada uma diz o que fazer. '
         '<b>Assumir</b> deixa a pessoa como dona (Soltar devolve); o balão comenta; <b>Resolver</b> tira da fila com o que foi feito. '
         'Se a condição continuar 24 horas depois de resolvida, a exceção volta. Os botões no alto filtram por tipo e <b>Minhas</b> mostra só '
         'as suas.',
         '<b>Ficha do pedido</b> (clique no cartão, no número na fila ou digite o número no alto e Enter): a linha do tempo (liberação '
         'comercial, liberação no ERP, integração no WMS, início e fim da separação com o separador, início e fim da conferência com o '
-        'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão), a observação, as tratativas com os '
+        'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão; com mais de uma liberação comercial, cada uma aparece: 1a, 2a...), a observação, as tratativas com os '
         'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
         '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',
         '<b>Esconder a fila</b>: tira a fila de exceções da direita para caber mais colunas em telas menores (o sistema lembra a escolha; Mostrar a fila traz de volta). Nos cartões, o separador ou conferente aparece com o primeiro e o último nome (o nome inteiro ao passar o mouse; vários nomes aparecem como "+N").',

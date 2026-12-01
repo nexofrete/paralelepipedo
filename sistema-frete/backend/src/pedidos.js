@@ -160,7 +160,10 @@ async function pedidos(req, q = {}) {
       conferente: w.conferente || null, conf_inicio: w.conferencia_inicio || null, conf_fim: w.conferencia_fim || null,
       obs: obs.get(String(r.pedido))?.texto || null, obs_por: obs.get(String(r.pedido))?.usuario_nome || null, obs_em: obs.get(String(r.pedido))?.atualizado_em || null,
       lib_comercial: libs.get(String(r.pedido))?.liberado_em || null, lib_comercial_origem: libs.get(String(r.pedido))?.origem || null,
-      lib_comercial_de: libs.get(String(r.pedido))?.email_de || libs.get(String(r.pedido))?.usuario_nome || null, tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
+      lib_comercial_de: libs.get(String(r.pedido))?.email_de || libs.get(String(r.pedido))?.usuario_nome || null,
+      // Liberações comerciais (e-mails): quantas e a última (pedido liberado de novo = "2ª liberação").
+      lib_comercial_qtd: libs.get(String(r.pedido))?.liberacoes?.length || 0, lib_comercial_lista: libs.get(String(r.pedido))?.liberacoes || [],
+      lib_comercial_ultima: (libs.get(String(r.pedido))?.liberacoes || []).slice(-1)[0]?.em || null, tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
       conferencia_pct: w.conferencia_pct ?? null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
     });
     // Início da conferência só com o dia (meia-noite: veio da planilha do WMS sem a hora): sem duração.
@@ -179,7 +182,8 @@ async function pedidos(req, q = {}) {
   // Sem liberação comercial: pedidos (não cancelados) sem a data do e-mail do comercial nem a digitada à mão.
   const semLib = daSituacao.filter((r) => !r.lib_comercial && r.situacao !== 'Cancelado');
   return {
-    de, ate, filtro_erp: cfg, situacoes: SITUACOES_PEDIDO, contagem, sem_lib_comercial: semLib.length, pedidos: q.sem_lib === '1' ? semLib : daSituacao,
+    de, ate, filtro_erp: cfg, situacoes: SITUACOES_PEDIDO, contagem, sem_lib_comercial: semLib.length, relib_comercial: daSituacao.filter((r) => r.lib_comercial_qtd > 1).length,
+    pedidos: (q.sem_lib === '1' ? semLib : daSituacao).filter((r) => q.relib !== '1' || r.lib_comercial_qtd > 1),
     resumo: { pedidos: ativos.length, valor: Math.round(ativos.reduce((t, r) => t + (r.valor || 0), 0) * 100) / 100, peso: Math.round(ativos.reduce((t, r) => t + (r.peso || 0), 0) * 10) / 10,
       aguardando_nota: contagem['Aguardando nota'], aguardando_mais_dias: todos.filter((r) => r.situacao === 'Aguardando nota' && r.dias > DIAS_PARADA).length,
       integrados: contagem.Integrado, integrados_mais_dias: todos.filter((r) => r.situacao === 'Integrado' && r.dias > DIAS_PARADA).length,

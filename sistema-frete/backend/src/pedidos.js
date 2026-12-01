@@ -112,7 +112,7 @@ async function pedidos(req, q = {}) {
       f.cliente, f.cliente_documento AS cnpj, f.cliente_nome_curto AS nome_curto, f.cubagem_m3::float AS cubagem, f.expedicao,
       to_char(f.pedido_liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, f.cidade, f.uf, f.qtd_volumes AS volumes, COALESCE(f.peso_bruto, f.peso_kg)::float AS peso, f.valor_faturado::float AS valor,
       COALESCE(f.transportadora_cte, f.transportadora, f.transportadora_nfe) AS transportadora, LTRIM(f.numero_nf, '0') AS nf, to_char(f.data_emissao_nf, 'YYYY-MM-DD') AS emissao_nf,
-      f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega,
+      f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
       (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado') AS cancelado,
       (SELECT e.id FROM embarques e WHERE f.id = ANY(e.frete_ids) AND e.status <> 'cancelado' ORDER BY e.id DESC LIMIT 1) AS embarque_id,
       (SELECT o.id FROM ordens_coleta o WHERE f.id = ANY(o.frete_ids) AND o.status IN ('rascunho', 'enviada', 'aceita') ORDER BY o.id DESC LIMIT 1) AS ordem_id

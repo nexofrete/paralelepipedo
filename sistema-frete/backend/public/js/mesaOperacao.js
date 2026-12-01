@@ -1,0 +1,197 @@
+// =====================================================================
+// Mesa de operação (408): torre de controle dos pedidos (regras em src/mesaOperacao.js, /api/mesa).
+// Indicadores do dia, o fluxo em colunas com o tempo na etapa, a fila de exceções com dono (Assumir, comentar,
+// Resolver), a prioridade dos pedidos e a ficha com a linha do tempo. Atualiza sozinha a cada 60 segundos;
+// "Tela cheia" deixa só o painel (para um monitor na expedição).
+// Usa do dashboard.js: apiFetch, mostrarAlerta, pedirTexto, usuario; abre a nota com window.abrirNotaDetalhe.
+// =====================================================================
+(() => {
+  const nav = document.getElementById('navMesa');
+  const cont = document.getElementById('mxConteudo');
+  if (!nav || !cont) return;
+  nav.classList.remove('oculto');
+  const sec = document.getElementById('pagina-mesa-operacao');
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const num = (v, c = 0) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }));
+  const dia = (v) => (v ? `${String(v).slice(8, 10)}/${String(v).slice(5, 7)}` : '');
+  const dh = (v) => (v ? `${dia(v)}${/ 00:00$/.test(String(v).slice(0, 16)) || String(v).length <= 10 ? '' : ` ${String(v).slice(11, 16)}`}` : '—');
+  const tempo = (h) => (h == null ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${num(h, h < 10 ? 1 : 0)} h` : `${num(h / 24, 1)} d`);
+  const erro = (e) => mostrarAlerta(e.message, { tipo: 'erro' });
+  const api = async (c, op = {}) => { const r = await apiFetch(`/api/mesa${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro na mesa de operação.'); return j; };
+  const post = (c, b) => api(c, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const filtro = { cliente: '', transportadora: '', uf: '', so_prioridade: false, regra: '', minhas: false };
+  let dados = null; let timer = null; let carregando = false;
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteMesa.${k}`); localStorage.setItem(`nexofreteMesa.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
+
+  async function carregar() {
+    if (carregando) return; carregando = true;
+    try {
+      const q = new URLSearchParams({ cliente: filtro.cliente, transportadora: filtro.transportadora, uf: filtro.uf, so_prioridade: filtro.so_prioridade ? '1' : '' });
+      dados = await api(`/?${q}`);
+      desenhar();
+    } finally { carregando = false; }
+  }
+  // Atualiza sozinha enquanto a tela está aberta.
+  function ligarTimer() {
+    clearInterval(timer);
+    timer = setInterval(() => { if (!sec.classList.contains('oculto') && !document.hidden && !document.querySelector('#modalMesa:not(.oculto)')) carregar().catch(() => {}); }, 60000);
+  }
+  nav.addEventListener('click', () => { carregar().catch(erro); ligarTimer(); });
+
+  function desenhar() {
+    const d = dados; const k = d.indicadores; const fp = k.fora_do_prazo || {};
+    const foraTotal = Object.values(fp).reduce((t, x) => t + x, 0);
+    const foco = document.activeElement?.id;
+    cont.innerHTML = `
+      <div class="mx-barra">
+        <input id="mxCli" class="cte-entrada" placeholder="Cliente ou nº do pedido" value="${esc(filtro.cliente)}">
+        <input id="mxTransp" class="cte-entrada" placeholder="Transportadora" value="${esc(filtro.transportadora)}">
+        <input id="mxUf" class="cte-entrada" placeholder="UF" maxlength="2" style="width:60px;" value="${esc(filtro.uf)}">
+        <label class="mx-check"><input type="checkbox" id="mxPrio" ${filtro.so_prioridade ? 'checked' : ''}> ⚡ Só prioritários</label>
+        <span class="mx-hora" title="Atualiza sozinha a cada 60 segundos">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
+        <button class="btn btn-secundario mx-btn" id="mxAtualizar">⟳ Atualizar</button>
+        <button class="btn btn-secundario mx-btn" id="mxTela" title="Só o painel, em tela cheia (para um monitor). Esc sai.">⛶ Tela cheia</button>
+      </div>
+      <div class="mx-kpis">
+        <div><span>Liberados hoje</span><b>${num(k.liberados_hoje)}</b></div>
+        <div><span>Separados hoje</span><b>${num(k.separados_hoje)}</b></div>
+        <div><span>Faturados hoje</span><b>${num(k.faturados_hoje)}</b></div>
+        <div><span>Coletados hoje</span><b>${num(k.coletados_hoje)}</b></div>
+        <div><span>Entregues hoje</span><b>${num(k.entregues_hoje)}</b></div>
+        <div class="${foraTotal ? 'mx-ruim' : 'mx-bom'}"><span>Fora do prazo nas etapas</span><b>${num(foraTotal)}</b><small>${['liberado', 'integrado', 'separacao', 'conferencia', 'separado', 'faturado'].filter((c) => fp[c]).map((c) => `${{ liberado: 'fora do WMS', integrado: 'integrado', separacao: 'separação', conferencia: 'conferência', separado: 'sem nota', faturado: 'sem coleta' }[c]} ${fp[c]}`).join(' · ') || 'tudo no prazo'}</small></div>
+        <div><span>Em aberto (sem nota)</span><b>${num(k.em_aberto)}</b><small>${num(k.peso_em_aberto)} kg</small></div>
+        <div class="${k.dias_de_fila > 1 ? 'mx-ruim' : ''}" title="Pedidos a separar ÷ média de separados por dia nos últimos 7 dias"><span>Fila de separação</span><b>${k.dias_de_fila == null ? '—' : `${num(k.dias_de_fila, 1)} dia(s)`}</b><small>${num(k.a_separar)} a separar · ${num(k.separados_por_dia, 1)}/dia</small></div>
+        <div class="${k.risco_entrega ? 'mx-ruim' : ''}"><span>Entregas atrasadas</span><b>${num(k.risco_entrega)}</b><small>em trânsito, passou da previsão</small></div>
+      </div>
+      <div class="mx-grade">
+        <div class="mx-fluxo">${d.colunas.map(coluna).join('')}</div>
+        <div class="mx-excecoes painel">${excecoes()}</div>
+      </div>`;
+    if (foco && $(foco)) { const el = $(foco); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+    ligar();
+  }
+
+  function coluna(c) {
+    return `<div class="mx-col">
+      <div class="mx-col-cab"><b>${esc(c.nome)}</b><span class="mx-qtd">${num(c.total)}</span>
+        <small>${c.fora ? `<span class="mx-txt-ruim">${c.fora} fora do prazo</span> · ` : ''}${c.media_horas != null ? `média ${tempo(c.media_horas)}` : ''}${c.limite ? ` · limite ${c.limite} h` : ''}</small></div>
+      <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
+          <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
+          <div class="mx-l2">${esc(x.cliente || '—')}</div>
+          <div class="mx-l3">${x.peso ? `${num(x.peso)} kg` : ''}${x.pessoa ? ` · 👤 ${esc(String(x.pessoa).split(',')[0])}${String(x.pessoa).includes(',') ? ' +' : ''}` : ''}${x.obs ? ' · 📝' : ''}</div></div>`).join('')
+        || '<div class="mx-vazio">—</div>'}${c.total > c.cartoes.length ? `<div class="mx-vazio">+ ${num(c.total - c.cartoes.length)} pedido(s)</div>` : ''}</div></div>`;
+  }
+
+  function excecoes() {
+    const d = dados; const eu = usuario?.nome;
+    let ls2 = d.excecoes;
+    if (filtro.regra) ls2 = ls2.filter((e) => e.regra === filtro.regra);
+    if (filtro.minhas) ls2 = ls2.filter((e) => e.tratativa?.responsavel_nome === eu && e.tratativa?.status !== 'resolvida');
+    const semDono = d.excecoes.filter((e) => !e.tratativa?.responsavel_nome).length;
+    return `<div class="mx-exc-cab"><b>O que fazer agora</b><span class="mx-qtd">${num(d.total_excecoes)}</span><small>${num(semDono)} sem dono</small></div>
+      <div class="mx-chips"><button class="pd-chip${!filtro.regra && !filtro.minhas ? ' ativo' : ''}" data-mx-regra="">Todas</button>
+        <button class="pd-chip${filtro.minhas ? ' ativo' : ''}" data-mx-minhas>👤 Minhas</button>
+        ${d.regras.filter((r) => d.resumo_excecoes[r.id]).map((r) => `<button class="pd-chip mx-g${r.gravidade}${filtro.regra === r.id ? ' ativo' : ''}" data-mx-regra="${r.id}">${esc(r.nome)} <b>${d.resumo_excecoes[r.id]}</b></button>`).join('')}</div>
+      <div class="mx-lista">${ls2.map((e) => {
+        const t = e.tratativa; const meu = t?.responsavel_nome && t.responsavel_nome === eu;
+        const ult = (t?.comentarios || []).filter((c) => !/^(Assumiu|Soltou|Reabriu)$/.test(c.texto)).slice(-1)[0];
+        return `<div class="mx-exc mx-g${e.gravidade}">
+          <div class="mx-l1"><span><b>${esc(e.nome)}</b></span><span class="mx-tempo">${e.horas != null ? `há ${tempo(e.horas)}` : ''}</span></div>
+          <div class="mx-l2"><a href="#" data-mx-ped="${esc(e.pedido)}">${e.prioridade ? '⚡ ' : ''}${esc(e.pedido)}</a> · ${esc(e.cliente || '—')} <small>(${esc(e.situacao)})</small></div>
+          <div class="mx-l3">➜ ${esc(e.acao)}</div>
+          ${ult ? `<div class="mx-l3">💬 ${esc(ult.por)}: ${esc(ult.texto)}</div>` : ''}
+          <div class="mx-acoes">${t?.responsavel_nome ? `<span class="mx-dono${meu ? ' meu' : ''}">👤 ${esc(t.responsavel_nome)}</span>` : '<span class="mx-dono sem">sem dono</span>'}
+            ${meu ? `<button data-mx-acao="soltar" data-chave="${esc(e.chave)}">Soltar</button>` : `<button data-mx-acao="assumir" data-chave="${esc(e.chave)}">Assumir</button>`}
+            <button data-mx-acao="comentar" data-chave="${esc(e.chave)}" title="Comentar">💬</button>
+            <button data-mx-acao="resolver" data-chave="${esc(e.chave)}" class="mx-ok" title="Resolvida (some da fila; se continuar assim por mais 24 h, volta)">✓ Resolver</button></div></div>`;
+      }).join('') || '<div class="mx-vazio">Nada pendente aqui. 👍</div>'}</div>`;
+  }
+
+  function ligar() {
+    const t = {};
+    [['mxCli', 'cliente'], ['mxTransp', 'transportadora'], ['mxUf', 'uf']].forEach(([id, k]) => $(id).addEventListener('input', (e) => {
+      filtro[k] = e.target.value.trim(); clearTimeout(t[k]); t[k] = setTimeout(() => carregar().catch(erro), 500);
+    }));
+    $('mxPrio').addEventListener('change', (e) => { filtro.so_prioridade = e.target.checked; carregar().catch(erro); });
+    $('mxAtualizar').addEventListener('click', () => carregar().catch(erro));
+    $('mxTela').addEventListener('click', alternarTela);
+    cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
+    cont.querySelectorAll('[data-mx-regra]').forEach((b) => b.addEventListener('click', () => { filtro.regra = b.dataset.mxRegra; filtro.minhas = false; desenhar(); }));
+    cont.querySelector('[data-mx-minhas]')?.addEventListener('click', () => { filtro.minhas = !filtro.minhas; filtro.regra = ''; desenhar(); });
+    cont.querySelectorAll('[data-mx-acao]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); acao(b.dataset.mxAcao, b.dataset.chave).catch(erro); }));
+  }
+
+  async function acao(qual, chave, depois = carregar) {
+    let texto = null;
+    if (qual === 'comentar') { texto = await pedirTexto('Comentário (ex.: "cobrei o faturamento, sai até 15h").', { titulo: 'Comentar', multilinha: true, textoOk: 'Comentar' }); if (!texto) return; }
+    if (qual === 'resolver') { texto = await pedirTexto('O que foi feito? (opcional)', { titulo: 'Resolver', textoOk: '✓ Resolver' }); if (texto === null) return; }
+    await post('/excecao', { chave, acao: qual, texto });
+    await depois();
+  }
+
+  // Tela cheia: só o painel (sem menu), para um monitor; Esc ou o botão saem.
+  function alternarTela() {
+    const ligado = document.body.classList.toggle('mx-tv');
+    if (ligado) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    ls('tv', ligado ? '1' : '0');
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('mx-tv'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('mx-tv')) document.body.classList.remove('mx-tv'); });
+
+  // Busca no topo: número do pedido + Enter abre a ficha.
+  $('mxBusca')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) abrirFicha(e.target.value.trim()).catch(erro); });
+
+  // ---------- Ficha do pedido: linha do tempo, prioridade e tratativas ----------
+  async function abrirFicha(pedido) {
+    const f = await api(`/pedido/${encodeURIComponent(pedido)}`);
+    const p = f.pedido;
+    let m = $('modalMesa');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMesa';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:720px; max-height:94vh; overflow-y:auto; padding:22px 24px;" id="mxFicha"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-mx-fechar]')) m.classList.add('oculto'); });
+    }
+    m.classList.remove('oculto');
+    const passos = [
+      ['Liberação comercial', p.lib_comercial, p.lib_comercial_de ? `por ${p.lib_comercial_de}` : ''],
+      ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
+      ['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : ''],
+      ['Início da separação', p.sep_inicio, p.separador ? `👤 ${p.separador}` : ''],
+      ['Fim da separação', p.sep_fim, ''],
+      ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : ''],
+      ['Fim da conferência', p.conf_fim, ''],
+      ['Nota fiscal', p.emissao_nf, p.nf ? `NF ${p.nf}` : ''],
+      ['Coleta / saída', p.data_saida, [p.transportadora, p.numero_cte ? `CT-e ${p.numero_cte}` : ''].filter(Boolean).join(' · ')],
+      ['Entrega', p.data_entrega, p.previsao && !p.data_entrega ? `previsão ${dia(p.previsao)}${p.previsao < new Date().toISOString().slice(0, 10) ? ' (atrasada)' : ''}` : ''],
+    ];
+    // Próximo passo: o primeiro sem data depois do último já feito (a liberação comercial pode faltar com o resto andando).
+    const ultimoFeito = passos.map((x) => !!x[1]).lastIndexOf(true);
+    const proximo = ultimoFeito + 1 < passos.length ? ultimoFeito + 1 : -1;
+    const prio = f.prioridade;
+    $('mxFicha').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div><h3 style="margin:0;">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
+        <span style="cursor:pointer; font-size:18px;" data-mx-fechar>✕</span></div>
+      <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
+        : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
+        ${p.id && p.nf ? `<button id="mxNota">Abrir a nota</button>` : ''}</div>
+      <ol class="mx-linha">${passos.map(([nome, quando, extra], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}</li>`).join('')}</ol>
+      ${p.obs ? `<p style="font-size:13px;">📝 <b>Observação:</b> ${esc(p.obs)} <small style="color:var(--texto-fraco);">(${esc(p.obs_por || '')})</small></p>` : ''}
+      <h4 style="margin:14px 0 6px;">Tratativas</h4>
+      ${f.tratativas.length ? f.tratativas.map((t) => `<div class="mx-trat"><div><b>${esc(t.nome)}</b> · ${t.status === 'resolvida' ? `<span class="mx-txt-bom">resolvida por ${esc(t.resolvido_por || '')} ${esc(dh(t.resolvido_em))}</span>` : `<span class="mx-txt-ruim">aberta</span>${t.responsavel_nome ? ` · 👤 ${esc(t.responsavel_nome)}` : ''}`}
+          ${t.status === 'resolvida' ? `<button data-mx-t="reabrir" data-chave="${esc(t.chave)}">Reabrir</button>` : `<button data-mx-t="comentar" data-chave="${esc(t.chave)}">💬</button>`}</div>
+          ${(t.comentarios || []).map((c) => `<div class="mx-com">${esc(dh(c.em))} · <b>${esc(c.por)}</b>: ${esc(c.texto)}</div>`).join('')}</div>`).join('')
+        : '<p style="font-size:13px; color:var(--texto-fraco);">Nenhuma tratativa para este pedido.</p>'}`;
+    const reabrir = () => abrirFicha(pedido).catch(erro);
+    $('mxPrioBtn')?.addEventListener('click', async () => {
+      const motivo = await pedirTexto('Motivo da prioridade (ex.: cliente chave, agendamento amanhã).', { titulo: 'Pedido prioritário', textoOk: '⚡ Priorizar' });
+      if (motivo === null) return;
+      await post('/prioridade', { pedido, ligar: true, motivo }).catch(erro); reabrir(); carregar().catch(() => {});
+    });
+    $('mxDesprio')?.addEventListener('click', async () => { await post('/prioridade', { pedido, ligar: false }).catch(erro); reabrir(); carregar().catch(() => {}); });
+    $('mxNota')?.addEventListener('click', () => { m.classList.add('oculto'); window.abrirNotaDetalhe?.(Number(p.id)); });
+    $('mxFicha').querySelectorAll('[data-mx-t]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.mxT, b.dataset.chave, async () => { await reabrir(); carregar().catch(() => {}); }).catch(erro)));
+  }
+  window.nexoMesa = { abrirFicha };
+})();

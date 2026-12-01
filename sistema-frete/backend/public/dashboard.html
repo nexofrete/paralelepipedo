@@ -173,6 +173,7 @@
       </div>
       <div class="nav-grupo oculto" data-grupo="faturamento">🧾 Faturamento <span class="nav-seta">▸</span></div>
       <div class="nav-sub oculto" data-grupo="faturamento">
+        <div class="nav-tsub" data-ir="mesa-operacao" data-modulo="embarcador">🛰 Mesa de operação</div>
         <div class="nav-tsub" data-ir="pedidos" data-aba="pedidos" data-modulo="embarcador">📋 Pedidos</div>
         <div class="nav-tsub" data-ir="pedidos" data-aba="prenotas" data-modulo="embarcador">📝 Pré-notas fiscais</div>
         <div class="nav-tsub" data-ir="faturamento" data-aba="faturas" data-modulo="transportadora">🧾 Faturas</div>
@@ -276,6 +277,7 @@
       <div class="nav-item nav-no-grupo oculto" data-pagina="cargas" id="navCargas" data-modulo="embarcador">🚛 Cargas</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="pedidos" id="navPedidos" data-modulo="embarcador">📋 Pedidos</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="relatorios-pedidos" id="navRelPedidos" data-modulo="embarcador">📊 Relatórios de pedidos</div>
+      <div class="nav-item nav-no-grupo oculto" data-pagina="mesa-operacao" id="navMesa" data-modulo="embarcador">🛰 Mesa de operação</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="ferias" id="navFerias">🏖 Férias</div>
       <div class="nav-item nav-no-grupo" data-pagina="relatorios-entregas" id="navRelEntregas">📦 Relatórios de entregas</div>
       <div class="nav-item nav-no-grupo" data-pagina="desempenho-transportadoras" id="navDesempTransp">🏆 Desempenho das transportadoras</div>
@@ -574,6 +576,17 @@
           </div>
         </div>
         <div id="pjConteudo"></div>
+      </section>
+
+      <section id="pagina-mesa-operacao" class="oculto">
+        <div class="cabecalho-pagina">
+          <div>
+            <h2>Mesa de operação</h2>
+            <p>Torre de controle dos pedidos: o que entrou e saiu hoje, onde cada pedido está e há quanto tempo, e a fila do que precisa de ação, com dono.</p>
+          </div>
+          <div class="vg-topo-dir"><div class="vg-busca"><input id="mxBusca" class="cte-entrada" autocomplete="off" placeholder="🔎 Abrir pedido pelo número" title="Digite o número do pedido e Enter para abrir a ficha" /></div></div>
+        </div>
+        <div id="mxConteudo"></div>
       </section>
 
       <section id="pagina-relatorios-pedidos" class="oculto">
@@ -4327,6 +4340,7 @@
   <script src="js/kanbanPatio.js"></script>
   <script src="js/cargas.js"></script>
   <script src="js/pedidos.js"></script>
+  <script src="js/mesaOperacao.js"></script>
   <script src="js/ferias.js"></script>
   <script src="js/patio.js"></script>
   <script src="js/ctesRecebidos.js"></script>

@@ -2369,3 +2369,75 @@ html.menu-recolhido .barra-lateral:not(:hover) .rodape-menu #btnSair { margin-le
 /* Pedidos: barra de andamento da leitura da pasta das planilhas. */
 .pp-barra { height: 10px; background: var(--borda); border-radius: 6px; overflow: hidden; }
 .pp-barra > div { height: 100%; background: linear-gradient(90deg, #3b82f6, #60a5fa); border-radius: 6px; transition: width .5s ease; }
+
+/* ===== Mesa de operação (408): js/mesaOperacao.js ===== */
+.mx-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.mx-barra .cte-entrada { width: 190px; }
+.mx-check { font-size: 13px; display: flex; gap: 5px; align-items: center; }
+.mx-hora { margin-left: auto; font-size: 12px; color: var(--texto-fraco); }
+.mx-btn { width: auto; padding: 6px 12px; }
+.mx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mx-kpis > div { background: var(--bg-card); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 11px; display: flex; flex-direction: column; }
+.mx-kpis span { font-size: 11.5px; color: var(--texto-fraco); }
+.mx-kpis b { font-size: 21px; line-height: 1.25; }
+.mx-kpis small { font-size: 10.5px; color: var(--texto-fraco); }
+.mx-kpis .mx-ruim { border-color: var(--vermelho); background: rgba(242, 85, 90, .07); }
+.mx-kpis .mx-ruim b { color: var(--vermelho); }
+.mx-kpis .mx-bom b { color: var(--verde); }
+.mx-grade { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+.mx-fluxo { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.mx-col { flex: 0 0 158px; background: var(--bg-elevado); border: 1px solid var(--borda); border-radius: 10px; display: flex; flex-direction: column; max-height: calc(100vh - 330px); min-height: 220px; }
+.mx-col-cab { padding: 8px 9px 6px; border-bottom: 1px solid var(--borda); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.mx-col-cab b { font-size: 13px; }
+.mx-col-cab small { flex-basis: 100%; font-size: 10.5px; color: var(--texto-fraco); }
+.mx-qtd { background: var(--azul); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 7px; font-weight: 600; }
+.mx-cartoes { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+.mx-cartao { background: var(--bg-card); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 7px; padding: 5px 7px; cursor: pointer; font-size: 12px; }
+.mx-cartao:hover { box-shadow: 0 1px 5px rgba(0, 0, 0, .12); }
+.mx-cartao.mx-verde { border-left-color: var(--verde); }
+.mx-cartao.mx-amarelo { border-left-color: var(--amarelo); }
+.mx-cartao.mx-vermelho { border-left-color: var(--vermelho); background: rgba(242, 85, 90, .06); }
+.mx-cartao.mx-prio { outline: 2px solid #f59e0b; }
+.mx-l1 { display: flex; justify-content: space-between; gap: 6px; }
+.mx-l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-l3 { font-size: 11px; color: var(--texto-fraco); }
+.mx-tempo { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.mx-vermelho .mx-tempo, .mx-txt-ruim { color: var(--vermelho); }
+.mx-amarelo .mx-tempo { color: #b7791f; }
+.mx-txt-bom { color: var(--verde); }
+.mx-vazio { font-size: 12px; color: var(--texto-fraco); text-align: center; padding: 8px; }
+.mx-excecoes { padding: 10px; max-height: calc(100vh - 250px); display: flex; flex-direction: column; }
+.mx-exc-cab { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+.mx-exc-cab small { margin-left: auto; font-size: 11.5px; color: var(--texto-fraco); }
+.mx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.mx-chips .pd-chip { font-size: 11px; padding: 2px 8px; }
+.mx-lista { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.mx-exc { border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+.mx-exc.mx-g1 { border-left-color: var(--vermelho); }
+.mx-exc.mx-g2 { border-left-color: var(--amarelo); }
+.mx-exc.mx-g3 { border-left-color: var(--azul); }
+.mx-acoes { display: flex; gap: 5px; align-items: center; margin-top: 5px; flex-wrap: wrap; }
+.mx-acoes button, .mx-prio-linha button, .mx-trat button { font-size: 11.5px; padding: 2px 8px; border: 1px solid var(--borda); border-radius: 6px; background: var(--bg-card); color: var(--texto); cursor: pointer; }
+.mx-acoes button.mx-ok { border-color: var(--verde); color: var(--verde); }
+.mx-dono { font-size: 11.5px; margin-right: auto; }
+.mx-dono.meu { color: var(--azul); font-weight: 600; }
+.mx-dono.sem { color: var(--texto-fraco); font-style: italic; }
+.mx-prio-linha { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-size: 13px; flex-wrap: wrap; }
+.mx-linha { list-style: none; padding: 0 0 0 14px; margin: 8px 0; border-left: 2px solid var(--borda); }
+.mx-linha li { position: relative; padding: 3px 0 6px 12px; font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; color: var(--texto-fraco); }
+.mx-linha li::before { content: ''; position: absolute; left: -21px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--borda); }
+.mx-linha li.feito { color: var(--texto); }
+.mx-linha li.feito::before { background: var(--verde); }
+.mx-linha li.agora::before { background: var(--amarelo); box-shadow: 0 0 0 3px rgba(242, 184, 75, .3); }
+.mx-linha li span { font-weight: 600; }
+.mx-linha li small { flex-basis: 100%; font-size: 11.5px; }
+.mx-trat { border: 1px solid var(--borda); border-radius: 8px; padding: 6px 9px; margin-bottom: 6px; font-size: 13px; }
+.mx-trat > div:first-child { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mx-trat > div:first-child button { margin-left: auto; }
+.mx-com { font-size: 12px; color: var(--texto-fraco); margin-top: 2px; }
+@media (max-width: 1100px) { .mx-grade { grid-template-columns: 1fr; } }
+/* Tela cheia (monitor da expedição): só o painel da mesa. */
+body.mx-tv .barra-lateral, body.mx-tv #pagina-mesa-operacao .cabecalho-pagina, body.mx-tv .topo-trilha, body.mx-tv .trilha { display: none !important; }
+body.mx-tv .conteudo { margin-left: 0 !important; padding: 10px 14px !important; max-width: none !important; }
+body.mx-tv .mx-col { max-height: calc(100vh - 200px); }
+body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }

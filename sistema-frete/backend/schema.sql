@@ -929,6 +929,27 @@ CREATE TABLE IF NOT EXISTS erp_linhas_vistas (
     frete_id      INTEGER,
     visto_em      TIMESTAMP NOT NULL DEFAULT NOW()
 );
+-- Mesa de operação (src/mesaOperacao.js): tratativa de cada exceção (chave = regra:pedido) e os pedidos prioritários.
+CREATE TABLE IF NOT EXISTS mesa_tratativas (
+    chave            VARCHAR(120) PRIMARY KEY,
+    regra            VARCHAR(40) NOT NULL,
+    numero_pedido    VARCHAR(50) NOT NULL,
+    status           VARCHAR(12) NOT NULL DEFAULT 'aberta',
+    responsavel_id   INTEGER,
+    responsavel_nome VARCHAR(150),
+    assumido_em      TIMESTAMP,
+    resolvido_em     TIMESTAMP,
+    resolvido_por    VARCHAR(150),
+    comentarios      JSONB NOT NULL DEFAULT '[]',
+    criado_em        TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_mesa_tratativas_pedido ON mesa_tratativas (numero_pedido);
+CREATE TABLE IF NOT EXISTS mesa_prioridades (
+    numero_pedido VARCHAR(50) PRIMARY KEY,
+    motivo        VARCHAR(200),
+    usuario_nome  VARCHAR(150),
+    criado_em     TIMESTAMP NOT NULL DEFAULT NOW()
+);
 -- Pasta das planilhas da tela Pedidos (src/pedidosPasta.js): arquivos = { nome: "mtime:tamanho" } já carregados.
 CREATE TABLE IF NOT EXISTS pedidos_pasta (
     id              INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),

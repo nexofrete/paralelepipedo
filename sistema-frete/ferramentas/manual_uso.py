@@ -740,6 +740,33 @@ def parte_uso(g):
         'curto, CNPJ, NF, cidade, transportadora, status do WMS ou usuário. O <b>Excel</b> leva todos os pedidos com as colunas da planilha de '
         'pedidos, mais a situação, o destino, a transportadora e o CT-e.',
     ])
+    s += h2('Mesa de operação (408)')
+    s.append(P('Menu <b>Finanças › Faturamento › Mesa de operação</b> (ou Ctrl+K 408). É a torre de controle dos pedidos: mostra o que '
+        'entrou e saiu hoje, onde cada pedido está e há quanto tempo, e a fila do que precisa de ação, com dono. Usa os mesmos dados da tela '
+        'Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial, observações, nota, CT-e e entrega) dos últimos 60 dias e se '
+        'atualiza sozinha a cada 60 segundos. Filtros: cliente (ou número do pedido), transportadora, UF e Só prioritários.'))
+    s += lista([
+        '<b>Indicadores do dia</b>: liberados, separados, faturados, coletados e entregues hoje; pedidos fora do prazo nas etapas; pedidos em '
+        'aberto (sem nota) e o peso; <b>fila de separação</b> em dias (pedidos a separar divididos pela média de separados por dia nos '
+        'últimos 7 dias); e entregas atrasadas (em trânsito, passou da previsão).',
+        '<b>Fluxo em colunas</b>: Liberado, Integrado, Em separação, Em conferência, Separado, Faturado, Em trânsito e Entregue hoje. Cada '
+        'coluna mostra a quantidade, quantos estão fora do prazo, o tempo médio e o limite. Cada cartão mostra o pedido, o cliente, o peso, '
+        'o separador (ou o conferente) e o tempo na etapa, com a cor: verde, amarelo a partir de 75% do limite e vermelho acima do limite '
+        '(liberado e integrado 24 h, separação e conferência 4 h, separado sem nota 8 h, faturado sem coleta 24 h). Os prioritários (marcados com um raio) vêm '
+        'primeiro. Clique no cartão para abrir a ficha.',
+        '<b>O que fazer agora</b> (fila de exceções), da mais grave para a menos grave: separado e sem nota fiscal; NF emitida no ERP sem o '
+        'XML; entrega atrasada; integrado e sem separar; liberado e fora do WMS; separação ou conferência além do limite; faturado e sem '
+        'coleta; em separação sem separador; sem liberação comercial; e pedido agendado (observação com "agend"). Cada uma diz o que fazer. '
+        '<b>Assumir</b> deixa a pessoa como dona (Soltar devolve); o balão comenta; <b>Resolver</b> tira da fila com o que foi feito. '
+        'Se a condição continuar 24 horas depois de resolvida, a exceção volta. Os botões no alto filtram por tipo e <b>Minhas</b> mostra só '
+        'as suas.',
+        '<b>Ficha do pedido</b> (clique no cartão, no número na fila ou digite o número no alto e Enter): a linha do tempo (liberação '
+        'comercial, liberação no ERP, integração no WMS, início e fim da separação com o separador, início e fim da conferência com o '
+        'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão), a observação, as tratativas com os '
+        'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
+        '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',
+        'Tudo o que é assumido, resolvido, reaberto e priorizado fica na auditoria.',
+    ])
     s += h2('Relatórios de pedidos (407)')
     s.append(P('<b>Situação Integrado</b> (na tela Pedidos, nos cartões, nos filtros e nos relatórios): o pedido já está no WMS com o status '
         'INTEGRADO, mas a separação ainda não começou. Aguardando nota passa a ser o pedido que ainda não chegou ao WMS (ou sem status).'))

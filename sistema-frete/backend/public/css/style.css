@@ -2447,3 +2447,7 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 /* Pedidos: pedido liberado mais de uma vez pelo comercial ("2ª lib."). */
 .pd-relib { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: rgba(139, 92, 246, .14); color: #7c3aed; white-space: nowrap; }
 .pd-chip-relib.ativo { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+
+/* Pedido sem e-mail de liberação do comercial (tela Pedidos e Mesa de operação). */
+.pd-sem-email, .mx-sem-email { color: #c2410c; font-size: 11.5px; font-weight: 600; }
+.mx-sem-email { margin-top: 2px; }

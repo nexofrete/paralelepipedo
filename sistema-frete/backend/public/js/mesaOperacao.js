@@ -109,6 +109,7 @@
           <div class="mx-l1"><span><b>${esc(e.nome)}</b></span><span class="mx-tempo">${e.horas != null ? `há ${tempo(e.horas)}` : ''}</span></div>
           <div class="mx-l2"><a href="#" data-mx-ped="${esc(e.pedido)}">${e.prioridade ? '⚡ ' : ''}${esc(e.pedido)}</a> · ${esc(e.cliente || '—')} <small>(${esc(e.situacao)})</small></div>
           <div class="mx-l3">➜ ${esc(e.acao)}</div>
+          ${e.sem_lib && e.regra !== 'sem_lib_comercial' ? '<div class="mx-sem-email">⚠ Sem e-mail de liberação do comercial</div>' : ''}
           ${ult ? `<div class="mx-l3">💬 ${esc(ult.por)}: ${esc(ult.texto)}</div>` : ''}
           <div class="mx-acoes">${t?.responsavel_nome ? `<span class="mx-dono${meu ? ' meu' : ''}">👤 ${esc(t.responsavel_nome)}</span>` : '<span class="mx-dono sem">sem dono</span>'}
             ${meu ? `<button data-mx-acao="soltar" data-chave="${esc(e.chave)}">Soltar</button>` : `<button data-mx-acao="assumir" data-chave="${esc(e.chave)}">Assumir</button>`}
@@ -166,7 +167,7 @@
     m.classList.remove('oculto');
     const passos = [
       ...(p.lib_comercial_qtd > 1 ? p.lib_comercial_lista.map((l, i) => [`${i + 1}ª liberação comercial`, l.em, l.de ? `por ${l.de}` : ''])
-        : [['Liberação comercial', p.lib_comercial, p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '']]),
+        : [['Liberação comercial', p.lib_comercial, p.lib_comercial ? (p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '') : '⚠ Sem e-mail de liberação do comercial']]),
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
       ['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : ''],
       ['Início da separação', p.sep_inicio, p.separador ? `👤 ${p.separador}` : ''],

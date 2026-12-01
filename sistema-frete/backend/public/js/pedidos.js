@@ -70,7 +70,7 @@
   const obsCel = (p) => `${p.obs ? `<span title="${esc(`${p.obs_por || ''}${p.obs_em ? ` em ${dh(p.obs_em)}` : ''}`)}">${esc(p.obs)}</span>` : '<span style="color:var(--texto-fraco);">—</span>'}`
     + (podeImportar() ? ` <a href="#" data-pd-obs="${esc(p.pedido)}" data-valor="${esc(p.obs || '')}" title="Editar a observação" style="text-decoration:none;">✏</a>` : '');
   // Liberação comercial (do e-mail em PDF ou digitada); ✏ edita (quem edita registros).
-  const libCom = (p) => `${p.lib_comercial ? `<span title="${esc(p.lib_comercial_origem === 'manual' ? `Digitada por ${p.lib_comercial_de || '?'}` : `Do e-mail de ${p.lib_comercial_de || '?'}`)}">${dh(p.lib_comercial)}${p.lib_comercial_origem === 'manual' ? ' <small>(manual)</small>' : ''}</span>` : '—'}`
+  const libCom = (p) => `${!p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) ? '<span class="pd-sem-email" title="Nenhum e-mail de liberação do comercial traz este pedido">⚠ sem e-mail de liberação</span>' : p.lib_comercial ? `<span title="${esc(p.lib_comercial_origem === 'manual' ? `Digitada por ${p.lib_comercial_de || '?'}` : `Do e-mail de ${p.lib_comercial_de || '?'}`)}">${dh(p.lib_comercial)}${p.lib_comercial_origem === 'manual' ? ' <small>(manual)</small>' : ''}</span>` : '—'}`
     + relib(p)
     + (podeImportar() ? ` <a href="#" data-pd-libcom="${esc(p.pedido)}" data-valor="${esc(p.lib_comercial || '')}" title="Editar a liberação comercial" style="text-decoration:none;">✏</a>` : '');
   // Pedido liberado mais de uma vez pelo comercial: selo "2ª lib." (a lista das liberações ao passar o mouse).

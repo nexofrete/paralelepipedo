@@ -735,6 +735,7 @@ def parte_uso(g):
         'aparecem todas as liberações e quem mandou. O botão <b>2ª liberação</b>, ao lado das situações, mostra só esses pedidos. A '
         'Liberação comercial continua sendo a primeira; o tempo de espera (relatórios e Mesa de operação) conta a partir da última. O Excel '
         'leva a quantidade de liberações e a última. Para marcar os pedidos de e-mails antigos, carregue de novo os PDFs desses e-mails.',
+        'Pedido ainda sem nota que <b>não veio em nenhum e-mail de liberação</b> mostra o aviso "sem e-mail de liberação" na coluna Liberação comercial; na Mesa de operação, o mesmo aviso aparece em cada exceção do pedido e na ficha.',
         'Os PDFs dos e-mails de liberação também podem ir pelo <b>Carregar planilhas</b> ou ficar na <b>Pasta das planilhas</b>: o '
         'Nexofrete reconhece o PDF e lê a liberação sozinho.',
         '<b>Sem liberação comercial</b>: o botão laranja tracejado, ao lado das situações, mostra só os pedidos (não cancelados) com a '

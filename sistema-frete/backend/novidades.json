@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Aviso Sem e-mail de liberação do comercial nos pedidos ainda sem nota: na coluna Liberação comercial da tela Pedidos e, na Mesa de operação, em cada exceção do pedido e na ficha."},
         {"area": "Pedidos", "texto": "Pedido liberado mais de uma vez pelo comercial: selo 2ª lib. (com todas as liberações ao passar o mouse), botão 2ª liberação para filtrar, cada liberação na ficha da Mesa de operação e uma exceção para conferir o motivo. Os PDFs dos e-mails de liberação também entram pelo Carregar planilhas e pela Pasta das planilhas."},
         {"area": "Pedidos", "texto": "Mesa de operação mais compacta: indicadores numa linha só, botão Esconder a fila para ver mais colunas, nome do separador/conferente curto (primeiro e último nome) numa linha própria do cartão e o botão Comentar escrito por extenso."},
         {"area": "Pedidos", "texto": "Frases prontas da observação cadastráveis: na janela da observação, Editar frases (uma por linha) e + Salvar o texto como frase. Valem para todos os usuários."},

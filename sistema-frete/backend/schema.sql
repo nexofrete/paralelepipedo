@@ -954,6 +954,14 @@ CREATE TABLE IF NOT EXISTS mesa_config (
     atualizado_em       TIMESTAMP
 );
 INSERT INTO mesa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Capacidade de um dia específico (ex.: dia de muito recebimento, menos separação); sem o dia, vale a padrão (mesa_config).
+CREATE TABLE IF NOT EXISTS mesa_capacidade_dia (
+    data          DATE PRIMARY KEY,
+    volumes       INTEGER NOT NULL,
+    motivo        VARCHAR(200),
+    usuario_nome  VARCHAR(150),
+    atualizado_em TIMESTAMP NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS mesa_prioridades (
     numero_pedido VARCHAR(50) PRIMARY KEY,
     motivo        VARCHAR(200),

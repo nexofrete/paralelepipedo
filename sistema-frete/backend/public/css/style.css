@@ -2473,3 +2473,4 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mx-pode.ruim .mx-pode-barra > div { background: var(--vermelho); } .mx-pode.medio .mx-pode-barra > div { background: var(--amarelo); }
 .mx-vol { font-size: 10.5px; color: var(--texto-fraco); font-weight: 600; }
 @media (max-width: 1100px) { .mx-vols { grid-template-columns: repeat(3, 1fr); } }
+.mx-vols .mx-cap-dia { border-color: #7c3aed !important; } .mx-vols .mx-cap-dia b { color: #7c3aed; }

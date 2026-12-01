@@ -105,8 +105,9 @@ async function painel(req, q = {}) {
   // volumes contam como "na expedição" até a separação/conferência terminar (Separado).
   const vol = (p) => Number(p.qtd_etiquetas) || 0;
   const naExpedicao = lista.filter((p) => ['Em separação', 'Em conferência'].includes(p.situacao));
-  const { rows: [cfg] } = await pool.query('SELECT capacidade_volumes FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
-  const capacidade = cfg?.capacidade_volumes ?? null;
+  // Capacidade de hoje: a do dia (se cadastrada) ou a padrão.
+  const cap = await capacidades(hoje);
+  const capacidade = cap.hoje ?? cap.padrao;
   const emAndamento = naExpedicao.reduce((t, p) => t + vol(p), 0);
   indicadores.volumes = {
     impressos_hoje: lista.filter((p) => doDia(p.sep_inicio)).reduce((t, p) => t + vol(p), 0),
@@ -114,7 +115,8 @@ async function painel(req, q = {}) {
     em_andamento: emAndamento, em_andamento_pedidos: naExpedicao.length, sem_volume: naExpedicao.filter((p) => !vol(p)).length,
     separados_hoje: lista.filter((p) => doDia(p.conf_fim || p.sep_fim) && ['Separado', 'Faturado', 'Em embarque', 'Coleta pedida', 'Coletado / em trânsito', 'Entregue'].includes(p.situacao)).reduce((t, p) => t + vol(p), 0),
     aguardando_impressao: lista.filter((p) => ['Aguardando nota', 'Integrado'].includes(p.situacao)).reduce((t, p) => t + vol(p), 0),
-    capacidade, pode_mandar: capacidade == null ? null : capacidade - emAndamento,
+    capacidade, capacidade_do_dia: cap.hoje != null, capacidade_padrao: cap.padrao, capacidade_motivo: cap.motivo, capacidade_amanha: cap.amanha,
+    pode_mandar: capacidade == null ? null : capacidade - emAndamento,
   };
 
   // Colunas do fluxo.
@@ -202,12 +204,32 @@ async function priorizar(pedido, ligar, motivo, usuario) {
   return { pedido: n, prioridade: !!ligar };
 }
 
-// Capacidade da expedição (volumes em separação/conferência ao mesmo tempo); vazio apaga.
-async function salvarCapacidade(valor, usuario) {
+// Capacidade da expedição (volumes em separação/conferência ao mesmo tempo): a padrão e a de cada dia (hoje e amanhã).
+async function capacidades(hoje) {
+  const amanha = somarDias(hoje, 1);
+  const { rows: [cfg] } = await pool.query('SELECT capacidade_volumes FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
+  const { rows } = await pool.query("SELECT to_char(data, 'YYYY-MM-DD') AS data, volumes, motivo FROM mesa_capacidade_dia WHERE data IN ($1::date, $2::date)", [hoje, amanha]).catch(() => ({ rows: [] }));
+  const dia = (d) => rows.find((r) => r.data === d) || null;
+  return { padrao: cfg?.capacidade_volumes ?? null, hoje: dia(hoje)?.volumes ?? null, motivo: dia(hoje)?.motivo || null, amanha: dia(amanha)?.volumes ?? null, amanha_motivo: dia(amanha)?.motivo || null };
+}
+const lerNumero = (valor) => {
   const n = valor === '' || valor == null ? null : Math.round(Number(String(valor).replace(/\./g, '').replace(',', '.')));
   if (n != null && (!Number.isFinite(n) || n < 0 || n > 10000000)) throw Object.assign(new Error('Capacidade inválida.'), { status: 400 });
-  await pool.query('UPDATE mesa_config SET capacidade_volumes = $1, usuario_nome = $2, atualizado_em = NOW() WHERE id = 1', [n, usuario?.nome || null]);
-  return { capacidade: n };
+  return n;
+};
+// b: { padrao, hoje, hoje_motivo, amanha, amanha_motivo } — vazio no dia volta a valer a padrão.
+async function salvarCapacidade(b, usuario) {
+  const hoje = hojeSP(); const amanha = somarDias(hoje, 1);
+  if ('padrao' in b) await pool.query('UPDATE mesa_config SET capacidade_volumes = $1, usuario_nome = $2, atualizado_em = NOW() WHERE id = 1', [lerNumero(b.padrao), usuario?.nome || null]);
+  for (const [data, k] of [[hoje, 'hoje'], [amanha, 'amanha']]) {
+    if (!(k in b)) continue;
+    const n = lerNumero(b[k]);
+    if (n == null) await pool.query('DELETE FROM mesa_capacidade_dia WHERE data = $1', [data]);
+    else await pool.query(`INSERT INTO mesa_capacidade_dia (data, volumes, motivo, usuario_nome) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (data) DO UPDATE SET volumes = EXCLUDED.volumes, motivo = EXCLUDED.motivo, usuario_nome = EXCLUDED.usuario_nome, atualizado_em = NOW()`,
+    [data, n, String(b[`${k}_motivo`] || '').trim().slice(0, 200) || null, usuario?.nome || null]);
+  }
+  return capacidades(hoje);
 }
 
 module.exports = { salvarCapacidade, painel, ficha, tratar, priorizar, REGRAS, COLUNAS, corDoTempo };

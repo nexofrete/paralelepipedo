@@ -763,7 +763,9 @@ def parte_uso(g):
         'da Separação). A etiqueta é impressa quando o pedido entra em separação: a partir daí os volumes dele contam como <b>na expedição</b> '
         'e saem da conta quando a separação/conferência termina (Separado). O painel mostra as etiquetas impressas hoje, os volumes na '
         'expedição agora (em separação e conferência), os separados hoje, os que aguardam impressão (liberados e integrados), a '
-        '<b>capacidade</b> (quantos volumes a expedição aguenta ao mesmo tempo; quem edita registros informa pela engrenagem) e '
+        '<b>capacidade de hoje</b> (quantos volumes a expedição aguenta ao mesmo tempo; quem edita registros informa pela engrenagem a '
+        '<b>padrão</b>, que vale todos os dias, e, num dia diferente, como um dia de muito recebimento com menos gente na separação, a de '
+        '<b>hoje</b> (com o motivo) ou a de <b>amanhã</b>; o dia vazio volta à padrão; a capacidade só do dia aparece em roxo) e '
         '<b>Pode mandar para a expedição</b> = capacidade menos os volumes na expedição, com a barra de ocupação: verde, amarela abaixo de '
         '25% livre e vermelha "Cheia" quando passa da capacidade. Cada coluna do fluxo e cada cartão mostram também os volumes.',
         '<b>Fluxo em colunas</b>: Liberado, Integrado, Em separação, Em conferência, Separado, Faturado, Em trânsito e Entregue hoje. Cada '

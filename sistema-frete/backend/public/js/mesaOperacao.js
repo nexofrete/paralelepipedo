@@ -95,10 +95,41 @@
       <div><span>Na expedição agora</span><b>${num(v.em_andamento)}</b><small>${num(v.em_andamento_pedidos)} pedido(s) em separação/conferência${v.sem_volume ? ` · ${v.sem_volume} sem volume` : ''}</small></div>
       <div><span>Separados hoje</span><b>${num(v.separados_hoje)}</b><small>volumes que terminaram</small></div>
       <div><span>Aguardando impressão</span><b>${num(v.aguardando_impressao)}</b><small>liberados e integrados</small></div>
-      <div><span>Capacidade ${podeEditar ? '<a href="#" id="mxCap" title="Mudar a capacidade">⚙</a>' : ''}</span><b>${cap == null ? '—' : num(cap)}</b><small>${cap == null ? (podeEditar ? 'clique em ⚙ para informar' : 'não informada') : 'volumes ao mesmo tempo'}</small></div>
+      <div${v.capacidade_do_dia ? ' class="mx-cap-dia"' : ''} title="${esc(v.capacidade_do_dia ? `Capacidade só de hoje${v.capacidade_motivo ? `: ${v.capacidade_motivo}` : ''} (padrão ${v.capacidade_padrao ?? '—'})` : 'Capacidade padrão (vale nos dias sem uma capacidade própria)')}"><span>Capacidade de hoje ${podeEditar ? '<a href="#" id="mxCap" title="Mudar a capacidade (padrão, hoje e amanhã)">⚙</a>' : ''}</span><b>${cap == null ? '—' : num(cap)}</b><small>${cap == null ? (podeEditar ? 'clique em ⚙ para informar' : 'não informada') : v.capacidade_do_dia ? `só hoje${v.capacidade_motivo ? ` · ${esc(v.capacidade_motivo)}` : ''}` : 'padrão'}</small></div>
       <div class="mx-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
         ${cap == null ? '<small>informe a capacidade</small>' : `<div class="mx-pode-barra"><div style="width:${pct}%;"></div></div><small>${pct}% ocupada${pode < 0 ? ` · ${num(-pode)} acima da capacidade` : ''}</small>`}</div>
     </div>`;
+  }
+
+  // Capacidade: a padrão e, nos dias diferentes (muito recebimento = menos separação), a de hoje e a de amanhã.
+  async function editarCapacidade() {
+    const v = dados.indicadores.volumes;
+    let m = $('modalMxCap');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMxCap';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:470px; padding:22px 24px;" id="mxCapCard"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-cap-fechar]')) m.classList.add('oculto'); });
+    }
+    m.classList.remove('oculto');
+    const hoje = dados.agora.slice(0, 10); const am = new Date(`${hoje}T12:00:00Z`); am.setUTCDate(am.getUTCDate() + 1); const amanha = am.toISOString().slice(0, 10);
+    const campo = (id, rot, valor, motivo, ph) => `<div style="display:grid; grid-template-columns: 1fr 110px; gap:8px; align-items:end; margin-top:10px;">
+        <label style="font-size:13px;">${rot}${motivo !== undefined ? `<input id="${id}Mot" placeholder="Motivo (ex.: muito recebimento)" value="${esc(motivo || '')}" style="display:block; width:100%; margin-top:3px;">` : ''}</label>
+        <input id="${id}" type="number" min="0" placeholder="${ph}" value="${valor ?? ''}" style="width:100%;"></div>`;
+    $('mxCapCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Capacidade da expedição</h3><span style="cursor:pointer; font-size:18px;" data-cap-fechar>✕</span></div>
+      <p style="font-size:12.5px; color:var(--texto-fraco); margin:6px 0 0;">Quantos volumes (etiquetas) a expedição aguenta em separação e conferência ao mesmo tempo. A <b>padrão</b> vale todos os dias;
+        num dia diferente (ex.: muito recebimento, menos gente na separação), informe a de <b>hoje</b> ou a de <b>amanhã</b>. Deixe o dia vazio para voltar à padrão.</p>
+      ${campo('capPad', '<b>Padrão</b>', v.capacidade_padrao, undefined, 'volumes')}
+      ${campo('capHoje', `<b>Só hoje</b> (${dia(hoje)})`, v.capacidade_do_dia ? v.capacidade : null, v.capacidade_motivo, 'padrão')}
+      ${campo('capAm', `<b>Só amanhã</b> (${dia(amanha)})`, v.capacidade_amanha, undefined, 'padrão')}
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;"><button class="btn btn-secundario" data-cap-fechar style="width:auto;">Cancelar</button><button class="btn btn-primario" id="capSalvar" style="width:auto;">Salvar</button></div>`;
+    $('capSalvar').addEventListener('click', async () => {
+      try {
+        await api('/capacidade', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ padrao: $('capPad').value, hoje: $('capHoje').value, hoje_motivo: $('capHojeMot').value, amanha: $('capAm').value }) });
+        m.classList.add('oculto'); await carregar();
+      } catch (e) { erro(e); }
+    });
   }
 
   function coluna(c) {
@@ -149,11 +180,7 @@
     $('mxPrio').addEventListener('change', (e) => { filtro.so_prioridade = e.target.checked; carregar().catch(erro); });
     $('mxAtualizar').addEventListener('click', () => carregar().catch(erro));
     $('mxTela').addEventListener('click', alternarTela);
-    $('mxCap')?.addEventListener('click', async () => {
-      const v = await pedirTexto('Quantos volumes (etiquetas) a expedição aguenta em separação e conferência ao mesmo tempo? Deixe vazio para tirar.', { titulo: 'Capacidade da expedição', valor: dados.indicadores.volumes.capacidade ?? '', textoOk: 'Salvar' });
-      if (v === null) return;
-      try { await api('/capacidade', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capacidade: v.trim() }) }); await carregar(); } catch (e) { erro(e); }
-    });
+    $('mxCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade(); });
     $('mxFila').addEventListener('click', () => { semFila = !semFila; ls('semFila', semFila ? '1' : '0'); desenhar(); });
     cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
     cont.querySelectorAll('[data-mx-regra]').forEach((b) => b.addEventListener('click', () => { filtro.regra = b.dataset.mxRegra; filtro.minhas = false; desenhar(); }));

@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Capacidade da expedição por dia na Mesa de operação: uma padrão e, nos dias diferentes (ex.: muito recebimento, menos separação), a de hoje com o motivo ou a de amanhã, editáveis pela engrenagem."},
         {"area": "Pedidos", "texto": "Mesa de operação: painel Volumes da expedição (etiquetas, uma por caixa): impressas hoje, na expedição agora (em separação e conferência), separados hoje, aguardando impressão, a capacidade da expedição e quanto ainda Pode mandar, com a barra de ocupação. Os volumes aparecem também em cada coluna e cartão."},
         {"area": "Pedidos", "texto": "Mesa de operação: a observação do pedido aparece escrita nos cartões das colunas e nos itens da fila O que fazer agora (antes só aparecia \"obs.\")."},
         {"area": "Pedidos", "texto": "Aviso Sem e-mail de liberação do comercial nos pedidos ainda sem nota: na coluna Liberação comercial da tela Pedidos e, na Mesa de operação, em cada exceção do pedido e na ficha."},

@@ -27,8 +27,8 @@ router.post('/prioridade', autenticar, rota(async (req) => {
 // Capacidade da expedição (quem edita registros).
 router.put('/capacidade', autenticar, rota(async (req) => {
   if (!(req.usuario?.perfil === 'admin' || req.usuario?.pode_editar_registros)) throw Object.assign(new Error('Sem permissão para mudar a capacidade.'), { status: 403 });
-  const r = await m.salvarCapacidade(req.body?.capacidade, req.usuario);
-  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: `Mesa de operação: capacidade da expedição ${r.capacidade == null ? 'apagada' : `${r.capacidade} volumes`}` });
+  const r = await m.salvarCapacidade(req.body || {}, req.usuario);
+  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: `Mesa de operação: capacidade da expedição — padrão ${r.padrao ?? '-'}, hoje ${r.hoje ?? '(padrão)'}${r.motivo ? ` (${r.motivo})` : ''}, amanhã ${r.amanha ?? '(padrão)'}` });
   return r;
 }));
 module.exports = router;

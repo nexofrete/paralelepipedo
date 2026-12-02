@@ -230,7 +230,10 @@ def parte_instalacao(g):
     s.append(P('Cada atualização anota o resultado em <b>atualizacao-planilha.log</b>, na pasta da planilha (a última linha aparece na '
                'janela Pasta das planilhas da tela Pedidos). Se a planilha estiver aberta no Excel deste mesmo usuário, ela é atualizada e salva '
                'ali mesmo, sem fechar; se estiver aberta em outro computador, a atualização é pulada e tentada de novo na próxima vez. Um '
-               'arquivo de trava (~$) esquecido pelo Excel, sem a planilha aberta, é apagado sozinho. A tarefa só roda com o usuário conectado ao Windows. '
+               'arquivo de trava (~$) esquecido pelo Excel, sem a planilha aberta, é apagado sozinho. Cada consulta é atualizada uma por vez, '
+               'esperando terminar, e o script confere a data da última atualização de cada uma: se nenhuma foi atualizada, a planilha <b>não</b> é '
+               'salva e o log diz o motivo (o erro da consulta ou "nenhuma consulta foi atualizada"). Para ver o que o Excel pede (senha, '
+               'nível de privacidade), use <b>ferramentas\\\\testar-atualizacao-planilha.bat</b>, que roda com o Excel visível. A tarefa só roda com o usuário conectado ao Windows. '
                'Para tirar: Agendador de Tarefas, apagar "Nexofrete - Atualizar planilha" (ou <b>schtasks /Delete /TN "Nexofrete - '
                'Atualizar planilha" /F</b>).'))
 

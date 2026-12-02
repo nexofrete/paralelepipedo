@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Correção", "texto": "Atualizar Tudo automático do Excel: a planilha era salva sem os dados novos (a consulta ao ERP não terminava). Agora cada consulta é atualizada e esperada uma por uma, o script confere se foram mesmo atualizadas e só salva nesse caso (senão anota o motivo no log). Novo ferramentas\\testar-atualizacao-planilha.bat roda com o Excel visível."},
         {"area": "Pedidos", "texto": "Atualizar Tudo automático do Excel: com a planilha aberta no Excel do mesmo usuário, atualiza e salva nela mesma (sem fechar); a trava ~$ esquecida pelo Excel é apagada sozinha. Só pula quando a planilha está aberta em outro computador."},
         {"area": "Pessoas", "texto": "Formulário de férias para o funcionário escrever as datas (Funcionários, botão Formulário de férias, por departamento ou de um funcionário): uma página por funcionário, para imprimir ou salvar em PDF, já com o período, o vencimento, o conceder até e os dias restantes, os 3 períodos para preencher, abono, 13º, as regras da CLT e as assinaturas."},
         {"area": "Pessoas", "texto": "Cadastro de funcionário com a situação atual das férias: Vencimento das férias, Conceder até, Dias gozados e Dias restantes (calculados pela admissão e ajustáveis para quem já tirou férias antes do sistema). Valem no painel, nos avisos e na programação, e aparecem na lista de funcionários."},

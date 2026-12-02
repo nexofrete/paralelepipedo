@@ -122,7 +122,9 @@ function vigiar(caminho) {
   if (!caminho || !fs.existsSync(caminho)) return;
   try {
     vigia = fs.watch(caminho, { persistent: false }, (evento, nome) => {
-      if (nome && (!EXT.test(String(nome)) || String(nome).startsWith('~$'))) return;
+      // O Excel salva por arquivos temporários sem extensão e renomeia no fim: qualquer mudança na pasta (menos o arquivo de trava
+      // ~$ e o log) agenda a leitura; verificar() só carrega o que mudou de fato.
+      if (nome && (String(nome).startsWith('~$') || /\.log$/i.test(String(nome)))) return;
       clearTimeout(tVigia);
       tVigia = setTimeout(function carregar() {
         if (rodando) { tVigia = setTimeout(carregar, 10000); return; }

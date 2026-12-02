@@ -631,7 +631,7 @@ def parte_uso(g):
         'enxerga (\\\\servidor\\compartilhada\\Pedidos). O administrador informa o caminho, o intervalo e liga; quem edita registros '
         'pode usar <b>Verificar agora</b> e <b>Carregar tudo de novo</b>. A Timeline é carregada primeiro. Arquivo que ainda está sendo '
         'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
-        'nem apaga os arquivos. A linha embaixo da barra mostra "Pasta: ligada (carrega ao salvar)" quando a pasta está sendo vigiada. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
+        'nem apaga os arquivos. A linha embaixo da barra mostra "Pasta: ligada (carrega ao salvar)" quando a pasta está sendo vigiada e "Pasta: desligada" quando o Ligada está desmarcado (aí ela só é lida com Verificar agora). Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'Se a Timeline busca os dados do ERP pelo <b>Atualizar Tudo</b> do Excel, o Windows pode fazer isso sozinho (abrir, atualizar, '
         'salvar e fechar) de tempos em tempos: veja a Parte 1, capítulo 7 (Atualizar sozinha a planilha do ERP). A janela Pasta das '

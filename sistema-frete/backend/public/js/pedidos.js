@@ -308,7 +308,7 @@
     // Situação da pasta das planilhas.
     if (pode) apiFetch('/api/pedidos/pasta').then((x) => x.json()).then((p) => {
       const el = $('pdPastaSit'); if (!el || !p) return;
-      if (!p.ativo) { el.innerHTML = ''; return; }
+      if (!p.ativo) { el.innerHTML = p.caminho ? '<span title="Marque Ligada em ⋯ Mais › Pasta das planilhas para o Nexofrete carregar sozinho">Pasta: <span style="color:var(--vermelho);">● desligada</span> (só com Verificar agora)</span>' : ''; return; }
       el.innerHTML = `Pasta: <span style="color:var(--verde);" title="${p.vigiando ? 'Carrega sozinha cerca de 30 s depois que uma planilha é salva' : 'Lida no intervalo configurado'}">● ligada${p.vigiando ? ' (carrega ao salvar)' : ''}</span>${p.ultima_em ? ` · lida ${dh(p.ultima_em)} ${p.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}` : ''}`;
       el.title = `${p.caminho} (a cada ${p.intervalo_min} min)${p.ultima_mensagem ? `\n${p.ultima_mensagem}` : ''}`;
     }).catch(() => {});
@@ -454,6 +454,7 @@
       ${w?.configurado ? `<label style="display:block; font-size:13px; margin-top:8px;"><input type="checkbox" id="ppPausarWms" ${w.ativo ? 'checked' : ''}${w.ativo ? '' : ' disabled'}> ${w.ativo ? 'Pausar a consulta automática ao WMS (com a pasta ela não é mais necessária)' : 'A consulta automática ao WMS está pausada.'}</label>` : ''}
       ${admin ? '' : '<p style="font-size:12px; color:var(--texto-fraco);">Só o administrador muda a pasta e o intervalo.</p>'}
       <p style="font-size:12px; color:var(--texto-fraco); margin:8px 0 0;">${c.excel_ultima ? `Atualização automática do Excel (Atualizar Tudo): <b>${esc(c.excel_ultima)}</b>` : 'A Timeline busca os dados do ERP pelo "Atualizar Tudo" do Excel? Para o Windows fazer isso sozinho (abrir, atualizar, salvar), rode <b>ferramentas\\instalar-atualizacao-planilha.bat</b> no computador que tem o Excel.'}</p>
+      ${c.caminho && !c.ativo ? '<p style="font-size:12.5px; color:var(--vermelho); margin:8px 0 0;">⚠ A pasta está <b>desligada</b>: o Nexofrete só lê quando alguém clica em Verificar agora. Marque <b>Ligada</b> e clique em Salvar para ele carregar sozinho, logo que a planilha for salva.</p>' : ''}
       <div style="margin-top:10px; padding:8px 10px; background:var(--bg-elevado); border-radius:8px; font-size:12.5px;" id="ppUltima">${c.ultima_em ? `Última leitura: <b>${dh(c.ultima_em)}</b> ${c.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}<br>${esc(c.ultima_mensagem || '').split(' | ').join('<br>')}` : 'A pasta ainda não foi lida.'}</div>
       <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
         <button class="btn btn-secundario" id="ppTodos" style="width:auto;" title="Carrega de novo todas as planilhas da pasta, mesmo as que não mudaram">Carregar tudo de novo</button>

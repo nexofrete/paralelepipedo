@@ -4013,6 +4013,11 @@ CREATE TABLE IF NOT EXISTS ferias (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_ferias_funcionario ON ferias (funcionario_id, inicio);
+-- Situação atual das férias informada no cadastro (para quem já tirou férias antes do sistema): o vencimento do período em aberto,
+-- até quando conceder e quantos dias desse período já foram gozados. Os períodos anteriores contam como já gozados.
+ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_vencimento DATE;
+ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_conceder_ate DATE;
+ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_dias_gozados INTEGER;
 CREATE INDEX IF NOT EXISTS idx_ferias_inicio ON ferias (inicio) WHERE status <> 'cancelada';
 CREATE TABLE IF NOT EXISTS ferias_config (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1), emails TEXT, dias_aviso INTEGER NOT NULL DEFAULT 7, email_diario BOOLEAN NOT NULL DEFAULT FALSE

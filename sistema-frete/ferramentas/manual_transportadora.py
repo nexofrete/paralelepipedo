@@ -746,6 +746,15 @@ def parte_financeiro(g):
     s += h2('Funcionários (272)')
     s.append(P('Cadastre cada funcionário com a <b>data de admissão</b> (é dela que saem os períodos de férias), o cargo, o departamento, a '
                'unidade, o e-mail e o gestor. Com a data de desligamento, ele sai das listas.'))
+    s.append(P('<b>Férias (situação atual)</b>, no fim do cadastro: <b>Vencimento das férias</b> (o fim do período aquisitivo em aberto, a '
+               'véspera do aniversário da admissão), <b>Conceder até</b> (até quando as férias desse período podem ser dadas; preenche '
+               'sozinho um ano depois do vencimento), <b>Dias gozados</b> desse período e <b>Dias restantes</b> (30 menos os gozados, '
+               'calculado). Vêm calculados pela admissão; ajuste quando o funcionário já tirou férias antes do sistema: o período do '
+               'vencimento informado fica com os dias gozados (contando também as férias já registradas no sistema, sem somar duas '
+               'vezes) e os períodos anteriores contam como gozados. Um vencimento que não seja a véspera do aniversário da admissão (até '
+               '45 dias de folga) é recusado com os vencimentos certos. Esses números passam a valer no painel, nos avisos e na '
+               'programação (o saldo do período). A lista de funcionários mostra as quatro colunas; o Conceder até fica vermelho quando as '
+               'férias estão vencidas e amarelo quando estão vencendo.'))
     s += h2('Painel de férias (270)')
     s += lista([
         'Cartões: de férias hoje, quem entra e quem volta nos próximos dias, aviso de férias a entregar, férias vencidas e vencendo.',

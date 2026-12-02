@@ -75,6 +75,37 @@ function saldoPeriodo(p, ferias, hoje = hojeSP()) {
   else situacao = 'A programar';
   return { ...p, direito, usados, saldo, gozados, dias_limite: diasLimite, situacao, periodos_usados: doPer.length };
 }
+// Situação atual informada no cadastro (férias tiradas antes do sistema): o período cujo fim (vencimento) é o informado
+// (até 45 dias de diferença do aniversário da admissão) ganha o "conceder até" informado e os dias gozados que faltam nos
+// registros do sistema; os períodos anteriores a ele contam como gozados. Vira férias "de cadastro" (inicial: true), só para
+// as contas (não aparecem nas listas). Devolve os períodos e as férias para saldoPeriodo/validar.
+function comAjuste(fu, fer, hoje = hojeSP()) {
+  const pers = periodos(fu.admissao, hoje, fu.demissao);
+  const extras = [];
+  const venc = dataOk(fu.ferias_vencimento);
+  if (venc) {
+    const alvo = pers.map((p) => ({ p, d: Math.abs(entre(p.fim, venc)) })).filter((x) => x.d <= 45).sort((a, b) => a.d - b.d)[0]?.p;
+    if (alvo) {
+      if (dataOk(fu.ferias_conceder_ate)) alvo.concessivo_fim = fu.ferias_conceder_ate;
+      const usadosDe = (p) => fer.filter((f) => f.status !== 'cancelada' && f.aquisitivo_inicio === p.inicio).reduce((t, f) => t + f.dias + (f.abono_dias || 0), 0);
+      const pseudo = (p, dias) => ({ id: -1, funcionario_id: fu.id, aquisitivo_inicio: p.inicio, aquisitivo_fim: p.fim, inicio: '0001-01-01', fim: '0001-01-01', dias, abono_dias: 0, status: 'aprovada', inicial: true });
+      pers.filter((p) => p.fim < alvo.inicio).forEach((p) => { const u = usadosDe(p); if (u < DIREITO) extras.push(pseudo(p, DIREITO - u)); });
+      const g = Math.max(0, Math.min(DIREITO, Number(fu.ferias_dias_gozados) || 0) - usadosDe(alvo));
+      if (g) extras.push(pseudo(alvo, g));
+    }
+  }
+  return { pers, fer: [...fer, ...extras] };
+}
+// Situação atual das férias de um funcionário: o período mais antigo ainda com saldo (ou o que está correndo).
+function situacaoAtual(fu, fer, hoje = hojeSP()) {
+  const aj = comAjuste(fu, fer, hoje);
+  const ps = aj.pers.map((p) => saldoPeriodo(p, aj.fer, hoje));
+  const alvo = ps.find((p) => p.completo && p.saldo > 0) || ps[ps.length - 1];
+  if (!alvo) return null;
+  return { vencimento: alvo.fim, conceder_ate: alvo.concessivo_fim, gozados: alvo.gozados, programados: alvo.usados - alvo.gozados, restantes: alvo.saldo, situacao: alvo.situacao,
+    ajustado: !!dataOk(fu.ferias_vencimento) };
+}
+
 // Situação de uma férias (sem banco).
 function situacaoFerias(f, hoje = hojeSP()) {
   if (f.status === 'cancelada') return 'Cancelada';
@@ -113,11 +144,15 @@ function validar({ funcionario, periodo, ferias, inicio, dias, abono, hoje = hoj
 }
 
 // ---------------- Banco ----------------
-const CAMPOS_F = `f.*, to_char(f.admissao, 'YYYY-MM-DD') AS admissao, to_char(f.demissao, 'YYYY-MM-DD') AS demissao, d.nome AS departamento, u.nome AS unidade`;
+const CAMPOS_F = `f.*, to_char(f.admissao, 'YYYY-MM-DD') AS admissao, to_char(f.demissao, 'YYYY-MM-DD') AS demissao, to_char(f.ferias_vencimento, 'YYYY-MM-DD') AS ferias_vencimento,
+  to_char(f.ferias_conceder_ate, 'YYYY-MM-DD') AS ferias_conceder_ate, d.nome AS departamento, u.nome AS unidade`;
 async function funcionarios({ todos = false } = {}) {
   const { rows } = await pool.query(`SELECT ${CAMPOS_F} FROM funcionarios f LEFT JOIN departamentos d ON d.id = f.departamento_id LEFT JOIN unidades u ON u.id = f.unidade_id
     ${todos ? '' : 'WHERE f.ativo'} ORDER BY f.nome`);
-  return rows;
+  // Situação atual das férias de cada um (vencimento, conceder até, gozados e restantes).
+  const fer = rows.length ? await feriasDe(rows.map((r) => r.id)) : [];
+  const hoje = hojeSP();
+  return rows.map((r) => ({ ...r, ferias_atual: situacaoAtual(r, fer.filter((f) => f.funcionario_id === r.id), hoje) }));
 }
 async function funcionario(id) {
   const { rows: [f] } = await pool.query(`SELECT ${CAMPOS_F} FROM funcionarios f LEFT JOIN departamentos d ON d.id = f.departamento_id LEFT JOIN unidades u ON u.id = f.unidade_id WHERE f.id = $1`, [id]);
@@ -127,15 +162,26 @@ async function funcionario(id) {
 async function salvarFuncionario(id, b) {
   const v = [texto(b.nome, 150), String(b.cpf || '').replace(/\D/g, '').slice(0, 11) || null, texto(b.matricula, 30), texto(b.cargo, 100), parseInt(b.departamento_id, 10) || null,
     parseInt(b.unidade_id, 10) || null, dataOk(b.admissao), dataOk(b.demissao), texto(b.email, 150), texto(b.telefone, 30), texto(b.gestor, 150), texto(b.email_gestor, 150),
-    b.ativo !== false && !dataOk(b.demissao), texto(b.observacoes, 1000)];
+    b.ativo !== false && !dataOk(b.demissao), texto(b.observacoes, 1000), dataOk(b.ferias_vencimento), dataOk(b.ferias_conceder_ate),
+    b.ferias_dias_gozados === '' || b.ferias_dias_gozados == null ? null : parseInt(b.ferias_dias_gozados, 10)];
   if (!v[0]) throw falha('Informe o nome.');
+  if (v[16] != null && (!Number.isFinite(v[16]) || v[16] < 0 || v[16] > DIREITO)) throw falha(`Dias gozados vai de 0 a ${DIREITO}.`);
+  if (v[14] && v[6]) {
+    // O vencimento precisa ser o fim de um período aquisitivo (véspera do aniversário da admissão), com até 45 dias de folga.
+    const pers = periodos(v[6], somaAnos(hojeSP(), 2), v[7]);
+    if (!pers.some((p) => Math.abs(entre(p.fim, v[14])) <= 45)) {
+      const perto = pers.map((p) => p.fim).filter((x) => x <= somaAnos(hojeSP(), 1)).slice(-3).map((x) => D(x).toLocaleDateString('pt-BR', { timeZone: 'UTC' }));
+      throw falha(`O vencimento das férias não bate com a admissão: os vencimentos são a véspera do aniversário da admissão (ex.: ${perto.join(', ')}).`);
+    }
+  }
+  if (v[14] && v[15] && v[15] < v[14]) throw falha('O "conceder até" é antes do vencimento.');
   if (!v[6]) throw falha('Informe a data de admissão (é dela que saem os períodos de férias).');
   if (v[7] && v[7] < v[6]) throw falha('A data de desligamento é antes da admissão.');
   try {
     if (id) await pool.query(`UPDATE funcionarios SET nome=$1, cpf=$2, matricula=$3, cargo=$4, departamento_id=$5, unidade_id=$6, admissao=$7, demissao=$8, email=$9, telefone=$10, gestor=$11,
-      email_gestor=$12, ativo=$13, observacoes=$14, atualizado_em=NOW() WHERE id=$15`, [...v, id]);
-    else ({ rows: [{ id }] } = await pool.query(`INSERT INTO funcionarios (nome, cpf, matricula, cargo, departamento_id, unidade_id, admissao, demissao, email, telefone, gestor, email_gestor, ativo, observacoes)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, v));
+      email_gestor=$12, ativo=$13, observacoes=$14, ferias_vencimento=$15, ferias_conceder_ate=$16, ferias_dias_gozados=$17, atualizado_em=NOW() WHERE id=$18`, [...v, id]);
+    else ({ rows: [{ id }] } = await pool.query(`INSERT INTO funcionarios (nome, cpf, matricula, cargo, departamento_id, unidade_id, admissao, demissao, email, telefone, gestor, email_gestor, ativo, observacoes,
+      ferias_vencimento, ferias_conceder_ate, ferias_dias_gozados) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`, v));
   } catch (e) { if (e.code === '23505') throw falha('Já há um funcionário com este CPF.', 409); throw e; }
   return funcionario(id);
 }
@@ -153,8 +199,9 @@ async function painel() {
   const porFunc = new Map(); todas.forEach((f) => { if (!porFunc.has(f.funcionario_id)) porFunc.set(f.funcionario_id, []); porFunc.get(f.funcionario_id).push(f); });
   const ORDEM = { Vencidas: 0, Vencendo: 1, 'A programar': 2, Programadas: 3, 'Em aquisição': 4, Gozadas: 5 };
   const lista = fs.map((fu) => {
-    const fer = porFunc.get(fu.id) || [];
-    const pers = periodos(fu.admissao, hoje, fu.demissao).map((p) => saldoPeriodo(p, fer, hoje));
+    const aj = comAjuste(fu, porFunc.get(fu.id) || [], hoje);
+    const fer = (porFunc.get(fu.id) || []);
+    const pers = aj.pers.map((p) => saldoPeriodo(p, aj.fer, hoje));
     const pendentes = pers.filter((p) => p.completo && p.saldo > 0);
     const pior = pers.filter((p) => p.situacao !== 'Gozadas').sort((a, b) => ORDEM[a.situacao] - ORDEM[b.situacao])[0] || pers[pers.length - 1] || null;
     const proximas = fer.filter((f) => f.status !== 'cancelada' && f.fim >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -188,11 +235,13 @@ async function salvarFerias(id, b, usuario) {
   if (atual && atual.status === 'cancelada') throw falha('Estas férias foram canceladas.', 409);
   const inicio = dataOk(b.inicio); if (!inicio) throw falha('Informe o início das férias.');
   const dias = parseInt(b.dias, 10) || 0; const abono = parseInt(b.abono_dias, 10) || 0;
-  const pers = periodos(fu.admissao, hojeSP(), fu.demissao);
+  // Períodos e férias com a situação informada no cadastro (férias tiradas antes do sistema).
+  const aj = comAjuste(fu, fer);
+  const pers = aj.pers;
   // Período aquisitivo: o escolhido, ou o mais antigo com saldo, ou o que está correndo.
-  const comSaldo = pers.map((p) => saldoPeriodo(p, fer.filter((f) => f.id !== id))).filter((p) => p.saldo > 0);
+  const comSaldo = pers.map((p) => saldoPeriodo(p, aj.fer.filter((f) => f.id !== id))).filter((p) => p.saldo > 0);
   const periodo = pers.find((p) => p.inicio === dataOk(b.aquisitivo_inicio)) || comSaldo[0] || pers[pers.length - 1];
-  const v = validar({ funcionario: fu, periodo, ferias: fer, inicio, dias, abono, idAtual: id });
+  const v = validar({ funcionario: fu, periodo, ferias: aj.fer, inicio, dias, abono, idAtual: id });
   if (v.erros.length) throw falha(v.erros.join(' '));
   const vals = [fu.id, periodo.inicio, periodo.fim, inicio, v.fim, dias, abono, !!b.adiantar_13, texto(b.observacao, 1000)];
   if (id) await pool.query(`UPDATE ferias SET funcionario_id=$1, aquisitivo_inicio=$2, aquisitivo_fim=$3, inicio=$4, fim=$5, dias=$6, abono_dias=$7, adiantar_13=$8, observacao=$9,
@@ -259,12 +308,13 @@ async function salvarConfig(b) {
 async function pendencias() {
   const hoje = hojeSP();
   const cfg = await config();
-  const { rows: fs } = await pool.query("SELECT id, nome, to_char(admissao, 'YYYY-MM-DD') AS admissao, to_char(demissao, 'YYYY-MM-DD') AS demissao FROM funcionarios WHERE ativo").catch(() => ({ rows: [] }));
+  const { rows: fs } = await pool.query(`SELECT id, nome, to_char(admissao, 'YYYY-MM-DD') AS admissao, to_char(demissao, 'YYYY-MM-DD') AS demissao,
+      to_char(ferias_vencimento, 'YYYY-MM-DD') AS ferias_vencimento, to_char(ferias_conceder_ate, 'YYYY-MM-DD') AS ferias_conceder_ate, ferias_dias_gozados FROM funcionarios WHERE ativo`).catch(() => ({ rows: [] }));
   if (!fs.length) return null;
   const fer = await feriasDe();
   const nomes = new Map(fs.map((f) => [f.id, f.nome]));
   const ferias = fer.filter((f) => nomes.has(f.funcionario_id)).map((f) => ({ ...f, nome: nomes.get(f.funcionario_id) }));
-  const lista = fs.map((fu) => ({ ...fu, periodos: periodos(fu.admissao, hoje, fu.demissao).map((p) => saldoPeriodo(p, ferias.filter((f) => f.funcionario_id === fu.id), hoje)) }));
+  const lista = fs.map((fu) => { const aj = comAjuste(fu, ferias.filter((f) => f.funcionario_id === fu.id), hoje); return { ...fu, periodos: aj.pers.map((p) => saldoPeriodo(p, aj.fer, hoje)) }; });
   return avisosDe(lista, ferias, hoje, cfg.dias_aviso);
 }
 // E-mail diário (07:20): quem sai e quem volta nos próximos dias, quem está de férias, aviso a entregar e férias vencendo.
@@ -302,5 +352,5 @@ function pode(u) {
   return !!u.pode_gerenciar_usuarios;
 }
 
-module.exports = { DIREITO, pascoa, feriados, avisoInicio, periodos, saldoPeriodo, situacaoFerias, validar, funcionarios, funcionario, salvarFuncionario, feriasDe, painel,
+module.exports = { comAjuste, situacaoAtual, DIREITO, pascoa, feriados, avisoInicio, periodos, saldoPeriodo, situacaoFerias, validar, funcionarios, funcionario, salvarFuncionario, feriasDe, painel,
   salvarFerias, mudarFerias, documentoAviso, config, salvarConfig, pendencias, emailDiario, agendar, pode, somaDias };

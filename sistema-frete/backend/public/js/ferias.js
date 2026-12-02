@@ -181,10 +181,11 @@
   async function desenharFuncionarios() {
     const fs = await api('/funcionarios?todos=1');
     cont.innerHTML = `<div class="pa-topo"><span>Cadastre cada funcionário com a data de admissão: é dela que saem os períodos de férias.</span><span style="flex:1;"></span><button class="btn btn-primario" style="width:auto;" id="fuNovo">＋ Novo funcionário</button></div>
-      <div class="painel" style="padding:0; overflow-x:auto; margin-top:12px;"><table class="tabela"><thead><tr><th>Nome</th><th>Matrícula</th><th>Cargo</th><th>Departamento</th><th>Unidade</th><th>Admissão</th><th>Gestor</th><th>Situação</th><th></th></tr></thead><tbody>
+      <div class="painel" style="padding:0; overflow-x:auto; margin-top:12px;"><table class="tabela"><thead><tr><th>Nome</th><th>Matrícula</th><th>Cargo</th><th>Departamento</th><th>Unidade</th><th>Admissão</th><th>Vencimento das férias</th><th>Conceder até</th><th>Dias gozados</th><th>Dias restantes</th><th>Gestor</th><th>Situação</th><th></th></tr></thead><tbody>
       ${fs.length ? fs.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.email ? `<br><small>${esc(f.email)}</small>` : ''}</td><td>${esc(f.matricula || '—')}</td><td>${esc(f.cargo || '—')}</td><td>${esc(f.departamento || '—')}</td><td>${esc(f.unidade || '—')}</td>
-        <td>${br(f.admissao)}</td><td>${esc(f.gestor || '—')}</td><td>${f.ativo ? 'Ativo' : `Desligado${f.demissao ? ` em ${br(f.demissao)}` : ''}`}</td><td><button class="btn btn-secundario pa-mini" data-fu-ed="${f.id}">Editar</button></td></tr>`).join('')
-        : '<tr><td colspan="9" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhum funcionário cadastrado.</td></tr>'}</tbody></table></div>`;
+        <td>${br(f.admissao)}</td><td>${br(f.ferias_atual?.vencimento)}</td><td>${f.ferias_atual?.conceder_ate ? `<span style="${f.ferias_atual.situacao === 'Vencidas' ? 'color:var(--vermelho); font-weight:600;' : f.ferias_atual.situacao === 'Vencendo' ? 'color:#b7791f; font-weight:600;' : ''}">${br(f.ferias_atual.conceder_ate)}</span>` : '—'}</td>
+        <td>${f.ferias_atual ? f.ferias_atual.gozados : '—'}</td><td>${f.ferias_atual ? `<b>${f.ferias_atual.restantes}</b>${f.ferias_atual.programados ? ` <small title="Programados, ainda não gozados">(${f.ferias_atual.programados} prog.)</small>` : ''}` : '—'}</td><td>${esc(f.gestor || '—')}</td><td>${f.ativo ? 'Ativo' : `Desligado${f.demissao ? ` em ${br(f.demissao)}` : ''}`}</td><td><button class="btn btn-secundario pa-mini" data-fu-ed="${f.id}">Editar</button></td></tr>`).join('')
+        : '<tr><td colspan="13" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhum funcionário cadastrado.</td></tr>'}</tbody></table></div>`;
     const form = (f) => {
       janela(`${cab(f ? 'Funcionário' : 'Novo funcionário')}<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px 14px;">
         <div class="campo" style="grid-column:1 / -1;"><label>Nome</label><input id="fuNome" maxlength="150" value="${esc(f?.nome || '')}"></div>
@@ -196,10 +197,31 @@
         <div class="campo"><label>E-mail</label><input id="fuEmail" value="${esc(f?.email || '')}"></div><div class="campo"><label>Telefone</label><input id="fuFone" value="${esc(f?.telefone || '')}"></div>
         <div class="campo"><label>Gestor</label><input id="fuGestor" value="${esc(f?.gestor || '')}"></div><div class="campo"><label>E-mail do gestor</label><input id="fuGestorEmail" value="${esc(f?.email_gestor || '')}"></div>
         <div class="campo"><label>Desligamento</label><input id="fuDem" type="date" value="${esc(f?.demissao || '')}"></div>
-        <div class="campo" style="grid-column:1 / -1;"><label>Observações</label><input id="fuObs" maxlength="1000" value="${esc(f?.observacoes || '')}"></div></div>
+        <div class="campo" style="grid-column:1 / -1;"><label>Observações</label><input id="fuObs" maxlength="1000" value="${esc(f?.observacoes || '')}"></div>
+        <div style="grid-column:1 / -1; border-top:1px solid var(--borda); padding-top:8px; margin-top:2px;"><b style="font-size:13.5px;">Férias (situação atual)</b>
+          <div style="font-size:12px; color:var(--texto-fraco);">Calculado pela admissão. Ajuste se o funcionário já tirou férias antes do sistema: o vencimento é o do período em aberto e os períodos anteriores contam como gozados.</div></div>
+        <div class="campo"><label>Vencimento das férias</label><input id="fuVenc" type="date" value="${esc(f?.ferias_vencimento || f?.ferias_atual?.vencimento || '')}"></div>
+        <div class="campo"><label>Conceder até</label><input id="fuConceder" type="date" value="${esc(f?.ferias_conceder_ate || f?.ferias_atual?.conceder_ate || '')}"></div>
+        <div class="campo"><label>Dias gozados</label><input id="fuGozados" type="number" min="0" max="30" value="${esc(f?.ferias_dias_gozados ?? f?.ferias_atual?.gozados ?? 0)}"></div>
+        <div class="campo"><label>Dias restantes</label><input id="fuRestantes" readonly tabindex="-1" style="background:var(--bg-elevado);" value=""></div></div>
         <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;"><button class="btn btn-secundario" data-fe-fechar style="width:auto;">Fechar</button><button class="btn btn-primario" id="fuOk" style="width:auto;">Salvar</button></div>`);
+      // Dias restantes = 30 − gozados; "conceder até" acompanha o vencimento (um ano depois); sem vencimento, sugere pela admissão.
+      const iso = (d) => d.toISOString().slice(0, 10);
+      const maisUmAno = (v) => { const d = new Date(`${v}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + 1); return iso(d); };
+      const restantes = () => { const g = Math.max(0, Math.min(30, parseInt($('fuGozados').value, 10) || 0)); $('fuRestantes').value = `${30 - g} dia(s)`; };
+      $('fuGozados').addEventListener('input', restantes); restantes();
+      let concederAuto = !$('fuConceder').value || (f && !f.ferias_conceder_ate);
+      $('fuConceder').addEventListener('input', () => { concederAuto = false; });
+      $('fuVenc').addEventListener('change', () => { if ($('fuVenc').value && concederAuto) $('fuConceder').value = maisUmAno($('fuVenc').value); });
+      $('fuAdm').addEventListener('change', () => {
+        if (f?.ferias_vencimento || !$('fuAdm').value) return;
+        // Sugestão: o último período aquisitivo completo (ou o que está correndo): véspera do aniversário da admissão.
+        const hoje = iso(new Date()); let fim = null;
+        for (let i = 1; i < 60; i += 1) { const d = new Date(`${$('fuAdm').value}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + i); d.setUTCDate(d.getUTCDate() - 1); const x = iso(d); if (x >= hoje) { fim = fim || x; break; } fim = x; }
+        if (fim) { $('fuVenc').value = fim; if (concederAuto) $('fuConceder').value = maisUmAno(fim); }
+      });
       $('fuOk').addEventListener('click', async () => {
-        const b = { nome: $('fuNome').value, cpf: $('fuCpf').value, matricula: $('fuMat').value, cargo: $('fuCargo').value, departamento_id: $('fuDep').value, unidade_id: $('fuUni').value, admissao: $('fuAdm').value,
+        const b = { ferias_vencimento: $('fuVenc').value, ferias_conceder_ate: $('fuConceder').value, ferias_dias_gozados: $('fuGozados').value, nome: $('fuNome').value, cpf: $('fuCpf').value, matricula: $('fuMat').value, cargo: $('fuCargo').value, departamento_id: $('fuDep').value, unidade_id: $('fuUni').value, admissao: $('fuAdm').value,
           email: $('fuEmail').value, telefone: $('fuFone').value, gestor: $('fuGestor').value, email_gestor: $('fuGestorEmail').value, demissao: $('fuDem').value, observacoes: $('fuObs').value };
         try { if (f) await post(`/funcionarios/${f.id}`, b, 'PUT'); else await post('/funcionarios', b); fechar(); await desenhar(); } catch (e) { erro(e); }
       });

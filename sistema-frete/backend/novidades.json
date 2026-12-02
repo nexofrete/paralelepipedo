@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pessoas", "texto": "Cadastro de funcionário com a situação atual das férias: Vencimento das férias, Conceder até, Dias gozados e Dias restantes (calculados pela admissão e ajustáveis para quem já tirou férias antes do sistema). Valem no painel, nos avisos e na programação, e aparecem na lista de funcionários."},
         {"area": "Pedidos", "texto": "Pasta das planilhas: aviso quando a pasta está desligada (só lê com Verificar agora) e o carregamento ao salvar passa a perceber também o jeito do Excel salvar (arquivos temporários renomeados)."},
         {"area": "Pedidos", "texto": "Pasta das planilhas carrega na hora: assim que uma planilha é salva na pasta (pelo Atualizar Tudo automático ou à mão), o Nexofrete a carrega cerca de 30 segundos depois, sem esperar o intervalo."},
         {"area": "Pedidos", "texto": "Atualizar Tudo automático da Timeline: ferramentas\\instalar-atualizacao-planilha.bat agenda no Windows a abertura da planilha no Excel, o Atualizar Tudo, salvar e fechar, de tempos em tempos; o resultado aparece na janela Pasta das planilhas."},

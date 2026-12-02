@@ -30,44 +30,56 @@ function Anotar([string]$texto) {
 
 if (-not (Test-Path -LiteralPath $Arquivo)) { Anotar "ERRO: planilha não encontrada: $Arquivo"; exit 1 }
 
-# Atualiza cada consulta, uma por vez e esperando terminar (o RefreshAll do Excel controlado por script volta na hora e o
-# Power Query pode continuar por trás ou ser cancelado ao salvar). Depois confere a data da última atualização de cada
-# conexão: se nenhuma mudou, não salva (lança o erro com o motivo). Devolve o resumo para o log.
+# Atualiza cada consulta, uma por vez e esperando terminar (o RefreshAll do Excel controlado por script volta na hora e a
+# consulta pode continuar por trás ou ser cancelada ao salvar):
+#  1) tabelas ligadas a uma consulta (ListObject.QueryTable, ex.: a view do ERP no SQL Server) e consultas antigas da planilha
+#     (Worksheet.QueryTables): QueryTable.Refresh($false) só volta quando terminar; confere pela data da tabela (QueryTable.RefreshDate);
+#  2) as conexões que não alimentam nenhuma dessas tabelas (Power Query, tabela dinâmica): Connection.Refresh().
+# Se nada foi atualizado, não salva (lança o erro com o motivo). Devolve o resumo para o log.
 function Atualizar($wb, $excel) {
-  $conexoes = @($wb.Connections)
-  $antes = @{}
-  foreach ($c in $conexoes) { try { $antes[$c.Name] = $c.OLEDBConnection.RefreshDate } catch { try { $antes[$c.Name] = $c.ODBCConnection.RefreshDate } catch { } } }
-  $erros = @()
-  if ($conexoes.Count -eq 0) {
-    # Sem conexões (consulta antiga direto na tabela): o Atualizar Tudo de sempre.
-    foreach ($ws in $wb.Worksheets) { foreach ($lo in $ws.ListObjects) { try { $lo.QueryTable.BackgroundQuery = $false } catch { } } }
-    $wb.RefreshAll()
-  } else {
-    foreach ($c in $conexoes) {
-      try { $c.OLEDBConnection.BackgroundQuery = $false } catch { }
-      try { $c.ODBCConnection.BackgroundQuery = $false } catch { }
-      try { $c.Refresh() } catch { $erros += ("{0}: {1}" -f $c.Name, $_.Exception.Message) }
-    }
+  $erros = @(); $atualizadas = @(); $paradas = @(); $usadas = @{}
+  $tabelas = @()
+  foreach ($ws in $wb.Worksheets) {
+    foreach ($lo in $ws.ListObjects) { $qt = $null; try { $qt = $lo.QueryTable } catch { }; if ($qt) { $tabelas += ,@($qt, ('{0}!{1}' -f $ws.Name, $lo.Name), $lo) } }
+    foreach ($qt in $ws.QueryTables) { $tabelas += ,@($qt, ('{0}!{1}' -f $ws.Name, $qt.Name), $null) }
   }
+  foreach ($t in $tabelas) {
+    $qt = $t[0]; $nome = $t[1]; $lo = $t[2]
+    $antes = $null; try { $antes = $qt.RefreshDate } catch { }
+    try { $usadas[$qt.WorkbookConnection.Name] = $true } catch { }
+    try {
+      $qt.BackgroundQuery = $false
+      [void]$qt.Refresh($false)
+      $depois = $null; try { $depois = $qt.RefreshDate } catch { }
+      $linhas = ''; if ($lo) { try { $linhas = ', {0} linhas' -f $lo.ListRows.Count } catch { } }
+      if ($depois -and (-not $antes -or $depois -gt $antes)) { $atualizadas += ('{0} ({1:HH:mm:ss}{2})' -f $nome, $depois, $linhas) } else { $paradas += $nome }
+    } catch { $erros += ('{0}: {1}' -f $nome, $_.Exception.Message) }
+  }
+  foreach ($c in @($wb.Connections)) {
+    if ($usadas.ContainsKey($c.Name)) { continue }
+    $antes = $null; try { $antes = $c.OLEDBConnection.RefreshDate } catch { try { $antes = $c.ODBCConnection.RefreshDate } catch { } }
+    try { $c.OLEDBConnection.BackgroundQuery = $false } catch { }
+    try { $c.ODBCConnection.BackgroundQuery = $false } catch { }
+    try {
+      $c.Refresh()
+      $depois = $null; try { $depois = $c.OLEDBConnection.RefreshDate } catch { try { $depois = $c.ODBCConnection.RefreshDate } catch { } }
+      if ($depois -and (-not $antes -or $depois -gt $antes)) { $atualizadas += ('{0} ({1:HH:mm:ss})' -f $c.Name, $depois) } else { $paradas += $c.Name }
+    } catch { $erros += ('{0}: {1}' -f $c.Name, $_.Exception.Message) }
+  }
+  if (-not $tabelas.Count -and -not @($wb.Connections).Count) { $wb.RefreshAll(); $atualizadas += 'Atualizar Tudo' }
   $excel.CalculateUntilAsyncQueriesDone()
   $limite = (Get-Date).AddSeconds($EsperaMaxSegundos)
   do {
     $rodando = $false
-    foreach ($c in $conexoes) { try { if ($c.OLEDBConnection.Refreshing) { $rodando = $true } } catch { } }
+    foreach ($t in $tabelas) { try { if ($t[0].Refreshing) { $rodando = $true } } catch { } }
+    foreach ($c in @($wb.Connections)) { try { if ($c.OLEDBConnection.Refreshing) { $rodando = $true } } catch { } }
     if ($rodando) { Start-Sleep -Seconds 2 }
   } while ($rodando -and (Get-Date) -lt $limite)
   if ($rodando) { throw "as consultas não terminaram em $EsperaMaxSegundos segundos" }
-  # Conferência: cada conexão deve ter a data de atualização nova.
-  $atualizadas = @(); $paradas = @()
-  foreach ($c in $conexoes) {
-    $d = $null
-    try { $d = $c.OLEDBConnection.RefreshDate } catch { try { $d = $c.ODBCConnection.RefreshDate } catch { } }
-    if ($d -and (-not $antes[$c.Name] -or $d -gt $antes[$c.Name])) { $atualizadas += ("{0} ({1:HH:mm:ss})" -f $c.Name, $d) } else { $paradas += $c.Name }
-  }
   if ($erros.Count) { throw ("a consulta deu erro: " + ($erros -join ' | ')) }
-  if ($conexoes.Count -and -not $atualizadas.Count) { throw ("nenhuma consulta foi atualizada (" + ($paradas -join ', ') + "). Rode com -Visivel para ver o que o Excel pede (senha, privacidade).") }
-  $resumo = "consultas atualizadas: " + ($(if ($atualizadas.Count) { $atualizadas -join ', ' } else { 'Atualizar Tudo' }))
-  if ($paradas.Count) { $resumo += "; sem atualizar: " + ($paradas -join ', ') }
+  if (-not $atualizadas.Count) { throw ("nenhuma consulta foi atualizada (" + ($paradas -join ', ') + "). Rode ferramentas\testar-atualizacao-planilha.bat para ver o que o Excel pede (senha, privacidade).") }
+  $resumo = "atualizadas: " + ($atualizadas -join ', ')
+  if ($paradas.Count) { $resumo += "; sem mudar: " + ($paradas -join ', ') }
   return $resumo
 }
 

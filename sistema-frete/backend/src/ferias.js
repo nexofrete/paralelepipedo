@@ -292,6 +292,61 @@ async function documentoAviso(id) {
   <div class="ass"><div>${esc(e?.razao_social || 'Empresa')}</div><div>${esc(f.nome)}<br><small>Ciente em ___/___/______</small></div></div></body></html>`;
 }
 
+// Formulário de solicitação de férias para o funcionário preencher (uma página por funcionário; imprimir ou salvar em PDF):
+// os dados dele e do período em aberto (vencimento, conceder até, gozados e restantes) já preenchidos; as datas em branco.
+// q: ids (lista) ou departamento; sem nada, todos os ativos.
+async function formularioFerias(q = {}) {
+  const ids = String(q.ids || '').split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
+  const dep = parseInt(q.departamento, 10) || null;
+  let fs = await funcionarios();
+  if (ids.length) fs = fs.filter((f) => ids.includes(f.id)); else if (dep) fs = fs.filter((f) => f.departamento_id === dep);
+  if (!fs.length) throw falha('Nenhum funcionário para o formulário.', 404);
+  const fer = await feriasDe(fs.map((f) => f.id));
+  const { rows: [e] } = await pool.query('SELECT razao_social, cnpj, municipio, uf FROM empresa WHERE id = 1').catch(() => ({ rows: [{}] }));
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const br = (s) => (s ? D(s).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '');
+  const hoje = hojeSP();
+  const pagina = (fu) => {
+    const at = fu.ferias_atual || {};
+    const aj = comAjuste(fu, fer.filter((f) => f.funcionario_id === fu.id), hoje);
+    const per = aj.pers.find((p) => p.fim === at.vencimento);
+    const programadas = fer.filter((f) => f.funcionario_id === fu.id && f.status !== 'cancelada' && f.fim >= hoje);
+    const cpf = String(fu.cpf || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    const linha = (n) => `<tr><td class="c">${n}º período</td><td>____/____/________</td><td class="c">________</td><td>____/____/________</td></tr>`;
+    return `<section class="pag">
+      <h1>SOLICITAÇÃO DE FÉRIAS</h1>
+      <p class="emp">${esc(e?.razao_social || '')}${e?.cnpj ? ` · CNPJ ${esc(e.cnpj)}` : ''}</p>
+      <table><tr><td colspan="2"><b>Funcionário</b>${esc(fu.nome)}</td><td><b>CPF</b>${esc(cpf)}</td><td><b>Matrícula</b>${esc(fu.matricula || '')}</td></tr>
+        <tr><td><b>Cargo</b>${esc(fu.cargo || '')}</td><td><b>Departamento</b>${esc(fu.departamento || '')}</td><td><b>Admissão</b>${br(fu.admissao)}</td><td><b>Gestor</b>${esc(fu.gestor || '')}</td></tr>
+        <tr><td><b>Período aquisitivo</b>${per ? `${br(per.inicio)} a ${br(per.fim)}` : ''}</td><td><b>Vencimento das férias</b>${br(at.vencimento)}</td><td><b>Conceder até</b>${br(at.conceder_ate)}</td>
+          <td><b>Dias gozados / restantes</b>${at.gozados ?? ''} / <span class="dest">${at.restantes ?? ''}</span>${at.programados ? ` <small>(${at.programados} já programados)</small>` : ''}</td></tr></table>
+      ${programadas.length ? `<p class="obs">Já programadas: ${programadas.map((f) => `${br(f.inicio)} a ${br(f.fim)} (${f.dias} dias)`).join('; ')}.</p>` : ''}
+      <h2>Datas que eu escolho</h2>
+      <table class="escolha"><tr><th></th><th>Início</th><th>Dias</th><th>Volta ao trabalho em (o RH confere)</th></tr>${linha(1)}${linha(2)}${linha(3)}</table>
+      <p class="op">☐ Quero vender parte das férias (abono pecuniário): ______ dias (até 10).&nbsp;&nbsp;&nbsp; ☐ Quero receber a 1ª parcela do 13º salário junto com as férias.</p>
+      <div class="regras"><b>Regras (CLT):</b> as férias podem ser divididas em até 3 períodos, um deles com pelo menos 14 dias e nenhum com menos de 5;
+        não podem começar na sexta, no sábado ou nos 2 dias antes de um feriado; precisam terminar até a data "Conceder até"; a soma dos dias
+        (com o abono) não passa dos dias restantes. O aviso de férias é entregue com 30 dias de antecedência.</div>
+      <p class="linha">Observações: ______________________________________________________________________________________</p>
+      <p class="linha">_____________________________________________________________________________________________________</p>
+      <div class="ass"><div>${esc(fu.nome)}<br><small>Funcionário · ___/___/______</small></div><div>${esc(fu.gestor || 'Gestor')}<br><small>☐ De acordo · ___/___/______</small></div><div>Recursos Humanos<br><small>Recebido em ___/___/______</small></div></div>
+      <p class="rodape">${[e?.municipio, e?.uf].filter(Boolean).map(esc).join('/')}${e?.municipio || e?.uf ? ' · ' : ''}emitido em ${br(hoje)} · Devolver ao RH até ___/___/______</p>
+    </section>`;
+  };
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Solicitação de férias${fs.length === 1 ? ` — ${esc(fs[0].nome)}` : ` (${fs.length} funcionários)`}</title><style>
+    @page { size: A4; margin: 14mm; } body { font-family: Arial, Helvetica, sans-serif; font-size: 12.5px; color: #111; line-height: 1.45; margin: 0; }
+    @media screen { body { padding: 24px; max-width: 820px; margin: 0 auto; background: #f3f4f6; } .pag { background: #fff; padding: 22px 26px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.15); } }
+    .acoes { margin-bottom: 12px; } @media print { .acoes { display: none; } .pag { page-break-after: always; } .pag:last-child { page-break-after: auto; } }
+    h1 { font-size: 18px; text-align: center; margin: 0 0 2px; } h2 { font-size: 13.5px; margin: 16px 0 4px; } .emp { text-align: center; margin: 0 0 12px; color: #333; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; } td, th { border: 1px solid #111; padding: 6px 8px; text-align: left; } td b { display: block; font-size: 9.5px; text-transform: uppercase; color: #444; }
+    .escolha td { height: 30px; } .escolha th { font-size: 11px; background: #eee; } .c { text-align: center; } .dest { font-weight: bold; font-size: 15px; }
+    .op { margin: 10px 0; } .regras { font-size: 10.5px; color: #333; border: 1px dashed #888; padding: 6px 9px; margin: 10px 0; } .obs { font-size: 11.5px; margin: 4px 0; }
+    .linha { margin: 12px 0 0; } .ass { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; margin-top: 46px; } .ass div { border-top: 1px solid #111; text-align: center; padding-top: 4px; font-size: 11.5px; }
+    .rodape { font-size: 10.5px; color: #555; margin-top: 22px; text-align: right; }
+  </style></head><body><div class="acoes"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button> <small>No destino da impressão, escolha "Salvar como PDF" para gerar o arquivo.</small></div>
+  ${fs.map(pagina).join('')}</body></html>`;
+}
+
 // ---------------- Configuração e avisos ----------------
 async function config() {
   const { rows: [c] } = await pool.query('SELECT * FROM ferias_config WHERE id = 1').catch(() => ({ rows: [] }));
@@ -352,5 +407,5 @@ function pode(u) {
   return !!u.pode_gerenciar_usuarios;
 }
 
-module.exports = { comAjuste, situacaoAtual, DIREITO, pascoa, feriados, avisoInicio, periodos, saldoPeriodo, situacaoFerias, validar, funcionarios, funcionario, salvarFuncionario, feriasDe, painel,
+module.exports = { formularioFerias, comAjuste, situacaoAtual, DIREITO, pascoa, feriados, avisoInicio, periodos, saldoPeriodo, situacaoFerias, validar, funcionarios, funcionario, salvarFuncionario, feriasDe, painel,
   salvarFerias, mudarFerias, documentoAviso, config, salvarConfig, pendencias, emailDiario, agendar, pode, somaDias };

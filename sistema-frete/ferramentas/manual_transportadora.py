@@ -755,6 +755,13 @@ def parte_financeiro(g):
                '45 dias de folga) é recusado com os vencimentos certos. Esses números passam a valer no painel, nos avisos e na '
                'programação (o saldo do período). A lista de funcionários mostra as quatro colunas; o Conceder até fica vermelho quando as '
                'férias estão vencidas e amarelo quando estão vencendo.'))
+    s.append(P('<b>Formulário de férias</b> (botão no alto da lista, com a escolha do departamento ou todos os ativos, ou o <b>Formulário</b> de '
+               'cada funcionário): abre a <b>Solicitação de férias</b> para imprimir ou salvar em PDF (no destino da impressão, "Salvar como '
+               'PDF"), uma página por funcionário. Vem preenchida com o nome, CPF, matrícula, cargo, departamento, admissão, gestor, o período '
+               'aquisitivo, o vencimento, o conceder até, os dias gozados e os restantes (e as férias já programadas). O funcionário escreve o '
+               'início e os dias de até 3 períodos, marca se quer vender dias (abono, até 10) e adiantar a 1a parcela do 13o; embaixo, as '
+               'regras da CLT, observações e as assinaturas do funcionário, do gestor (de acordo) e do RH. Com o formulário de volta, o RH '
+               'lança as datas em Programação de férias.'))
     s += h2('Painel de férias (270)')
     s += lista([
         'Cartões: de férias hoje, quem entra e quem volta nos próximos dias, aviso de férias a entregar, férias vencidas e vencendo.',

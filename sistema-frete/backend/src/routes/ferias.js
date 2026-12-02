@@ -22,6 +22,8 @@ router.put('/:id(\\d+)', rota(async (req) => { const r = await fe.salvarFerias(N
 router.post('/:id(\\d+)/:acao(aprovar|cancelar|aviso)', rota(async (req) => { const r = await fe.mudarFerias(Number(req.params.id), req.params.acao, usuario(req)); log(req, `Férias #${req.params.id}: ${req.params.acao}`); return r; }));
 router.get('/:id(\\d+)/aviso', async (req, res) => { try { res.type('html').send(await fe.documentoAviso(Number(req.params.id))); } catch (err) { erro(res, err, 'Erro ao montar o aviso.'); } });
 router.get('/config', rota(() => fe.config()));
+// Formulário de solicitação de férias para o funcionário preencher (?ids=1,2 ou ?departamento=ID; sem nada, todos os ativos).
+router.get('/formulario', async (req, res) => { try { res.type('html').send(await fe.formularioFerias(req.query)); } catch (err) { erro(res, err, 'Erro ao montar o formulário.'); } });
 router.put('/config', rota((req) => fe.salvarConfig(req.body || {})));
 
 module.exports = router;

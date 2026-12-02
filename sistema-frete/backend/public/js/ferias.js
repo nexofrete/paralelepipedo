@@ -180,11 +180,14 @@
   // ================= Funcionários =================
   async function desenharFuncionarios() {
     const fs = await api('/funcionarios?todos=1');
-    cont.innerHTML = `<div class="pa-topo"><span>Cadastre cada funcionário com a data de admissão: é dela que saem os períodos de férias.</span><span style="flex:1;"></span><button class="btn btn-primario" style="width:auto;" id="fuNovo">＋ Novo funcionário</button></div>
+    cont.innerHTML = `<div class="pa-topo"><span>Cadastre cada funcionário com a data de admissão: é dela que saem os períodos de férias.</span><span style="flex:1;"></span>
+      <select id="fuFormDep" class="cte-entrada" style="width:auto;" title="Formulário de férias de quem"><option value="">Todos os ativos</option>${[...new Map(fs.filter((f) => f.ativo && f.departamento_id).map((f) => [f.departamento_id, f.departamento])).entries()].map(([id, nome]) => `<option value="${id}">${esc(nome)}</option>`).join('')}</select>
+      <button class="btn btn-secundario" style="width:auto;" id="fuFormulario" title="Formulário para o funcionário escrever as datas das férias: uma página por funcionário, com o período, o vencimento, o conceder até e os dias restantes (imprimir ou salvar em PDF)">📄 Formulário de férias</button>
+      <button class="btn btn-primario" style="width:auto;" id="fuNovo">＋ Novo funcionário</button></div>
       <div class="painel" style="padding:0; overflow-x:auto; margin-top:12px;"><table class="tabela"><thead><tr><th>Nome</th><th>Matrícula</th><th>Cargo</th><th>Departamento</th><th>Unidade</th><th>Admissão</th><th>Vencimento das férias</th><th>Conceder até</th><th>Dias gozados</th><th>Dias restantes</th><th>Gestor</th><th>Situação</th><th></th></tr></thead><tbody>
       ${fs.length ? fs.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.email ? `<br><small>${esc(f.email)}</small>` : ''}</td><td>${esc(f.matricula || '—')}</td><td>${esc(f.cargo || '—')}</td><td>${esc(f.departamento || '—')}</td><td>${esc(f.unidade || '—')}</td>
         <td>${br(f.admissao)}</td><td>${br(f.ferias_atual?.vencimento)}</td><td>${f.ferias_atual?.conceder_ate ? `<span style="${f.ferias_atual.situacao === 'Vencidas' ? 'color:var(--vermelho); font-weight:600;' : f.ferias_atual.situacao === 'Vencendo' ? 'color:#b7791f; font-weight:600;' : ''}">${br(f.ferias_atual.conceder_ate)}</span>` : '—'}</td>
-        <td>${f.ferias_atual ? f.ferias_atual.gozados : '—'}</td><td>${f.ferias_atual ? `<b>${f.ferias_atual.restantes}</b>${f.ferias_atual.programados ? ` <small title="Programados, ainda não gozados">(${f.ferias_atual.programados} prog.)</small>` : ''}` : '—'}</td><td>${esc(f.gestor || '—')}</td><td>${f.ativo ? 'Ativo' : `Desligado${f.demissao ? ` em ${br(f.demissao)}` : ''}`}</td><td><button class="btn btn-secundario pa-mini" data-fu-ed="${f.id}">Editar</button></td></tr>`).join('')
+        <td>${f.ferias_atual ? f.ferias_atual.gozados : '—'}</td><td>${f.ferias_atual ? `<b>${f.ferias_atual.restantes}</b>${f.ferias_atual.programados ? ` <small title="Programados, ainda não gozados">(${f.ferias_atual.programados} prog.)</small>` : ''}` : '—'}</td><td>${esc(f.gestor || '—')}</td><td>${f.ativo ? 'Ativo' : `Desligado${f.demissao ? ` em ${br(f.demissao)}` : ''}`}</td><td style="white-space:nowrap;"><button class="btn btn-secundario pa-mini" data-fu-ed="${f.id}">Editar</button>${f.ativo ? ` <button class="btn btn-secundario pa-mini" data-fu-form="${f.id}" title="Formulário de férias só deste funcionário">📄 Formulário</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="13" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhum funcionário cadastrado.</td></tr>'}</tbody></table></div>`;
     const form = (f) => {
       janela(`${cab(f ? 'Funcionário' : 'Novo funcionário')}<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px 14px;">
@@ -227,6 +230,8 @@
       });
     };
     $('fuNovo').addEventListener('click', () => form(null));
+    $('fuFormulario').addEventListener('click', () => abrirHtml(`/api/ferias/formulario${$('fuFormDep').value ? `?departamento=${$('fuFormDep').value}` : ''}`));
+    cont.querySelectorAll('[data-fu-form]').forEach((b) => b.addEventListener('click', () => abrirHtml(`/api/ferias/formulario?ids=${b.dataset.fuForm}`)));
     cont.querySelectorAll('[data-fu-ed]').forEach((b) => b.addEventListener('click', () => form(fs.find((x) => x.id === Number(b.dataset.fuEd)))));
   }
 })();

@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Mesa de operação com novas abas: Integrados sem e-mail do comercial, Integrados liberados pelo comercial (com o até aqui cabe e o Emiti), Em separação sem separador, Em separação com separador e Cancelados; Não conferiu e Não faturou continuam no fim."},
         {"area": "Pedidos", "texto": "Mesa de operação refeita em 5 abas, pelas tarefas da mesa: Emitir etiquetas (na ordem certa, com a linha até aqui cabe, Marcar o que cabe e Emiti para registrar a emissão; bloqueados fora do lote), Não separou, Não conferiu, Não faturou (com Copiar lista para o faturamento) e Cancelados. Em cada aba, motivo com frases prontas, Resolvido e o limite para ficar vermelho, editáveis. A visão em colunas continua no botão Fluxo em colunas."},
         {"area": "Pedidos", "texto": "Capacidade da expedição por dia na Mesa de operação: uma padrão e, nos dias diferentes (ex.: muito recebimento, menos separação), a de hoje com o motivo ou a de amanhã, editáveis pela engrenagem."},
         {"area": "Pedidos", "texto": "Mesa de operação: painel Volumes da expedição (etiquetas, uma por caixa): impressas hoje, na expedição agora (em separação e conferência), separados hoje, aguardando impressão, a capacidade da expedição e quanto ainda Pode mandar, com a barra de ocupação. Os volumes aparecem também em cada coluna e cartão."},

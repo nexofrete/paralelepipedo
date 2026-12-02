@@ -32,7 +32,8 @@
   let semFila = ls('semFila') === '1';
   // Visão: 'abas' (as 5 tarefas da mesa; padrão) ou 'fluxo' (colunas e fila de exceções).
   let modo = ls('modo') === 'fluxo' ? 'fluxo' : 'abas';
-  let abaAtual = ls('aba') || 'emitir'; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
+  const ABAS_IDS = ['sem_lib', 'emitir', 'sep_sem', 'sep_com', 'cancelados', 'nao_conferiu', 'nao_faturou'];
+  let abaAtual = ABAS_IDS.includes(ls('aba')) ? ls('aba') : 'sem_lib'; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
   const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
   async function carregar() {
@@ -142,15 +143,19 @@
 
   // ---------- Visão em abas: as 5 tarefas da mesa (src/mesaAbas.js) ----------
   const COLS = {
+    sem_lib: ['Pedido', 'Cliente', 'Volumes', 'No WMS há', 'Situação no WMS', 'Observação', 'Motivo', ''],
     emitir: ['Pedido', 'Cliente', 'Volumes', 'Acumulado', 'Liberado há', 'Observação', 'Motivo', ''],
-    nao_separou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Emitido por', 'Observação', 'Motivo', ''],
+    sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Em separação há', 'Etiquetas emitidas por', 'Observação', 'Motivo', ''],
+    sep_com: ['Pedido', 'Cliente', 'Volumes', 'Separando há', 'Separador', 'Observação', 'Motivo', ''],
     nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', 'Motivo', ''],
     nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'NF no ERP', 'Observação', 'Motivo', ''],
     cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Motivo', ''],
   };
   const DICA = {
-    emitir: 'Liberados e integrados que ainda não tiveram as etiquetas emitidas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS.',
-    nao_separou: 'Etiquetas emitidas e a separação não começou, e os que estão em separação, do mais parado para o menos parado.',
+    sem_lib: 'Integrados no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail de liberação do comercial: cobre o comercial ou anote o motivo.',
+    emitir: 'Integrados com a liberação do comercial, prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS. Os já emitidos (Emiti) ficam no fim.',
+    sep_sem: 'Em separação no WMS e ninguém deu entrada na separação ainda (sem separador no apontamento): veja quem vai separar e aponte no WMS.',
+    sep_com: 'Em separação com o separador apontado, do que está há mais tempo separando para o mais recente.',
     nao_conferiu: 'Separados sem conferência e os que estão em conferência.',
     nao_faturou: 'Conferidos (ou finalizados no WMS) e ainda sem nota fiscal. Use "Copiar lista para o faturamento" para cobrar o setor.',
     cancelados: 'Pedidos cancelados que já tinham as etiquetas emitidas ou estavam no WMS: verifique as etiquetas e a separação.',
@@ -172,7 +177,7 @@
     const vols = (l) => (l.volumes ? num(l.volumes) : '—');
     let corpo = '';
     if (abaAtual === 'emitir') {
-      const livres = d.linhas.filter((l) => !l.bloqueio); const bloq = d.linhas.filter((l) => l.bloqueio);
+      const livres = d.linhas.filter((l) => !l.bloqueio && !l.emitido); const bloq = d.linhas.filter((l) => l.bloqueio && !l.emitido); const emitidos = d.linhas.filter((l) => l.emitido);
       const ultimoCabe = livres.map((l) => !!l.cabe).lastIndexOf(true);
       corpo = livres.map((l, i) => `<tr class="${l.cabe ? '' : 'mxa-nao-cabe'}">
           <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''}></td><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
@@ -181,11 +186,19 @@
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="9">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
         + (bloq.length ? `<tr class="mxa-sep"><td colspan="9">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `<tr class="mxa-bloq">
           <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
-          <td><span class="mxa-obs">⚠ ${esc(l.bloqueio)}</span></td><td>${motivoSel(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '');
-    } else if (abaAtual === 'nao_separou') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
-        <td>${esc(curto(l.separador) || '—')}</td><td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>${l.etapa.startsWith('Emitido') ? ` <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão (volta para Emitir etiquetas)">desfazer</a>` : ''}` : '—'}</td>
-        <td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+          <td><span class="mxa-obs">⚠ ${esc(l.bloqueio)}</span></td><td>${motivoSel(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '')
+        + (emitidos.length ? `<tr class="mxa-sep"><td colspan="9">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `<tr class="mxa-bloq">
+          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
+          <td>${obs(l)}</td><td>${motivoSel(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
+    } else if (abaAtual === 'sem_lib') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+        <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    } else if (abaAtual === 'sep_sem') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+        <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    } else if (abaAtual === 'sep_com') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+        <td title="${esc(l.separador || '')}">👤 ${esc(curto(l.separador) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_conferiu') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
         <td>${esc(curto(l.separador) || '—')}</td><td>${esc(curto(l.conferente) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
@@ -208,7 +221,7 @@
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
-      <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h` : ''}">
+      <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h` : ''}">
           <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} atrasado(s)</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}</button>`).join('')}</div>
       <div class="painel mxa-lista">
         <div class="mxa-dica">${esc(DICA[abaAtual])}</div>

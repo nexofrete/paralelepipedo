@@ -1,12 +1,12 @@
-// Mesa de operação (408), visão em abas: as 5 tarefas da mesa, cada uma com uma lista e uma ação.
-//  1 Emitir etiquetas  — liberados/integrados ainda não emitidos, na ordem certa, com "até aqui cabe" (capacidade − na expedição).
-//                        [Emiti] registra quem emitiu e quando (mesa_emissoes); os volumes só contam na capacidade quando o pedido
-//                        entra em separação no WMS. Bloqueados (observação de pagamento/bloqueio/segurar, ou sem e-mail de
-//                        liberação) ficam embaixo, fora do "cabe".
-//  2 Não separou       — emitidos que não começaram a separar e os em separação, pelo tempo parado.
-//  3 Não conferiu      — separados sem conferência e os em conferência.
-//  4 Não faturou       — conferidos (ou finalizados no WMS) sem nota fiscal.
-//  5 Cancelados        — pedidos cancelados (WMS ou ERP) que já tinham sido emitidos ou estavam no WMS.
+// Mesa de operação (408), visão em abas: as tarefas da mesa, cada uma com uma lista e uma ação.
+//  1 Integrados sem e-mail do comercial — no WMS (ou liberados ainda fora dele) sem a liberação comercial: cobrar o comercial.
+//  2 Integrados liberados pelo comercial — prontos para emitir as etiquetas, na ordem certa, com "até aqui cabe" (capacidade − na
+//    expedição). [Emiti] registra quem emitiu e quando (mesa_emissoes); os volumes só contam na capacidade quando o pedido entra em
+//    separação no WMS. Observação de pagamento/bloqueio/segurar = bloqueado (fora do "cabe").
+//  3 Em separação sem separador — ninguém deu entrada na separação (apontamento) ainda.
+//  4 Em separação com separador — pelo tempo de separação.
+//  5 Cancelados — cancelados (WMS ou ERP) que já tinham sido emitidos ou estavam no WMS.
+//  6 Não conferiu e 7 Não faturou.
 // Em cada aba: motivo (frases prontas por aba, editáveis), Resolvido (some; volta no dia seguinte se continuar), limite em horas
 // para ficar vermelho (editável). Tabelas: mesa_emissoes, mesa_pendencias, mesa_config.motivos/limites.
 const pool = require('./db');
@@ -20,17 +20,23 @@ const liberado = (p) => (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.
 const vol = (p) => Number(p.qtd_etiquetas) || 0;
 const finalizadoWms = (p) => /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
 
+// As abas: 1 integrados sem e-mail do comercial, 2 integrados liberados pelo comercial (emitir as etiquetas), 3 em separação sem
+// separador (ninguém deu entrada), 4 em separação com separador, 5 cancelados; e, depois, 6 não conferiu e 7 não faturou.
 const ABAS = [
-  { id: 'emitir', nome: 'Emitir etiquetas' },
-  { id: 'nao_separou', nome: 'Não separou' },
-  { id: 'nao_conferiu', nome: 'Não conferiu' },
-  { id: 'nao_faturou', nome: 'Não faturou' },
+  { id: 'sem_lib', nome: 'Integrados sem e-mail do comercial' },
+  { id: 'emitir', nome: 'Integrados liberados pelo comercial' },
+  { id: 'sep_sem', nome: 'Em separação sem separador' },
+  { id: 'sep_com', nome: 'Em separação com separador' },
   { id: 'cancelados', nome: 'Cancelados' },
+  { id: 'nao_conferiu', nome: 'Não conferiu', menor: true },
+  { id: 'nao_faturou', nome: 'Não faturou', menor: true },
 ];
-const LIMITES_PADRAO = { emitir: 24, nao_separou: 4, nao_conferiu: 4, nao_faturou: 8, cancelados: 0 };
+const LIMITES_PADRAO = { sem_lib: 24, emitir: 24, sep_sem: 2, sep_com: 4, nao_conferiu: 4, nao_faturou: 8, cancelados: 0 };
 const MOTIVOS_PADRAO = {
-  emitir: ['Aguardando pagamento', 'Cliente pediu para segurar', 'Aguardando liberação do comercial', 'Agendado para outro dia', 'Faturar junto com outro pedido'],
-  nao_separou: ['Falta de produto', 'Produto avariado', 'Sem separador disponível', 'Prioridade de outro pedido', 'Endereço errado no WMS'],
+  sem_lib: ['Cobrado o comercial', 'Aguardando pagamento', 'Pedido em análise de crédito', 'Liberado por telefone / WhatsApp', 'Cliente pediu para segurar'],
+  emitir: ['Aguardando pagamento', 'Cliente pediu para segurar', 'Agendado para outro dia', 'Faturar junto com outro pedido', 'Falta de produto'],
+  sep_sem: ['Separador não apontado no WMS', 'Sem separador disponível', 'Aguardando reposição', 'Prioridade de outro pedido'],
+  sep_com: ['Falta de produto', 'Produto avariado', 'Pedido grande (mais de um dia)', 'Endereço errado no WMS', 'Separador remanejado'],
   nao_conferiu: ['Sem conferente disponível', 'Divergência na conferência', 'Aguardando reposição', 'Volume aberto para conferir'],
   nao_faturou: ['Aguardando faturamento', 'Erro no pedido (ERP)', 'Aguardando pagamento', 'Problema fiscal / cadastro do cliente', 'Faturar junto com outro pedido'],
   cancelados: ['Etiquetas canceladas no WMS', 'Separação desfeita', 'Mercadoria devolvida ao estoque', 'Cancelamento confirmado com o comercial'],
@@ -92,19 +98,20 @@ async function abas(req, q = {}) {
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje, ...extra };
   };
-  const listas = { emitir: [], nao_separou: [], nao_conferiu: [], nao_faturou: [], cancelados: [] };
+  const listas = Object.fromEntries(ABAS.map((a) => [a.id, []]));
   for (const p of todos) {
     const em = emitido.get(String(p.pedido));
     if (p.situacao === 'Cancelado') {
       if (em || p.tem_wms || p.sep_inicio) listas.cancelados.push(linha('cancelados', p, em?.em || p.data_inicial || liberado(p), { onde: p.cancelado_wms ? 'WMS' : 'ERP' }));
     } else if (['Aguardando nota', 'Integrado'].includes(p.situacao) && !p.sep_inicio) {
-      if (em) listas.nao_separou.push(linha('nao_separou', p, em.em, { etapa: 'Emitido, não começou' }));
-      else {
-        const bloq = BLOQUEIO.test(norm(p.obs)) ? (p.obs || 'Bloqueado') : !p.lib_comercial ? 'Sem e-mail de liberação do comercial' : null;
-        listas.emitir.push(linha('emitir', p, liberado(p), { bloqueio: bloq, agendado: /AGEND/.test(norm(p.obs)), no_wms: p.tem_wms }));
-      }
+      // Integrados (e os liberados que ainda não chegaram ao WMS): sem e-mail do comercial numa aba, com e-mail na outra.
+      const extra = { agendado: /AGEND/.test(norm(p.obs)), no_wms: p.tem_wms };
+      if (!p.lib_comercial) listas.sem_lib.push(linha('sem_lib', p, p.data_inicial || liberado(p), extra));
+      else listas.emitir.push(linha('emitir', p, liberado(p), { ...extra, bloqueio: BLOQUEIO.test(norm(p.obs)) ? (p.obs || 'Bloqueado') : null }));
     } else if (p.situacao === 'Em separação') {
-      listas.nao_separou.push(linha('nao_separou', p, p.sep_inicio || em?.em || p.data_inicial, { etapa: 'Em separação' }));
+      // Em separação: sem separador = ninguém deu entrada na separação (apontamento) ainda.
+      const aba = p.separador ? 'sep_com' : 'sep_sem';
+      listas[aba].push(linha(aba, p, p.sep_inicio || p.data_inicial || em?.em, { etapa: 'Em separação' }));
     } else if (p.situacao === 'Em conferência') {
       listas.nao_conferiu.push(linha('nao_conferiu', p, p.conf_inicio || p.sep_fim, { etapa: 'Em conferência' }));
     } else if (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p)) {
@@ -115,11 +122,12 @@ async function abas(req, q = {}) {
   }
   // Ordem: emitir = prioritários, agendados, mais antigos (bloqueados no fim); as outras = o mais parado primeiro.
   const porTempo = (a, b) => Number(b.prioridade != null) - Number(a.prioridade != null) || (b.horas ?? -1) - (a.horas ?? -1);
-  listas.emitir.sort((a, b) => Number(!!a.bloqueio) - Number(!!b.bloqueio) || Number(b.prioridade != null) - Number(a.prioridade != null) || Number(b.agendado) - Number(a.agendado) || (b.horas ?? -1) - (a.horas ?? -1));
-  ['nao_separou', 'nao_conferiu', 'nao_faturou', 'cancelados'].forEach((k) => listas[k].sort(porTempo));
-  // "Até aqui cabe": volumes acumulados dos não bloqueados até o que pode mandar.
+  // Na aba de emitir, os já emitidos (Emiti) vão para o fim e não entram no "cabe".
+  listas.emitir.sort((a, b) => Number(!!a.emitido) - Number(!!b.emitido) || Number(!!a.bloqueio) - Number(!!b.bloqueio) || Number(b.prioridade != null) - Number(a.prioridade != null) || Number(b.agendado) - Number(a.agendado) || (b.horas ?? -1) - (a.horas ?? -1));
+  ABAS.filter((a) => a.id !== 'emitir').forEach((a) => listas[a.id].sort(porTempo));
+  // "Até aqui cabe": volumes acumulados dos não bloqueados e não emitidos até o que pode mandar.
   let acum = 0;
-  listas.emitir.forEach((l) => { if (!l.bloqueio) { acum += l.volumes || 0; l.acumulado = acum; l.cabe = podeMandar != null && acum <= podeMandar; } });
+  listas.emitir.forEach((l) => { if (!l.bloqueio && !l.emitido) { acum += l.volumes || 0; l.acumulado = acum; l.cabe = podeMandar != null && acum <= podeMandar; } });
   // Resolvido hoje some da lista (volta amanhã se continuar).
   Object.keys(listas).forEach((k) => { listas[k] = listas[k].filter((l) => !l.resolvido_hoje); });
 
@@ -127,7 +135,7 @@ async function abas(req, q = {}) {
     agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
     abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
       volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0) })),
-    linhas: listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'emitir'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
+    linhas: listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'sem_lib'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
   };
 }
 

@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { ABAS, MOTIVOS_PADRAO, LIMITES_PADRAO, BLOQUEIO } = require('../src/mesaAbas');
 
 test('mesa de operação em abas: as 5 tarefas, motivos e limites padrão', () => {
-  assert.deepStrictEqual(ABAS.map((a) => a.id), ['emitir', 'nao_separou', 'nao_conferiu', 'nao_faturou', 'cancelados']);
+  assert.deepStrictEqual(ABAS.map((a) => a.id), ['sem_lib', 'emitir', 'sep_sem', 'sep_com', 'cancelados', 'nao_conferiu', 'nao_faturou']);
   ABAS.forEach((a) => { assert.ok(MOTIVOS_PADRAO[a.id].length >= 3, a.id); assert.ok(a.id in LIMITES_PADRAO, a.id); });
 });
 test('observação que bloqueia a emissão', () => {

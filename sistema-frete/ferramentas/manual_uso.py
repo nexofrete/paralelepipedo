@@ -755,25 +755,27 @@ def parte_uso(g):
         'etiquetas no WMS no ritmo da expedição e descobre por que um pedido não separou, não conferiu ou não faturou. Usa os mesmos dados '
         'da tela Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial e observações) e se atualiza sozinha a cada 60 segundos. '
         'No alto ficam o <b>Pode mandar para a expedição</b> (capacidade de hoje menos os volumes na expedição; engrenagem para a '
-        'capacidade padrão, de hoje e de amanhã) e a busca por cliente ou número do pedido. Embaixo, <b>5 abas</b>, cada uma com o número '
+        'capacidade padrão, de hoje e de amanhã) e a busca por cliente ou número do pedido. Embaixo, <b>7 abas</b>, cada uma com o número '
         'de pedidos e quantos estão atrasados (vermelho):'))
     s += lista([
-        '<b>1 · Emitir etiquetas</b>: liberados e integrados que ainda não tiveram as etiquetas emitidas, na ordem: prioritários, '
-        'agendados e os mais antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que '
-        'cabe</b> seleciona esses pedidos e <b>Emiti os selecionados</b> (ou o Emiti da linha) registra quem emitiu e quando (desfazer, na '
-        'aba 2, volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. Pedidos com observação de '
-        'pagamento, bloqueio ou "segurar", ou sem e-mail de liberação do comercial, ficam embaixo em <b>Bloqueados</b> e não entram no lote.',
-        '<b>2 · Não separou</b>: etiquetas emitidas e a separação não começou, e os pedidos em separação, do mais parado para o menos '
-        'parado, com o separador e quem emitiu.',
-        '<b>3 · Não conferiu</b>: separados sem conferência e os pedidos em conferência, com o separador e o conferente.',
-        '<b>4 · Não faturou</b>: conferidos (ou finalizados no WMS) e ainda sem nota fiscal (ou com a NF no ERP e sem o XML). <b>Copiar '
-        'lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e o motivo, para colar no e-mail ou no WhatsApp do setor.',
+        '<b>1 · Integrados sem e-mail do comercial</b>: pedidos no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail '
+        'de liberação do comercial, pelo tempo no WMS: cobrar o comercial ou anotar o motivo.',
+        '<b>2 · Integrados liberados pelo comercial</b>: prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais '
+        'antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
+        'esses pedidos e <b>Emiti os selecionados</b> (ou o Emiti da linha) registra quem emitiu e quando; os emitidos vão para o fim, em '
+        '"Etiquetas já emitidas" (desfazer volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. '
+        'Pedidos com observação de pagamento, bloqueio ou "segurar" ficam em <b>Bloqueados</b> e não entram no lote.',
+        '<b>3 · Em separação sem separador</b>: em separação no WMS e ninguém deu entrada na separação ainda (sem separador no '
+        'apontamento), com quem emitiu as etiquetas.',
+        '<b>4 · Em separação com separador</b>: em separação com o separador apontado, do que está há mais tempo separando.',
         '<b>5 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
         'as etiquetas e a separação.',
+        '<b>6 · Não conferiu</b> (separados sem conferência e em conferência) e <b>7 · Não faturou</b> (conferidos sem nota fiscal; '
+        '<b>Copiar lista para o faturamento</b> monta o texto para o e-mail ou o WhatsApp do setor) ficam no fim, menores.',
         'Em todas as abas: <b>Motivo</b> com frases prontas por aba (ou Outro, digitado), visível para todos; <b>Resolvido</b> tira o '
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
-        '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: emitir 24 h, não separou 4 h, '
-        'não conferiu 4 h, não faturou 8 h).',
+        '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
+        'sem separador 2 h, com separador 4 h, não conferiu 4 h, não faturou 8 h).',
         '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
         'fila de exceções; <b>Ver as abas</b> volta. O sistema lembra a visão e a aba escolhidas.',
     ])

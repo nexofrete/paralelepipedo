@@ -2486,7 +2486,10 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-pode.bom { border-color: var(--verde); } .mxa-pode.bom b { color: var(--verde); }
 .mxa-pode.medio { border-color: var(--amarelo); } .mxa-pode.medio b { color: #b7791f; }
 .mxa-pode.ruim { border-color: var(--vermelho); background: rgba(242, 85, 90, .06); } .mxa-pode.ruim b { color: var(--vermelho); }
-.mxa-abas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.mxa-abas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .7fr)); gap: 8px; margin-bottom: 10px; }
+.mxa-aba.menor { background: var(--bg-elevado); }
+.mxa-aba.menor b { font-size: 18px; }
+.mxa-aba span { line-height: 1.25; }
 .mxa-aba { text-align: left; background: var(--bg-card); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; color: var(--texto); }
 .mxa-aba span { font-size: 12.5px; font-weight: 600; }
 .mxa-aba b { font-size: 22px; line-height: 1.2; }
@@ -2499,9 +2502,9 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-btn { font-size: 12px; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--bg-card); color: var(--texto); cursor: pointer; white-space: nowrap; }
 .mxa-emiti { border-color: var(--azul); color: var(--azul); font-weight: 600; }
 .mxa-tab td.n { text-align: right; }
-.mxa-tab .mxa-cli { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.mxa-obs { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 11.5px; color: #92400e; }
-.mxa-motivo { font-size: 12px; max-width: 150px; padding: 2px 4px; }
+.mxa-tab .mxa-cli { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.mxa-obs { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 11.5px; color: #92400e; }
+.mxa-motivo { font-size: 12px; max-width: 135px; padding: 2px 4px; }
 .mxa-tag { font-size: 10.5px; padding: 0 6px; border-radius: 8px; background: rgba(59, 130, 246, .14); color: var(--azul); font-weight: 600; }
 .mxa-tag.cinza { background: var(--bg-elevado); color: var(--texto-fraco); }
 .mxa-tab tr.mxa-nao-cabe td { opacity: .55; }
@@ -2509,4 +2512,5 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-tab tr.mxa-sep td { background: var(--bg-elevado) !important; font-weight: 600; font-size: 12px; }
 .mxa-tab tr.mxa-bloq td { color: var(--texto-fraco); }
 .mxa-tab tr.mxa-verm td:first-child { box-shadow: inset 3px 0 0 var(--vermelho); }
-@media (max-width: 1000px) { .mxa-abas { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1200px) { .mxa-abas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .mxa-abas { grid-template-columns: repeat(2, 1fr); } }

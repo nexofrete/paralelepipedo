@@ -624,13 +624,14 @@ def parte_uso(g):
         '(DTH_INICIO), o fim (DTH_FINALIZACAO) e a situação; o nome do produto com ";" dentro não desloca as colunas. Uma data só com o dia '
         'não troca a mesma data já gravada com a hora.',
         '<b>Pasta das planilhas</b> (<b>⋯ Mais › Pasta das planilhas</b>): em vez de escolher os arquivos toda vez, salve a Timeline de '
-        'pedidos e os dois relatórios do WMS numa pasta e o Nexofrete carrega sozinho cada planilha <b>nova ou salva por cima</b>, no '
-        'intervalo escolhido (padrão 10 minutos; as que não mudaram não são lidas de novo). Basta exportar do ERP e do WMS por cima dos '
+        'pedidos e os dois relatórios do WMS numa pasta e o Nexofrete carrega sozinho cada planilha <b>nova ou salva por cima</b> '
+        '<b>logo que ela é salva</b> (cerca de 30 segundos depois, o tempo do arquivo terminar de gravar) e, como garantia, no '
+        'intervalo escolhido (padrão 10 minutos; numa pasta de rede o aviso de arquivo salvo pode falhar, e aí vale o intervalo). As que não mudaram não são lidas de novo. Basta exportar do ERP e do WMS por cima dos '
         'arquivos de sempre. A pasta é do <b>servidor</b> do Nexofrete (ex.: C:\\Planilhas\\Pedidos) ou uma pasta da rede que o servidor '
         'enxerga (\\\\servidor\\compartilhada\\Pedidos). O administrador informa o caminho, o intervalo e liga; quem edita registros '
         'pode usar <b>Verificar agora</b> e <b>Carregar tudo de novo</b>. A Timeline é carregada primeiro. Arquivo que ainda está sendo '
         'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
-        'nem apaga os arquivos. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
+        'nem apaga os arquivos. A linha embaixo da barra mostra "Pasta: ligada (carrega ao salvar)" quando a pasta está sendo vigiada. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
         'Se a Timeline busca os dados do ERP pelo <b>Atualizar Tudo</b> do Excel, o Windows pode fazer isso sozinho (abrir, atualizar, '
         'salvar e fechar) de tempos em tempos: veja a Parte 1, capítulo 7 (Atualizar sozinha a planilha do ERP). A janela Pasta das '

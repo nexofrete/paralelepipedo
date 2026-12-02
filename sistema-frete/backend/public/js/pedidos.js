@@ -309,7 +309,7 @@
     if (pode) apiFetch('/api/pedidos/pasta').then((x) => x.json()).then((p) => {
       const el = $('pdPastaSit'); if (!el || !p) return;
       if (!p.ativo) { el.innerHTML = ''; return; }
-      el.innerHTML = `Pasta: <span style="color:var(--verde);">● ligada</span>${p.ultima_em ? ` · lida ${dh(p.ultima_em)} ${p.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}` : ''}`;
+      el.innerHTML = `Pasta: <span style="color:var(--verde);" title="${p.vigiando ? 'Carrega sozinha cerca de 30 s depois que uma planilha é salva' : 'Lida no intervalo configurado'}">● ligada${p.vigiando ? ' (carrega ao salvar)' : ''}</span>${p.ultima_em ? ` · lida ${dh(p.ultima_em)} ${p.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}` : ''}`;
       el.title = `${p.caminho} (a cada ${p.intervalo_min} min)${p.ultima_mensagem ? `\n${p.ultima_mensagem}` : ''}`;
     }).catch(() => {});
     $('pdFiltroErp')?.addEventListener('click', (e) => { e.preventDefault(); filtroErp(d.filtro_erp || {}).catch(erro); });
@@ -445,7 +445,7 @@
     const dis = admin ? '' : ' disabled';
     $('pdPastaModal').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><h3 style="margin:0;">📁 Pasta das planilhas</h3><span style="cursor:pointer; font-size:18px;" data-pp-fechar>✕</span></div>
       <p style="font-size:12.5px; color:var(--texto-fraco); margin-top:0;">Salve na pasta a <b>Timeline de pedidos</b> (ERP) e os relatórios do WMS (<b>Acompanhamento da Separação</b> e <b>Dados de Expedição</b>, em CSV ou Excel).
-        O Nexofrete olha a pasta no intervalo escolhido e carrega sozinho cada planilha <b>nova ou salva por cima</b> (as que não mudaram não são lidas de novo). Ele não move nem apaga os arquivos.
+        Assim que uma planilha é <b>salva</b> na pasta (ou chega um PDF), o Nexofrete a carrega sozinho, cerca de 30 segundos depois (o tempo do arquivo terminar de gravar); além disso, olha a pasta no intervalo escolhido, como garantia. Só lê as <b>novas ou salvas por cima</b> e não move nem apaga os arquivos.
         A pasta é do <b>servidor</b> do Nexofrete (ou uma pasta da rede que o servidor enxerga).</p>
       <label style="display:block; font-size:13px;">Caminho da pasta no servidor<input style="display:block; width:100%; margin-top:3px;" id="ppCaminho" value="${esc(c.caminho || '')}" placeholder="C:\\Planilhas\\Pedidos  ou  \\\\servidor\\compartilhada\\Pedidos"${dis}></label>
       <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:13px;">

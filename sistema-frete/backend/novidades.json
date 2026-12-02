@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Pasta das planilhas carrega na hora: assim que uma planilha é salva na pasta (pelo Atualizar Tudo automático ou à mão), o Nexofrete a carrega cerca de 30 segundos depois, sem esperar o intervalo."},
         {"area": "Pedidos", "texto": "Atualizar Tudo automático da Timeline: ferramentas\\instalar-atualizacao-planilha.bat agenda no Windows a abertura da planilha no Excel, o Atualizar Tudo, salvar e fechar, de tempos em tempos; o resultado aparece na janela Pasta das planilhas."},
         {"area": "Pedidos", "texto": "Mesa de operação: abas Em conferência e Finalizados (aguardando nota) na ordem do fluxo do WMS, antes de Cancelados, todas do mesmo tamanho."},
         {"area": "Pedidos", "texto": "Mesa de operação com novas abas: Integrados sem e-mail do comercial, Integrados liberados pelo comercial (com o até aqui cabe e o Emiti), Em separação sem separador, Em separação com separador e Cancelados; Não conferiu e Não faturou continuam no fim."},

@@ -18,6 +18,7 @@ async function config() {
   const { rows: [c] } = await pool.query(`SELECT ativo, caminho, intervalo_min, to_char(ultima_em, 'YYYY-MM-DD HH24:MI') AS ultima_em, ultima_status, ultima_mensagem, arquivos
     FROM pedidos_pasta WHERE id = 1`);
   const r = c || { ativo: false, caminho: null, intervalo_min: 10, arquivos: {} };
+  r.vigiando = !!(vigiaCaminho && r.caminho && vigiaCaminho === r.caminho);
   // Atualização automática do Excel (ferramentas/atualizar-planilha-excel.ps1): a última linha do log que ela grava na pasta.
   try {
     const t = r.caminho ? fs.readFileSync(path.join(r.caminho, 'atualizacao-planilha.log'), 'utf8').trim().split(/\r?\n/) : [];
@@ -33,6 +34,7 @@ async function salvarConfig(b, usuario) {
   const intervalo = Math.min(240, Math.max(2, Number(b.intervalo_min) || 10));
   await pool.query(`UPDATE pedidos_pasta SET ativo = $1, caminho = $2, intervalo_min = $3, usuario_nome = $4,
       arquivos = CASE WHEN caminho IS DISTINCT FROM $2 THEN '{}'::jsonb ELSE arquivos END WHERE id = 1`, [ativo, caminho, intervalo, usuario?.nome || null]);
+  religarVigia().catch(() => {});
   return config();
 }
 
@@ -109,9 +111,39 @@ async function verificar({ manual = false, todos = false } = {}) {
 }
 
 // A cada minuto vê se já passou o intervalo desde a última verificação.
+// Vigia a pasta: quando uma planilha é salva (ou chega um PDF), carrega logo, sem esperar o intervalo. Espera o arquivo parar de
+// ser gravado (o Excel grava em partes; listar() só pega o que não muda há 20 s). Pasta de rede pode não avisar: o intervalo
+// continua como garantia.
+let vigia = null; let vigiaCaminho = null; let tVigia = null;
+const ESPERA_VIGIA_MS = 25000;
+function vigiar(caminho) {
+  if (vigiaCaminho === caminho && vigia) return;
+  if (vigia) { try { vigia.close(); } catch { /* já fechado */ } vigia = null; vigiaCaminho = null; }
+  if (!caminho || !fs.existsSync(caminho)) return;
+  try {
+    vigia = fs.watch(caminho, { persistent: false }, (evento, nome) => {
+      if (nome && (!EXT.test(String(nome)) || String(nome).startsWith('~$'))) return;
+      clearTimeout(tVigia);
+      tVigia = setTimeout(function carregar() {
+        if (rodando) { tVigia = setTimeout(carregar, 10000); return; }
+        verificar({ salva: true }).then((r) => { if (r?.resultados?.length) console.log('[pasta das planilhas de pedidos] planilha salva, carregada:', r.mensagem); })
+          .catch((e) => console.error('[pasta das planilhas de pedidos]', e.message));
+      }, ESPERA_VIGIA_MS);
+    });
+    vigia.on('error', () => { try { vigia.close(); } catch { /* já fechado */ } vigia = null; vigiaCaminho = null; });
+    vigiaCaminho = caminho;
+  } catch (e) { console.error('[pasta das planilhas de pedidos] não consegui vigiar a pasta:', e.message); vigia = null; vigiaCaminho = null; }
+}
+async function religarVigia() {
+  const { rows: [c] } = await pool.query('SELECT ativo, caminho FROM pedidos_pasta WHERE id = 1').catch(() => ({ rows: [] }));
+  vigiar(c?.ativo ? c.caminho : null);
+}
+
 function agendar() {
+  religarVigia().catch(() => {});
   cron.schedule('* * * * *', async () => {
     try {
+      await religarVigia();
       const { rows: [c] } = await pool.query(`SELECT ativo, caminho FROM pedidos_pasta WHERE id = 1 AND ativo AND caminho IS NOT NULL
           AND (ultima_em IS NULL OR ultima_em <= NOW() - make_interval(mins => intervalo_min))`);
       if (c) await verificar();
@@ -119,4 +151,4 @@ function agendar() {
   });
 }
 
-module.exports = { config, salvarConfig, verificar, processar, listar, agendar, andamento: () => andamento };
+module.exports = { config, salvarConfig, verificar, processar, listar, agendar, vigiar, religarVigia, andamento: () => andamento, vigiando: () => vigiaCaminho };

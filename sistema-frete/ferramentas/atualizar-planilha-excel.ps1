@@ -9,7 +9,8 @@
 #
 # Precisa: Excel instalado neste computador e rodar com o mesmo usuário do Windows que já atualiza a planilha
 # (as senhas da consulta ao ERP ficam guardadas no Excel desse usuário).
-# Não mexe em nada se a planilha estiver aberta por alguém (anota no log e tenta na próxima vez).
+# Planilha aberta: se for no Excel deste usuário, atualiza e salva nela mesma (sem fechar); se for em outro computador, pula
+# (anota no log e tenta na próxima vez). Trava ~$ esquecida pelo Excel é apagada.
 # =====================================================================
 param(
   [Parameter(Mandatory = $true)][string]$Arquivo,
@@ -26,9 +27,53 @@ function Anotar([string]$texto) {
 
 if (-not (Test-Path -LiteralPath $Arquivo)) { Anotar "ERRO: planilha não encontrada: $Arquivo"; exit 1 }
 
-# Planilha aberta por alguém (o Excel cria o arquivo ~$NOME.xlsx ao lado): não atualiza agora.
+# Consultas em primeiro plano (o RefreshAll só volta quando terminar), atualiza e espera.
+function Atualizar($wb, $excel) {
+  foreach ($c in $wb.Connections) {
+    try { $c.OLEDBConnection.BackgroundQuery = $false } catch { }
+    try { $c.ODBCConnection.BackgroundQuery = $false } catch { }
+  }
+  $wb.RefreshAll()
+  $excel.CalculateUntilAsyncQueriesDone()
+  $limite = (Get-Date).AddSeconds($EsperaMaxSegundos)
+  do {
+    $rodando = $false
+    foreach ($c in $wb.Connections) { try { if ($c.OLEDBConnection.Refreshing) { $rodando = $true } } catch { } }
+    if ($rodando) { Start-Sleep -Seconds 2 }
+  } while ($rodando -and (Get-Date) -lt $limite)
+  if ($rodando) { throw "as consultas não terminaram em $EsperaMaxSegundos segundos" }
+}
+
+# Arquivo de trava (~$NOME.xlsx): o Excel cria ao abrir a planilha.
 $trava = Join-Path (Split-Path -Parent $Arquivo) ('~$' + (Split-Path -Leaf $Arquivo))
-if (Test-Path -LiteralPath $trava) { Anotar "Pulado: a planilha está aberta (feche o Excel para a atualização automática funcionar)."; exit 0 }
+if (Test-Path -LiteralPath $trava) {
+  $emUso = $true
+  try { $fs = [System.IO.File]::Open($trava, 'Open', 'ReadWrite', 'None'); $fs.Close(); $emUso = $false } catch { $emUso = $true }
+  if (-not $emUso) {
+    # Trava esquecida (o Excel fechou sem apagar): apaga e segue.
+    Remove-Item -LiteralPath $trava -Force -ErrorAction SilentlyContinue
+    Anotar 'Trava antiga (~$) apagada: a planilha não estava aberta.'
+  } else {
+    # Aberta no Excel deste usuário: atualiza e salva nela mesma, sem fechar.
+    $xl = $null; $aberta = $null
+    try { $xl = [System.Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') } catch { $xl = $null }
+    if ($xl) {
+      $cheio = (Resolve-Path -LiteralPath $Arquivo).Path
+      foreach ($w in $xl.Workbooks) { if ($w.FullName -ieq $cheio) { $aberta = $w } }
+    }
+    if ($aberta) {
+      try {
+        $inicio = Get-Date
+        Atualizar $aberta $xl
+        $aberta.Save()
+        Anotar ("OK: planilha aberta no Excel atualizada e salva em {0} s ({1})." -f [int]((Get-Date) - $inicio).TotalSeconds, $Arquivo)
+        exit 0
+      } catch { Anotar ("ERRO na planilha aberta: " + $_.Exception.Message); exit 1 }
+    }
+    Anotar 'Pulado: a planilha está aberta em outro computador ou por outro usuário (feche-a para a atualização automática funcionar).'
+    exit 0
+  }
+}
 
 $excel = $null; $wb = $null
 try {
@@ -40,22 +85,7 @@ try {
   $wb = $excel.Workbooks.Open($Arquivo, 0, $false)
   if ($wb.ReadOnly) { throw 'a planilha abriu só para leitura (está aberta em outro computador?)' }
 
-  # Consultas em primeiro plano: o RefreshAll só volta quando terminar.
-  foreach ($c in $wb.Connections) {
-    try { $c.OLEDBConnection.BackgroundQuery = $false } catch { }
-    try { $c.ODBCConnection.BackgroundQuery = $false } catch { }
-  }
-  $wb.RefreshAll()
-  $excel.CalculateUntilAsyncQueriesDone()
-
-  # Segurança: espera alguma consulta que ainda esteja rodando (até o limite).
-  $limite = (Get-Date).AddSeconds($EsperaMaxSegundos)
-  do {
-    $rodando = $false
-    foreach ($c in $wb.Connections) { try { if ($c.OLEDBConnection.Refreshing) { $rodando = $true } } catch { } }
-    if ($rodando) { Start-Sleep -Seconds 2 }
-  } while ($rodando -and (Get-Date) -lt $limite)
-  if ($rodando) { throw "as consultas não terminaram em $EsperaMaxSegundos segundos" }
+  Atualizar $wb $excel
 
   $wb.Save()
   $seg = [int]((Get-Date) - $inicio).TotalSeconds

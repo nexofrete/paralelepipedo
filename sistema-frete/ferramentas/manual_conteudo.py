@@ -228,8 +228,9 @@ def parte_instalacao(g):
         'O arquivo cria a tarefa "Nexofrete - Atualizar planilha" no Agendador de Tarefas do Windows e faz um teste na hora.',
     ])
     s.append(P('Cada atualização anota o resultado em <b>atualizacao-planilha.log</b>, na pasta da planilha (a última linha aparece na '
-               'janela Pasta das planilhas da tela Pedidos). Se a planilha estiver aberta no Excel na hora, a atualização é pulada e tentada '
-               'de novo na próxima vez: feche a planilha quando não estiver usando. A tarefa só roda com o usuário conectado ao Windows. '
+               'janela Pasta das planilhas da tela Pedidos). Se a planilha estiver aberta no Excel deste mesmo usuário, ela é atualizada e salva '
+               'ali mesmo, sem fechar; se estiver aberta em outro computador, a atualização é pulada e tentada de novo na próxima vez. Um '
+               'arquivo de trava (~$) esquecido pelo Excel, sem a planilha aberta, é apagado sozinho. A tarefa só roda com o usuário conectado ao Windows. '
                'Para tirar: Agendador de Tarefas, apagar "Nexofrete - Atualizar planilha" (ou <b>schtasks /Delete /TN "Nexofrete - '
                'Atualizar planilha" /F</b>).'))
 

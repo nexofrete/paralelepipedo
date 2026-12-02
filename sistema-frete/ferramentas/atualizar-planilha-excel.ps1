@@ -33,7 +33,7 @@ if (-not (Test-Path -LiteralPath $Arquivo)) { Anotar "ERRO: planilha não encont
 # Atualiza cada consulta, uma por vez e esperando terminar (o RefreshAll do Excel controlado por script volta na hora e a
 # consulta pode continuar por trás ou ser cancelada ao salvar):
 #  1) tabelas ligadas a uma consulta (ListObject.QueryTable, ex.: a view do ERP no SQL Server) e consultas antigas da planilha
-#     (Worksheet.QueryTables): QueryTable.Refresh($false) só volta quando terminar; confere pela data da tabela (QueryTable.RefreshDate);
+#     (Worksheet.QueryTables): QueryTable.Refresh($false) só volta quando terminar e diz se atualizou (True) ou foi cancelada (False);
 #  2) as conexões que não alimentam nenhuma dessas tabelas (Power Query, tabela dinâmica): Connection.Refresh().
 # Se nada foi atualizado, não salva (lança o erro com o motivo). Devolve o resumo para o log.
 function Atualizar($wb, $excel) {
@@ -45,25 +45,24 @@ function Atualizar($wb, $excel) {
   }
   foreach ($t in $tabelas) {
     $qt = $t[0]; $nome = $t[1]; $lo = $t[2]
-    $antes = $null; try { $antes = $qt.RefreshDate } catch { }
     try { $usadas[$qt.WorkbookConnection.Name] = $true } catch { }
     try {
       $qt.BackgroundQuery = $false
-      [void]$qt.Refresh($false)
-      $depois = $null; try { $depois = $qt.RefreshDate } catch { }
+      # Refresh($false) espera a consulta terminar e devolve True (atualizou) ou False (cancelada). A data da tabela
+      # (RefreshDate) não muda quando a atualização é feita por script, por isso não serve para conferir.
+      $ok = $qt.Refresh($false)
       $linhas = ''; if ($lo) { try { $linhas = ', {0} linhas' -f $lo.ListRows.Count } catch { } }
-      if ($depois -and (-not $antes -or $depois -gt $antes)) { $atualizadas += ('{0} ({1:HH:mm:ss}{2})' -f $nome, $depois, $linhas) } else { $paradas += $nome }
+      if ($ok -ne $false) { $atualizadas += ('{0} ({1:HH:mm:ss}{2})' -f $nome, (Get-Date), $linhas) } else { $paradas += ($nome + ' (cancelada)') }
     } catch { $erros += ('{0}: {1}' -f $nome, $_.Exception.Message) }
   }
   foreach ($c in @($wb.Connections)) {
     if ($usadas.ContainsKey($c.Name)) { continue }
-    $antes = $null; try { $antes = $c.OLEDBConnection.RefreshDate } catch { try { $antes = $c.ODBCConnection.RefreshDate } catch { } }
     try { $c.OLEDBConnection.BackgroundQuery = $false } catch { }
     try { $c.ODBCConnection.BackgroundQuery = $false } catch { }
     try {
+      # Com a atualização em primeiro plano, o Refresh() só volta quando termina; erro de consulta vira exceção.
       $c.Refresh()
-      $depois = $null; try { $depois = $c.OLEDBConnection.RefreshDate } catch { try { $depois = $c.ODBCConnection.RefreshDate } catch { } }
-      if ($depois -and (-not $antes -or $depois -gt $antes)) { $atualizadas += ('{0} ({1:HH:mm:ss})' -f $c.Name, $depois) } else { $paradas += $c.Name }
+      $atualizadas += ('{0} ({1:HH:mm:ss})' -f $c.Name, (Get-Date))
     } catch { $erros += ('{0}: {1}' -f $c.Name, $_.Exception.Message) }
   }
   if (-not $tabelas.Count -and -not @($wb.Connections).Count) { $wb.RefreshAll(); $atualizadas += 'Atualizar Tudo' }

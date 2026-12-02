@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Correção", "texto": "Atualizar Tudo automático do Excel: a tabela da Timeline era atualizada, mas o script dizia \"nenhuma consulta foi atualizada\" (conferia uma data que o Excel não muda nesse caso). Agora confere pela resposta do próprio Excel ao atualizar a tabela."},
         {"area": "Correção", "texto": "Atualizar Tudo automático do Excel: a Timeline ligada direto ao banco do ERP (view no SQL Server) dava \"nenhuma consulta foi atualizada\"; agora a tabela ligada à consulta é atualizada e conferida por ela mesma, e o log mostra quantas linhas vieram."},
         {"area": "Correção", "texto": "Atualizar Tudo automático do Excel: a planilha era salva sem os dados novos (a consulta ao ERP não terminava). Agora cada consulta é atualizada e esperada uma por uma, o script confere se foram mesmo atualizadas e só salva nesse caso (senão anota o motivo no log). Novo ferramentas\\testar-atualizacao-planilha.bat roda com o Excel visível."},
         {"area": "Pedidos", "texto": "Atualizar Tudo automático do Excel: com a planilha aberta no Excel do mesmo usuário, atualiza e salva nela mesma (sem fechar); a trava ~$ esquecida pelo Excel é apagada sozinha. Só pula quando a planilha está aberta em outro computador."},

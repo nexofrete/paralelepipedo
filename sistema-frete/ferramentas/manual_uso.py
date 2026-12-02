@@ -768,14 +768,16 @@ def parte_uso(g):
         '<b>3 · Em separação sem separador</b>: em separação no WMS e ninguém deu entrada na separação ainda (sem separador no '
         'apontamento), com quem emitiu as etiquetas.',
         '<b>4 · Em separação com separador</b>: em separação com o separador apontado, do que está há mais tempo separando.',
-        '<b>5 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
+        '<b>5 · Em conferência</b>: em conferência no WMS e os separados que ainda não começaram a conferência, com o separador e o '
+        'conferente.',
+        '<b>6 · Finalizados (aguardando nota)</b>: finalizados (conferidos) no WMS e ainda sem nota fiscal, ou com a NF no ERP e sem o XML. '
+        '<b>Copiar lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e o motivo, para o e-mail ou o WhatsApp do setor.',
+        '<b>7 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
         'as etiquetas e a separação.',
-        '<b>6 · Não conferiu</b> (separados sem conferência e em conferência) e <b>7 · Não faturou</b> (conferidos sem nota fiscal; '
-        '<b>Copiar lista para o faturamento</b> monta o texto para o e-mail ou o WhatsApp do setor) ficam no fim, menores.',
         'Em todas as abas: <b>Motivo</b> com frases prontas por aba (ou Outro, digitado), visível para todos; <b>Resolvido</b> tira o '
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
         '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
-        'sem separador 2 h, com separador 4 h, não conferiu 4 h, não faturou 8 h).',
+        'sem separador 2 h, com separador 4 h, em conferência 4 h, finalizados 8 h).',
         '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
         'fila de exceções; <b>Ver as abas</b> volta. O sistema lembra a visão e a aba escolhidas.',
     ])

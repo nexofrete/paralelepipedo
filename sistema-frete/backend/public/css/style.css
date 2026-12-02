@@ -2486,7 +2486,7 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-pode.bom { border-color: var(--verde); } .mxa-pode.bom b { color: var(--verde); }
 .mxa-pode.medio { border-color: var(--amarelo); } .mxa-pode.medio b { color: #b7791f; }
 .mxa-pode.ruim { border-color: var(--vermelho); background: rgba(242, 85, 90, .06); } .mxa-pode.ruim b { color: var(--vermelho); }
-.mxa-abas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .7fr)); gap: 8px; margin-bottom: 10px; }
+.mxa-abas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .mxa-aba.menor { background: var(--bg-elevado); }
 .mxa-aba.menor b { font-size: 18px; }
 .mxa-aba span { line-height: 1.25; }

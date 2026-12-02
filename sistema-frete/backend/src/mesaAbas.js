@@ -5,8 +5,9 @@
 //    separação no WMS. Observação de pagamento/bloqueio/segurar = bloqueado (fora do "cabe").
 //  3 Em separação sem separador — ninguém deu entrada na separação (apontamento) ainda.
 //  4 Em separação com separador — pelo tempo de separação.
-//  5 Cancelados — cancelados (WMS ou ERP) que já tinham sido emitidos ou estavam no WMS.
-//  6 Não conferiu e 7 Não faturou.
+//  5 Em conferência — em conferência e separados ainda sem conferência.
+//  6 Finalizados — conferidos / finalizados no WMS e ainda sem nota fiscal (copiar a lista para o faturamento).
+//  7 Cancelados — cancelados (WMS ou ERP) que já tinham sido emitidos ou estavam no WMS.
 // Em cada aba: motivo (frases prontas por aba, editáveis), Resolvido (some; volta no dia seguinte se continuar), limite em horas
 // para ficar vermelho (editável). Tabelas: mesa_emissoes, mesa_pendencias, mesa_config.motivos/limites.
 const pool = require('./db');
@@ -21,15 +22,16 @@ const vol = (p) => Number(p.qtd_etiquetas) || 0;
 const finalizadoWms = (p) => /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
 
 // As abas: 1 integrados sem e-mail do comercial, 2 integrados liberados pelo comercial (emitir as etiquetas), 3 em separação sem
-// separador (ninguém deu entrada), 4 em separação com separador, 5 cancelados; e, depois, 6 não conferiu e 7 não faturou.
+// separador (ninguém deu entrada), 4 em separação com separador, 5 em conferência (e separados sem conferência), 6 finalizados no
+// WMS aguardando a nota fiscal e 7 cancelados (a ordem do fluxo do WMS).
 const ABAS = [
   { id: 'sem_lib', nome: 'Integrados sem e-mail do comercial' },
   { id: 'emitir', nome: 'Integrados liberados pelo comercial' },
   { id: 'sep_sem', nome: 'Em separação sem separador' },
   { id: 'sep_com', nome: 'Em separação com separador' },
+  { id: 'nao_conferiu', nome: 'Em conferência' },
+  { id: 'nao_faturou', nome: 'Finalizados (aguardando nota)' },
   { id: 'cancelados', nome: 'Cancelados' },
-  { id: 'nao_conferiu', nome: 'Não conferiu', menor: true },
-  { id: 'nao_faturou', nome: 'Não faturou', menor: true },
 ];
 const LIMITES_PADRAO = { sem_lib: 24, emitir: 24, sep_sem: 2, sep_com: 4, nao_conferiu: 4, nao_faturou: 8, cancelados: 0 };
 const MOTIVOS_PADRAO = {
@@ -117,7 +119,7 @@ async function abas(req, q = {}) {
     } else if (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p)) {
       listas.nao_conferiu.push(linha('nao_conferiu', p, p.sep_fim, { etapa: 'Separado, sem conferência' }));
     } else if (p.situacao === 'Separado') {
-      listas.nao_faturou.push(linha('nao_faturou', p, p.conf_fim || p.sep_fim || p.exp_fim, { etapa: p.nf ? 'NF no ERP sem o XML' : 'Conferido, sem nota' }));
+      listas.nao_faturou.push(linha('nao_faturou', p, p.conf_fim || p.sep_fim || p.exp_fim, { etapa: p.nf ? 'Finalizado, NF no ERP sem o XML' : 'Finalizado, sem nota' }));
     }
   }
   // Ordem: emitir = prioritários, agendados, mais antigos (bloqueados no fim); as outras = o mais parado primeiro.

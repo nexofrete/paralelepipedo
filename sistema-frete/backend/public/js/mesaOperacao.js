@@ -32,7 +32,7 @@
   let semFila = ls('semFila') === '1';
   // Visão: 'abas' (as 5 tarefas da mesa; padrão) ou 'fluxo' (colunas e fila de exceções).
   let modo = ls('modo') === 'fluxo' ? 'fluxo' : 'abas';
-  const ABAS_IDS = ['sem_lib', 'emitir', 'sep_sem', 'sep_com', 'cancelados', 'nao_conferiu', 'nao_faturou'];
+  const ABAS_IDS = ['sem_lib', 'emitir', 'sep_sem', 'sep_com', 'nao_conferiu', 'nao_faturou', 'cancelados'];
   let abaAtual = ABAS_IDS.includes(ls('aba')) ? ls('aba') : 'sem_lib'; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
   const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
@@ -148,7 +148,7 @@
     sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Em separação há', 'Etiquetas emitidas por', 'Observação', 'Motivo', ''],
     sep_com: ['Pedido', 'Cliente', 'Volumes', 'Separando há', 'Separador', 'Observação', 'Motivo', ''],
     nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', 'Motivo', ''],
-    nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'NF no ERP', 'Observação', 'Motivo', ''],
+    nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Finalizado há', 'NF no ERP', 'Observação', 'Motivo', ''],
     cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Motivo', ''],
   };
   const DICA = {
@@ -156,8 +156,8 @@
     emitir: 'Integrados com a liberação do comercial, prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS. Os já emitidos (Emiti) ficam no fim.',
     sep_sem: 'Em separação no WMS e ninguém deu entrada na separação ainda (sem separador no apontamento): veja quem vai separar e aponte no WMS.',
     sep_com: 'Em separação com o separador apontado, do que está há mais tempo separando para o mais recente.',
-    nao_conferiu: 'Separados sem conferência e os que estão em conferência.',
-    nao_faturou: 'Conferidos (ou finalizados no WMS) e ainda sem nota fiscal. Use "Copiar lista para o faturamento" para cobrar o setor.',
+    nao_conferiu: 'Em conferência no WMS, e os separados que ainda não começaram a conferência, do mais parado para o menos parado.',
+    nao_faturou: 'Finalizados (conferidos) no WMS e ainda sem nota fiscal, do mais antigo para o mais novo. Use "Copiar lista para o faturamento" para cobrar o setor.',
     cancelados: 'Pedidos cancelados que já tinham as etiquetas emitidas ou estavam no WMS: verifique as etiquetas e a separação.',
   };
   function desenharAbas() {
@@ -261,7 +261,7 @@
       try { await post('/pendencia', { chave: s.dataset.mxaMotivo, motivo }); await carregar(); } catch (e) { erro(e); }
     }));
     $('mxaCopiar')?.addEventListener('click', async () => {
-      const texto = [`Pedidos conferidos e ainda sem nota fiscal (${dh(d.agora)}):`, ...d.linhas.map((l) => `- ${l.pedido} · ${l.cliente_completo || l.cliente || ''} · ${l.volumes ? `${l.volumes} vol. · ` : ''}${l.etapa.toLowerCase()} há ${tempo(l.horas)}${l.motivo ? ` · ${l.motivo}` : ''}`)].join('\n');
+      const texto = [`Pedidos finalizados no WMS e ainda sem nota fiscal (${dh(d.agora)}):`, ...d.linhas.map((l) => `- ${l.pedido} · ${l.cliente_completo || l.cliente || ''} · ${l.volumes ? `${l.volumes} vol. · ` : ''}${l.etapa.toLowerCase()} há ${tempo(l.horas)}${l.motivo ? ` · ${l.motivo}` : ''}`)].join('\n');
       try { await navigator.clipboard.writeText(texto); } catch (e) {
         const ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       }

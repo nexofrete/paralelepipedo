@@ -30,10 +30,18 @@
   let dados = null; let timer = null; let carregando = false;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteMesa.${k}`); localStorage.setItem(`nexofreteMesa.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
   let semFila = ls('semFila') === '1';
+  // Visão: 'abas' (as 5 tarefas da mesa; padrão) ou 'fluxo' (colunas e fila de exceções).
+  let modo = ls('modo') === 'fluxo' ? 'fluxo' : 'abas';
+  let abaAtual = ls('aba') || 'emitir'; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
+  const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
   async function carregar() {
     if (carregando) return; carregando = true;
     try {
+      if (modo === 'abas') {
+        dadosAbas = await api(`/abas?${new URLSearchParams({ aba: abaAtual, busca: buscaAbas })}`);
+        desenharAbas(); return;
+      }
       const q = new URLSearchParams({ cliente: filtro.cliente, transportadora: filtro.transportadora, uf: filtro.uf, so_prioridade: filtro.so_prioridade ? '1' : '' });
       dados = await api(`/?${q}`);
       desenhar();
@@ -58,6 +66,7 @@
         <label class="mx-check"><input type="checkbox" id="mxPrio" ${filtro.so_prioridade ? 'checked' : ''}> ⚡ Só prioritários</label>
         <span class="mx-hora" title="Atualiza sozinha a cada 60 segundos">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxAtualizar">⟳ Atualizar</button>
+        <button class="btn btn-secundario mx-btn" id="mxModoAbas" title="Volta para as abas: emitir, não separou, não conferiu, não faturou e cancelados">☰ Ver as abas</button>
         <button class="btn btn-secundario mx-btn" id="mxFila" title="Esconde ou mostra a fila de exceções, para ver mais colunas">${semFila ? '▤ Mostrar a fila' : '▥ Esconder a fila'}</button>
         <button class="btn btn-secundario mx-btn" id="mxTela" title="Só o painel, em tela cheia (para um monitor). Esc sai.">⛶ Tela cheia</button>
       </div>
@@ -102,8 +111,7 @@
   }
 
   // Capacidade: a padrão e, nos dias diferentes (muito recebimento = menos separação), a de hoje e a de amanhã.
-  async function editarCapacidade() {
-    const v = dados.indicadores.volumes;
+  async function editarCapacidade(v = dados?.indicadores?.volumes) {
     let m = $('modalMxCap');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMxCap';
@@ -129,6 +137,148 @@
           body: JSON.stringify({ padrao: $('capPad').value, hoje: $('capHoje').value, hoje_motivo: $('capHojeMot').value, amanha: $('capAm').value }) });
         m.classList.add('oculto'); await carregar();
       } catch (e) { erro(e); }
+    });
+  }
+
+  // ---------- Visão em abas: as 5 tarefas da mesa (src/mesaAbas.js) ----------
+  const COLS = {
+    emitir: ['Pedido', 'Cliente', 'Volumes', 'Acumulado', 'Liberado há', 'Observação', 'Motivo', ''],
+    nao_separou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Emitido por', 'Observação', 'Motivo', ''],
+    nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', 'Motivo', ''],
+    nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'NF no ERP', 'Observação', 'Motivo', ''],
+    cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Motivo', ''],
+  };
+  const DICA = {
+    emitir: 'Liberados e integrados que ainda não tiveram as etiquetas emitidas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS.',
+    nao_separou: 'Etiquetas emitidas e a separação não começou, e os que estão em separação, do mais parado para o menos parado.',
+    nao_conferiu: 'Separados sem conferência e os que estão em conferência.',
+    nao_faturou: 'Conferidos (ou finalizados no WMS) e ainda sem nota fiscal. Use "Copiar lista para o faturamento" para cobrar o setor.',
+    cancelados: 'Pedidos cancelados que já tinham as etiquetas emitidas ou estavam no WMS: verifique as etiquetas e a separação.',
+  };
+  function desenharAbas() {
+    const d = dadosAbas; const pode = d.pode_mandar; const cap = d.capacidade;
+    const cor = cap == null ? '' : pode <= 0 ? 'ruim' : pode < cap * 0.25 ? 'medio' : 'bom';
+    const foco = document.activeElement?.id;
+    const motivoSel = (l) => {
+      const ms = d.motivos[abaAtual] || [];
+      const opcoes = [...ms, ...(l.motivo && !ms.includes(l.motivo) ? [l.motivo] : [])];
+      return `<select class="mxa-motivo" data-mxa-motivo="${esc(l.chave)}" title="${esc(l.motivo ? `${l.motivo} — ${l.motivo_por || ''} ${dh(l.motivo_em)}` : 'Escolha o motivo')}">
+        <option value="">${l.motivo ? '— tirar o motivo —' : 'Motivo…'}</option>${opcoes.map((m) => `<option ${m === l.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('')}<option value="__outro">Outro…</option></select>`;
+    };
+    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>`;
+    const obs = (l) => (l.obs ? `<span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span>` : '');
+    const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
+    const resolver = (l) => `<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar)">✓ Resolvido</button>`;
+    const vols = (l) => (l.volumes ? num(l.volumes) : '—');
+    let corpo = '';
+    if (abaAtual === 'emitir') {
+      const livres = d.linhas.filter((l) => !l.bloqueio); const bloq = d.linhas.filter((l) => l.bloqueio);
+      const ultimoCabe = livres.map((l) => !!l.cabe).lastIndexOf(true);
+      corpo = livres.map((l, i) => `<tr class="${l.cabe ? '' : 'mxa-nao-cabe'}">
+          <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''}></td><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
+          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td>
+          <td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}" title="Registra que as etiquetas foram emitidas no WMS">Emiti</button></td></tr>
+          ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="9">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
+        + (bloq.length ? `<tr class="mxa-sep"><td colspan="9">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `<tr class="mxa-bloq">
+          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
+          <td><span class="mxa-obs">⚠ ${esc(l.bloqueio)}</span></td><td>${motivoSel(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '');
+    } else if (abaAtual === 'nao_separou') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
+        <td>${esc(curto(l.separador) || '—')}</td><td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>${l.etapa.startsWith('Emitido') ? ` <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão (volta para Emitir etiquetas)">desfazer</a>` : ''}` : '—'}</td>
+        <td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    } else if (abaAtual === 'nao_conferiu') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
+        <td>${esc(curto(l.separador) || '—')}</td><td>${esc(curto(l.conferente) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    } else if (abaAtual === 'nao_faturou') {
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
+        <td>${esc(l.nf || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    } else {
+      corpo = d.linhas.map((l) => `<tr><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.onde)}</td><td>${esc(l.status_wms || '—')}</td>
+        <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+    }
+    const aba = d.abas.find((a) => a.id === abaAtual) || d.abas[0];
+    const marcadosVol = d.linhas.filter((l) => marcados.has(String(l.pedido))).reduce((t, l) => t + (l.volumes || 0), 0);
+    cont.innerHTML = `
+      <div class="mxa-topo">
+        <div class="mxa-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
+          <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''} · na expedição ${num(d.na_expedicao)} vol. (${num(d.na_expedicao_pedidos)} ped.)</small></div>
+        <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente ou nº do pedido" value="${esc(buscaAbas)}">
+        <span class="mx-hora">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
+        <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
+        ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}
+        <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
+      </div>
+      <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h` : ''}">
+          <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} atrasado(s)</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}</button>`).join('')}</div>
+      <div class="painel mxa-lista">
+        <div class="mxa-dica">${esc(DICA[abaAtual])}</div>
+        ${abaAtual === 'emitir' ? `<div class="mxa-acoes"><button class="mxa-btn" id="mxaCabe" ${cap == null ? 'disabled title="Informe a capacidade (⚙ no alto) para o sistema saber o que cabe"' : ''}>Marcar o que cabe</button><button class="mxa-btn" id="mxaLimpar">Desmarcar</button>
+          <button class="btn btn-primario mx-btn" id="mxaEmitirSel" ${marcados.size ? '' : 'disabled'}>Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button></div>` : ''}
+        ${abaAtual === 'nao_faturou' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCopiar">📋 Copiar lista para o faturamento</button></div>' : ''}
+        <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab"><thead><tr>${abaAtual === 'emitir' ? '<th></th>' : ''}${COLS[abaAtual].map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${corpo || `<tr><td colspan="10" class="mx-vazio">Nada pendente em ${esc(aba.nome)}. 👍</td></tr>`}</tbody></table></div>
+      </div>`;
+    if (foco && $(foco)) { const el = $(foco); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+    ligarAbas();
+  }
+
+  function ligarAbas() {
+    const d = dadosAbas;
+    let t = null;
+    $('mxaBusca').addEventListener('input', (e) => { buscaAbas = e.target.value.trim(); clearTimeout(t); t = setTimeout(() => carregar().catch(erro), 500); });
+    $('mxaAtualizar').addEventListener('click', () => carregar().catch(erro));
+    $('mxaFluxo').addEventListener('click', () => { modo = 'fluxo'; ls('modo', 'fluxo'); carregar().catch(erro); });
+    $('mxaCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade({ capacidade: d.capacidade, capacidade_do_dia: d.capacidade_do_dia, capacidade_motivo: d.capacidade_motivo, capacidade_padrao: d.capacidade_padrao, capacidade_amanha: d.capacidade_amanha }); });
+    $('mxaConfig')?.addEventListener('click', () => editarMotivos());
+    cont.querySelectorAll('[data-mxa-aba]').forEach((b) => b.addEventListener('click', () => { abaAtual = b.dataset.mxaAba; ls('aba', abaAtual); marcados.clear(); carregar().catch(erro); }));
+    cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
+    cont.querySelectorAll('[data-mxa-marca]').forEach((c) => c.addEventListener('change', () => { if (c.checked) marcados.add(c.dataset.mxaMarca); else marcados.delete(c.dataset.mxaMarca); desenharAbas(); }));
+    $('mxaCabe')?.addEventListener('click', () => { d.linhas.filter((l) => !l.bloqueio && l.cabe).forEach((l) => marcados.add(String(l.pedido))); desenharAbas(); });
+    $('mxaLimpar')?.addEventListener('click', () => { marcados.clear(); desenharAbas(); });
+    const emitir = async (lista, desfazer = false) => { await post('/emitir', { pedidos: lista, desfazer }); lista.forEach((p) => marcados.delete(String(p))); await carregar(); };
+    $('mxaEmitirSel')?.addEventListener('click', () => emitir([...marcados]).catch(erro));
+    cont.querySelectorAll('[data-mxa-emiti]').forEach((b) => b.addEventListener('click', () => emitir([b.dataset.mxaEmiti]).catch(erro)));
+    cont.querySelectorAll('[data-mxa-desfazer]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); emitir([a.dataset.mxaDesfazer], true).catch(erro); }));
+    cont.querySelectorAll('[data-mxa-resolver]').forEach((b) => b.addEventListener('click', async () => {
+      try { await post('/pendencia', { chave: b.dataset.mxaResolver, resolver: true }); await carregar(); } catch (e) { erro(e); }
+    }));
+    cont.querySelectorAll('[data-mxa-motivo]').forEach((s) => s.addEventListener('change', async () => {
+      let motivo = s.value;
+      if (motivo === '__outro') { motivo = await pedirTexto('Qual o motivo?', { titulo: 'Motivo', textoOk: 'Salvar' }); if (motivo === null) { desenharAbas(); return; } }
+      try { await post('/pendencia', { chave: s.dataset.mxaMotivo, motivo }); await carregar(); } catch (e) { erro(e); }
+    }));
+    $('mxaCopiar')?.addEventListener('click', async () => {
+      const texto = [`Pedidos conferidos e ainda sem nota fiscal (${dh(d.agora)}):`, ...d.linhas.map((l) => `- ${l.pedido} · ${l.cliente_completo || l.cliente || ''} · ${l.volumes ? `${l.volumes} vol. · ` : ''}${l.etapa.toLowerCase()} há ${tempo(l.horas)}${l.motivo ? ` · ${l.motivo}` : ''}`)].join('\n');
+      try { await navigator.clipboard.writeText(texto); } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      // Confirma no próprio botão (sem janela para fechar).
+      const b = $('mxaCopiar'); if (b) { b.textContent = `✓ Copiada (${d.linhas.length} pedido(s)) — cole no e-mail ou WhatsApp`; setTimeout(() => { if ($('mxaCopiar')) $('mxaCopiar').textContent = '📋 Copiar lista para o faturamento'; }, 4000); }
+    });
+  }
+
+  // Motivos prontos (um por linha) e limite em horas de cada aba.
+  async function editarMotivos() {
+    const d = dadosAbas;
+    let m = $('modalMxaCfg');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMxaCfg';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:640px; max-height:94vh; overflow-y:auto; padding:22px 24px;" id="mxaCfgCard"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-cfg-fechar]')) m.classList.add('oculto'); });
+    }
+    m.classList.remove('oculto');
+    $('mxaCfgCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Motivos e limites</h3><span style="cursor:pointer; font-size:18px;" data-cfg-fechar>✕</span></div>
+      <p style="font-size:12.5px; color:var(--texto-fraco); margin:6px 0 10px;">Em cada aba: os motivos prontos (um por linha) e o limite em horas para o pedido ficar vermelho (0 = não fica).</p>
+      ${d.abas.map((a) => `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; align-items:center;"><b style="font-size:13.5px;">${esc(a.nome)}</b>
+          ${a.id === 'cancelados' ? '' : `<label style="font-size:12.5px;">vermelho depois de <input type="number" min="0" max="720" step="0.5" data-cfg-lim="${a.id}" value="${esc(d.limites[a.id])}" style="width:70px;"> h</label>`}</div>
+          <textarea rows="4" data-cfg-mot="${a.id}" style="width:100%; margin-top:4px;">${esc((d.motivos[a.id] || []).join('\n'))}</textarea></div>`).join('')}
+      <div style="display:flex; gap:8px; justify-content:flex-end;"><button class="btn btn-secundario" data-cfg-fechar style="width:auto;">Cancelar</button><button class="btn btn-primario" id="cfgSalvar" style="width:auto;">Salvar</button></div>`;
+    $('cfgSalvar').addEventListener('click', async () => {
+      const motivos = {}; const limites = {};
+      m.querySelectorAll('[data-cfg-mot]').forEach((t) => { motivos[t.dataset.cfgMot] = t.value.split('\n'); });
+      m.querySelectorAll('[data-cfg-lim]').forEach((t) => { limites[t.dataset.cfgLim] = t.value || 0; });
+      try { await api('/abas/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivos, limites }) }); m.classList.add('oculto'); await carregar(); } catch (e) { erro(e); }
     });
   }
 
@@ -179,6 +329,7 @@
     }));
     $('mxPrio').addEventListener('change', (e) => { filtro.so_prioridade = e.target.checked; carregar().catch(erro); });
     $('mxAtualizar').addEventListener('click', () => carregar().catch(erro));
+    $('mxModoAbas').addEventListener('click', () => { modo = 'abas'; ls('modo', 'abas'); carregar().catch(erro); });
     $('mxTela').addEventListener('click', alternarTela);
     $('mxCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade(); });
     $('mxFila').addEventListener('click', () => { semFila = !semFila; ls('semFila', semFila ? '1' : '0'); desenhar(); });

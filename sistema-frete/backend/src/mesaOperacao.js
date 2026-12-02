@@ -232,4 +232,4 @@ async function salvarCapacidade(b, usuario) {
   return capacidades(hoje);
 }
 
-module.exports = { salvarCapacidade, painel, ficha, tratar, priorizar, REGRAS, COLUNAS, corDoTempo };
+module.exports = { capacidades, salvarCapacidade, painel, ficha, tratar, priorizar, REGRAS, COLUNAS, corDoTempo };

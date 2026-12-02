@@ -31,4 +31,24 @@ router.put('/capacidade', autenticar, rota(async (req) => {
   registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: `Mesa de operação: capacidade da expedição — padrão ${r.padrao ?? '-'}, hoje ${r.hoje ?? '(padrão)'}${r.motivo ? ` (${r.motivo})` : ''}, amanhã ${r.amanha ?? '(padrão)'}` });
   return r;
 }));
+// Visão em abas (src/mesaAbas.js).
+const ab = require('../mesaAbas');
+const podeEditar = (req) => req.usuario?.perfil === 'admin' || req.usuario?.pode_editar_registros;
+router.get('/abas', autenticar, rota((req) => ab.abas(req, req.query)));
+router.post('/emitir', autenticar, rota(async (req) => {
+  const r = await ab.emitir(req.body?.pedidos, !!req.body?.desfazer, req.usuario);
+  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: `Mesa de operação: ${r.desfeito ? 'desfez a emissão' : 'emitiu as etiquetas'} de ${r.pedidos} pedido(s): ${[].concat(req.body?.pedidos || []).slice(0, 30).join(', ')}` });
+  return r;
+}));
+router.post('/pendencia', autenticar, rota(async (req) => {
+  const r = await ab.pendencia(req.body?.chave, req.body || {}, req.usuario);
+  if (req.body?.resolver || req.body?.reabrir) registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: `Mesa de operação: ${req.body.resolver ? 'resolveu' : 'reabriu'} ${req.body.chave}` });
+  return r;
+}));
+router.put('/abas/config', autenticar, rota(async (req) => {
+  if (!podeEditar(req)) throw Object.assign(new Error('Sem permissão para mudar os motivos e limites.'), { status: 403 });
+  const r = await ab.salvarConfig(req.body || {}, req.usuario);
+  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'mesa_operacao', detalhes: 'Mesa de operação: motivos e limites das abas' });
+  return r;
+}));
 module.exports = router;

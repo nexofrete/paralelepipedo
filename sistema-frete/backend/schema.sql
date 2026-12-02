@@ -962,6 +962,26 @@ CREATE TABLE IF NOT EXISTS mesa_capacidade_dia (
     usuario_nome  VARCHAR(150),
     atualizado_em TIMESTAMP NOT NULL DEFAULT NOW()
 );
+-- Mesa de operação em abas (src/mesaAbas.js): motivos prontos e limites (horas) por aba; emissão das etiquetas ([Emiti]) e o motivo /
+-- Resolvido de cada pendência (chave = aba:pedido).
+ALTER TABLE mesa_config ADD COLUMN IF NOT EXISTS motivos JSONB;
+ALTER TABLE mesa_config ADD COLUMN IF NOT EXISTS limites JSONB;
+CREATE TABLE IF NOT EXISTS mesa_emissoes (
+    numero_pedido VARCHAR(50) PRIMARY KEY,
+    emitido_em    TIMESTAMP NOT NULL DEFAULT NOW(),
+    usuario_nome  VARCHAR(150)
+);
+CREATE TABLE IF NOT EXISTS mesa_pendencias (
+    chave         VARCHAR(120) PRIMARY KEY,
+    aba           VARCHAR(20) NOT NULL,
+    numero_pedido VARCHAR(50) NOT NULL,
+    motivo        VARCHAR(300),
+    motivo_por    VARCHAR(150),
+    motivo_em     TIMESTAMP,
+    resolvido_em  TIMESTAMP,
+    resolvido_por VARCHAR(150)
+);
+CREATE INDEX IF NOT EXISTS idx_mesa_pendencias_pedido ON mesa_pendencias (numero_pedido);
 CREATE TABLE IF NOT EXISTS mesa_prioridades (
     numero_pedido VARCHAR(50) PRIMARY KEY,
     motivo        VARCHAR(200),

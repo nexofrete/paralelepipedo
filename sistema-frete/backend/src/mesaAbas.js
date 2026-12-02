@@ -1,0 +1,159 @@
+// Mesa de operação (408), visão em abas: as 5 tarefas da mesa, cada uma com uma lista e uma ação.
+//  1 Emitir etiquetas  — liberados/integrados ainda não emitidos, na ordem certa, com "até aqui cabe" (capacidade − na expedição).
+//                        [Emiti] registra quem emitiu e quando (mesa_emissoes); os volumes só contam na capacidade quando o pedido
+//                        entra em separação no WMS. Bloqueados (observação de pagamento/bloqueio/segurar, ou sem e-mail de
+//                        liberação) ficam embaixo, fora do "cabe".
+//  2 Não separou       — emitidos que não começaram a separar e os em separação, pelo tempo parado.
+//  3 Não conferiu      — separados sem conferência e os em conferência.
+//  4 Não faturou       — conferidos (ou finalizados no WMS) sem nota fiscal.
+//  5 Cancelados        — pedidos cancelados (WMS ou ERP) que já tinham sido emitidos ou estavam no WMS.
+// Em cada aba: motivo (frases prontas por aba, editáveis), Resolvido (some; volta no dia seguinte se continuar), limite em horas
+// para ficar vermelho (editável). Tabelas: mesa_emissoes, mesa_pendencias, mesa_config.motivos/limites.
+const pool = require('./db');
+const { horas } = require('./relatoriosPedidos');
+
+const agoraSP = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16);
+const hojeSP = () => agoraSP().slice(0, 10);
+const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const liberado = (p) => (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || p.liberado_em || null;
+const vol = (p) => Number(p.qtd_etiquetas) || 0;
+const finalizadoWms = (p) => /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
+
+const ABAS = [
+  { id: 'emitir', nome: 'Emitir etiquetas' },
+  { id: 'nao_separou', nome: 'Não separou' },
+  { id: 'nao_conferiu', nome: 'Não conferiu' },
+  { id: 'nao_faturou', nome: 'Não faturou' },
+  { id: 'cancelados', nome: 'Cancelados' },
+];
+const LIMITES_PADRAO = { emitir: 24, nao_separou: 4, nao_conferiu: 4, nao_faturou: 8, cancelados: 0 };
+const MOTIVOS_PADRAO = {
+  emitir: ['Aguardando pagamento', 'Cliente pediu para segurar', 'Aguardando liberação do comercial', 'Agendado para outro dia', 'Faturar junto com outro pedido'],
+  nao_separou: ['Falta de produto', 'Produto avariado', 'Sem separador disponível', 'Prioridade de outro pedido', 'Endereço errado no WMS'],
+  nao_conferiu: ['Sem conferente disponível', 'Divergência na conferência', 'Aguardando reposição', 'Volume aberto para conferir'],
+  nao_faturou: ['Aguardando faturamento', 'Erro no pedido (ERP)', 'Aguardando pagamento', 'Problema fiscal / cadastro do cliente', 'Faturar junto com outro pedido'],
+  cancelados: ['Etiquetas canceladas no WMS', 'Separação desfeita', 'Mercadoria devolvida ao estoque', 'Cancelamento confirmado com o comercial'],
+};
+// Observação que segura o pedido (não entra no "cabe" da emissão).
+const BLOQUEIO = /PAGAMENTO|BLOQUE|SEGURAR|NAO ENVIAR|NAO EMITIR|AGUARDANDO O CLIENTE|AGUARDANDO CLIENTE/;
+
+async function config() {
+  const { rows: [c] } = await pool.query('SELECT motivos, limites FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
+  return { motivos: { ...MOTIVOS_PADRAO, ...(c?.motivos || {}) }, limites: { ...LIMITES_PADRAO, ...(c?.limites || {}) } };
+}
+async function salvarConfig(b, usuario) {
+  const atual = await config();
+  const motivos = { ...atual.motivos }; const limites = { ...atual.limites };
+  for (const a of ABAS) {
+    if (b.motivos && a.id in b.motivos) {
+      const vistas = new Set();
+      motivos[a.id] = (Array.isArray(b.motivos[a.id]) ? b.motivos[a.id] : String(b.motivos[a.id] || '').split(/\r?\n/))
+        .map((t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter((t) => t && !vistas.has(t.toUpperCase()) && vistas.add(t.toUpperCase())).slice(0, 30);
+    }
+    if (b.limites && a.id in b.limites) {
+      const n = Number(String(b.limites[a.id]).replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0 || n > 720) throw Object.assign(new Error(`Limite inválido em ${a.nome}.`), { status: 400 });
+      limites[a.id] = n;
+    }
+  }
+  await pool.query('UPDATE mesa_config SET motivos = $1, limites = $2, usuario_nome = $3, atualizado_em = NOW() WHERE id = 1', [JSON.stringify(motivos), JSON.stringify(limites), usuario?.nome || null]);
+  return config();
+}
+
+// A visão em abas. q: aba (qual lista devolver inteira), busca (cliente ou nº do pedido).
+async function abas(req, q = {}) {
+  const hoje = hojeSP(); const agora = agoraSP();
+  const r = await require('./pedidos').pedidos(req, { de: somarDias(hoje, -60), ate: hoje });
+  const busca = norm(q.busca);
+  const todos = r.pedidos.filter((p) => !busca || String(p.pedido) === String(q.busca).trim() || norm(p.cliente).includes(busca) || norm(p.nome_curto).includes(busca));
+  const nums = todos.map((p) => String(p.pedido));
+  const cfg = await config();
+  const { rows: emis } = await pool.query(`SELECT numero_pedido, to_char(emitido_em, 'YYYY-MM-DD HH24:MI') AS em, usuario_nome FROM mesa_emissoes WHERE numero_pedido = ANY($1::text[])`, [nums]).catch(() => ({ rows: [] }));
+  const emitido = new Map(emis.map((e) => [e.numero_pedido, e]));
+  const { rows: pend } = await pool.query(`SELECT chave, motivo, motivo_por, to_char(motivo_em, 'YYYY-MM-DD HH24:MI') AS motivo_em,
+      resolvido_em IS NOT NULL AND resolvido_em::date = CURRENT_DATE AS resolvido_hoje FROM mesa_pendencias WHERE numero_pedido = ANY($1::text[])`, [nums]).catch(() => ({ rows: [] }));
+  const pendencia = new Map(pend.map((x) => [x.chave, x]));
+  const { rows: prio } = await pool.query('SELECT numero_pedido, motivo FROM mesa_prioridades WHERE numero_pedido = ANY($1::text[])', [nums]).catch(() => ({ rows: [] }));
+  const prioridade = new Map(prio.map((x) => [x.numero_pedido, x]));
+
+  // Capacidade (os volumes contam quando o pedido entra em separação no WMS).
+  const caps = await require('./mesaOperacao').capacidades(hoje);
+  const capacidade = caps.hoje ?? caps.padrao;
+  const naExpedicao = todos.filter((p) => ['Em separação', 'Em conferência'].includes(p.situacao));
+  const emAndamento = naExpedicao.reduce((t, p) => t + vol(p), 0);
+  const podeMandar = capacidade == null ? null : capacidade - emAndamento;
+
+  const linha = (aba, p, desde, extra = {}) => {
+    const h = horas(desde, agora); const lim = cfg.limites[aba];
+    const pd = pendencia.get(`${aba}:${p.pedido}`);
+    return { chave: `${aba}:${p.pedido}`, id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, cliente_completo: p.cliente, volumes: vol(p) || null, peso: p.peso,
+      situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, separador: p.separador, conferente: p.conferente,
+      nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
+      motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje, ...extra };
+  };
+  const listas = { emitir: [], nao_separou: [], nao_conferiu: [], nao_faturou: [], cancelados: [] };
+  for (const p of todos) {
+    const em = emitido.get(String(p.pedido));
+    if (p.situacao === 'Cancelado') {
+      if (em || p.tem_wms || p.sep_inicio) listas.cancelados.push(linha('cancelados', p, em?.em || p.data_inicial || liberado(p), { onde: p.cancelado_wms ? 'WMS' : 'ERP' }));
+    } else if (['Aguardando nota', 'Integrado'].includes(p.situacao) && !p.sep_inicio) {
+      if (em) listas.nao_separou.push(linha('nao_separou', p, em.em, { etapa: 'Emitido, não começou' }));
+      else {
+        const bloq = BLOQUEIO.test(norm(p.obs)) ? (p.obs || 'Bloqueado') : !p.lib_comercial ? 'Sem e-mail de liberação do comercial' : null;
+        listas.emitir.push(linha('emitir', p, liberado(p), { bloqueio: bloq, agendado: /AGEND/.test(norm(p.obs)), no_wms: p.tem_wms }));
+      }
+    } else if (p.situacao === 'Em separação') {
+      listas.nao_separou.push(linha('nao_separou', p, p.sep_inicio || em?.em || p.data_inicial, { etapa: 'Em separação' }));
+    } else if (p.situacao === 'Em conferência') {
+      listas.nao_conferiu.push(linha('nao_conferiu', p, p.conf_inicio || p.sep_fim, { etapa: 'Em conferência' }));
+    } else if (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p)) {
+      listas.nao_conferiu.push(linha('nao_conferiu', p, p.sep_fim, { etapa: 'Separado, sem conferência' }));
+    } else if (p.situacao === 'Separado') {
+      listas.nao_faturou.push(linha('nao_faturou', p, p.conf_fim || p.sep_fim || p.exp_fim, { etapa: p.nf ? 'NF no ERP sem o XML' : 'Conferido, sem nota' }));
+    }
+  }
+  // Ordem: emitir = prioritários, agendados, mais antigos (bloqueados no fim); as outras = o mais parado primeiro.
+  const porTempo = (a, b) => Number(b.prioridade != null) - Number(a.prioridade != null) || (b.horas ?? -1) - (a.horas ?? -1);
+  listas.emitir.sort((a, b) => Number(!!a.bloqueio) - Number(!!b.bloqueio) || Number(b.prioridade != null) - Number(a.prioridade != null) || Number(b.agendado) - Number(a.agendado) || (b.horas ?? -1) - (a.horas ?? -1));
+  ['nao_separou', 'nao_conferiu', 'nao_faturou', 'cancelados'].forEach((k) => listas[k].sort(porTempo));
+  // "Até aqui cabe": volumes acumulados dos não bloqueados até o que pode mandar.
+  let acum = 0;
+  listas.emitir.forEach((l) => { if (!l.bloqueio) { acum += l.volumes || 0; l.acumulado = acum; l.cabe = podeMandar != null && acum <= podeMandar; } });
+  // Resolvido hoje some da lista (volta amanhã se continuar).
+  Object.keys(listas).forEach((k) => { listas[k] = listas[k].filter((l) => !l.resolvido_hoje); });
+
+  return {
+    agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
+    abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
+      volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0) })),
+    linhas: listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'emitir'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
+  };
+}
+
+// [Emiti]: registra (ou desfaz) a emissão das etiquetas de um ou vários pedidos.
+async function emitir(pedidos, desfazer, usuario) {
+  const ns = [...new Set((Array.isArray(pedidos) ? pedidos : [pedidos]).map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 500);
+  if (!ns.length) throw Object.assign(new Error('Escolha os pedidos.'), { status: 400 });
+  if (desfazer) await pool.query('DELETE FROM mesa_emissoes WHERE numero_pedido = ANY($1::text[])', [ns]);
+  else await pool.query(`INSERT INTO mesa_emissoes (numero_pedido, usuario_nome) SELECT x, $2 FROM UNNEST($1::text[]) x
+    ON CONFLICT (numero_pedido) DO UPDATE SET emitido_em = NOW(), usuario_nome = EXCLUDED.usuario_nome`, [ns, usuario?.nome || null]);
+  return { pedidos: ns.length, desfeito: !!desfazer };
+}
+
+// Motivo da pendência (chave aba:pedido) e Resolvido / Reabrir.
+async function pendencia(chave, b, usuario) {
+  const [aba, ...resto] = String(chave || '').split(':'); const numero = resto.join(':');
+  if (!ABAS.some((a) => a.id === aba) || !numero) throw Object.assign(new Error('Pendência inválida.'), { status: 400 });
+  const nome = usuario?.nome || 'Usuário';
+  await pool.query('INSERT INTO mesa_pendencias (chave, aba, numero_pedido) VALUES ($1, $2, $3) ON CONFLICT (chave) DO NOTHING', [chave, aba, numero]);
+  if ('motivo' in b) {
+    const m = String(b.motivo || '').trim().slice(0, 300) || null;
+    await pool.query('UPDATE mesa_pendencias SET motivo = $2, motivo_por = $3, motivo_em = NOW() WHERE chave = $1', [chave, m, m ? nome : null]);
+  }
+  if (b.resolver) await pool.query('UPDATE mesa_pendencias SET resolvido_em = NOW(), resolvido_por = $2 WHERE chave = $1', [chave, nome]);
+  if (b.reabrir) await pool.query('UPDATE mesa_pendencias SET resolvido_em = NULL, resolvido_por = NULL WHERE chave = $1', [chave]);
+  return { chave };
+}
+
+module.exports = { abas, emitir, pendencia, config, salvarConfig, ABAS, MOTIVOS_PADRAO, LIMITES_PADRAO, BLOQUEIO };

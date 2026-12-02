@@ -751,10 +751,33 @@ def parte_uso(g):
         'pedidos, mais a situação, o destino, a transportadora e o CT-e.',
     ])
     s += h2('Mesa de operação (408)')
-    s.append(P('Menu <b>Finanças › Faturamento › Mesa de operação</b> (ou Ctrl+K 408). É a torre de controle dos pedidos: mostra o que '
-        'entrou e saiu hoje, onde cada pedido está e há quanto tempo, e a fila do que precisa de ação, com dono. Usa os mesmos dados da tela '
-        'Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial, observações, nota, CT-e e entrega) dos últimos 60 dias e se '
-        'atualiza sozinha a cada 60 segundos. Filtros: cliente (ou número do pedido), transportadora, UF e Só prioritários.'))
+    s.append(P('Menu <b>Finanças › Faturamento › Mesa de operação</b> (ou Ctrl+K 408). É a tela de quem cuida dos pedidos: emite as '
+        'etiquetas no WMS no ritmo da expedição e descobre por que um pedido não separou, não conferiu ou não faturou. Usa os mesmos dados '
+        'da tela Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial e observações) e se atualiza sozinha a cada 60 segundos. '
+        'No alto ficam o <b>Pode mandar para a expedição</b> (capacidade de hoje menos os volumes na expedição; engrenagem para a '
+        'capacidade padrão, de hoje e de amanhã) e a busca por cliente ou número do pedido. Embaixo, <b>5 abas</b>, cada uma com o número '
+        'de pedidos e quantos estão atrasados (vermelho):'))
+    s += lista([
+        '<b>1 · Emitir etiquetas</b>: liberados e integrados que ainda não tiveram as etiquetas emitidas, na ordem: prioritários, '
+        'agendados e os mais antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que '
+        'cabe</b> seleciona esses pedidos e <b>Emiti os selecionados</b> (ou o Emiti da linha) registra quem emitiu e quando (desfazer, na '
+        'aba 2, volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. Pedidos com observação de '
+        'pagamento, bloqueio ou "segurar", ou sem e-mail de liberação do comercial, ficam embaixo em <b>Bloqueados</b> e não entram no lote.',
+        '<b>2 · Não separou</b>: etiquetas emitidas e a separação não começou, e os pedidos em separação, do mais parado para o menos '
+        'parado, com o separador e quem emitiu.',
+        '<b>3 · Não conferiu</b>: separados sem conferência e os pedidos em conferência, com o separador e o conferente.',
+        '<b>4 · Não faturou</b>: conferidos (ou finalizados no WMS) e ainda sem nota fiscal (ou com a NF no ERP e sem o XML). <b>Copiar '
+        'lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e o motivo, para colar no e-mail ou no WhatsApp do setor.',
+        '<b>5 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
+        'as etiquetas e a separação.',
+        'Em todas as abas: <b>Motivo</b> com frases prontas por aba (ou Outro, digitado), visível para todos; <b>Resolvido</b> tira o '
+        'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
+        '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: emitir 24 h, não separou 4 h, '
+        'não conferiu 4 h, não faturou 8 h).',
+        '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
+        'fila de exceções; <b>Ver as abas</b> volta. O sistema lembra a visão e a aba escolhidas.',
+    ])
+    s.append(P('Visão Fluxo em colunas:'))
     s += lista([
         '<b>Indicadores do dia</b>: liberados, separados, faturados, coletados e entregues hoje; pedidos fora do prazo nas etapas; pedidos em '
         'aberto (sem nota) e o peso; <b>fila de separação</b> em dias (pedidos a separar divididos pela média de separados por dia nos '

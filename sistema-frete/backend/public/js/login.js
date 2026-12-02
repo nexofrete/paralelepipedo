@@ -18,7 +18,11 @@ document.getElementById('btnAlternarTema').addEventListener('click', () => {
 });
 
 fetch('/api/status').then((r) => r.json()).then((d) => {
-  document.getElementById('versaoSistemaLogin').textContent = d.versao ? `Nexofrete v${d.versao}` : '';
+  // Versão, data do código (pacote) e quando a atualização foi aplicada.
+  const el = document.getElementById('versaoSistemaLogin');
+  el.textContent = d.versao ? `Nexofrete v${d.versao}${d.pacote ? ` · ${d.pacote}` : ''}` : '';
+  if (d.atualizado_em) el.title = `Atualizado neste computador em ${d.atualizado_em}`;
+  if (d.atualizado_em) el.textContent += ` · atualizado em ${d.atualizado_em}`;
 }).catch(() => {});
 
 // Aviso de por que a pessoa caiu no login (inatividade, sessão expirada ou

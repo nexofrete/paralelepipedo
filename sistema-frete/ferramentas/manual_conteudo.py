@@ -254,6 +254,10 @@ def parte_instalacao(g):
     # 9
     s += h1('9. Atualizar o sistema para uma versão nova')
     s.append(P('A atualização é feita pela própria tela, sem copiar pastas à mão:'))
+    s.append(P('Para saber qual versão está rodando: a tela de login e o rodapé do painel mostram a versão, a <b>data e a hora do código</b> '
+               '(ex.: "Nexofrete v1.74.0 · 02/12/2026 16:11") e <b>quando a atualização foi aplicada</b> neste computador ("atualizado em ..."); '
+               'o mesmo aparece em Sobre o sistema. Duas atualizações da mesma versão têm datas do código diferentes: compare com a data do '
+               'pacote para ter certeza de que é a mais nova.'))
     s += passos([
         'Em <b>Manutenção » Atualizar o sistema</b>, clique em "Escolher o .zip e atualizar" e selecione o arquivo da '
         'versão nova (ex: Nexofrete-1.72.0.zip).',

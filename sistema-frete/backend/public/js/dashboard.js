@@ -137,7 +137,7 @@ document.querySelector('.sub-tab[data-subpagina="tabelas-preco"]').classList.tog
 
 // Mostra a versão do sistema no rodapé (vem da API, sem precisar de login).
 fetch('/api/status').then((r) => r.json()).then((d) => {
-  document.getElementById('versaoSistema').textContent = d.versao ? `Nexofrete v${d.versao}${d.pacote ? ` · pacote ${d.pacote}` : ''}` : '';
+  document.getElementById('versaoSistema').textContent = d.versao ? `Nexofrete v${d.versao}${d.pacote ? ` · pacote ${d.pacote}` : ''}${d.atualizado_em ? ` · atualizado em ${d.atualizado_em}` : ''}` : '';
 }).catch(() => {});
 
 // ---------- Banner de aviso do sistema ----------
@@ -10243,7 +10243,7 @@ async function abrirSobre() {
   fundo.innerHTML = `<div class="ep-historico" style="width:min(780px, 100%);">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
       <div><div style="font-size:20px; font-weight:800;">nexofrete</div>
-        <div style="font-size:12.5px; color:var(--texto-fraco);">Versão ${cfEsc(d.versao)}${d.pacote ? ` · pacote de ${cfEsc(d.pacote)}` : ''}${d.empresa ? ` · ${cfEsc(d.empresa)}` : ''}</div></div>
+        <div style="font-size:12.5px; color:var(--texto-fraco);">Versão ${cfEsc(d.versao)}${d.pacote ? ` · pacote de ${cfEsc(d.pacote)}` : ''}${d.atualizado_em ? ` · atualizado em ${cfEsc(d.atualizado_em)}` : ''}${d.empresa ? ` · ${cfEsc(d.empresa)}` : ''}</div></div>
       <button type="button" class="btn btn-secundario" data-fechar style="width:auto; padding:4px 10px;">Fechar</button>
     </div>
     <h3 style="font-size:14px; margin:16px 0 6px;">Para que serve</h3>

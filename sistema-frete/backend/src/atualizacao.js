@@ -43,6 +43,8 @@ function copiarPorCima(origem, destino, relativo = '') {
       copiados += copiarPorCima(de, para, rel);
     } else {
       fs.copyFileSync(de, para);
+      // Mantém a data do arquivo do pacote: a mais nova delas diz de quando é o código (carimbo da versão).
+      try { const st = fs.statSync(de); fs.utimesSync(para, st.atime, st.mtime); } catch { /* sem a data */ }
       copiados += 1;
     }
   }
@@ -83,6 +85,8 @@ async function aplicarAtualizacao(bufferZip, nomeArquivo) {
   }
 
   fs.rmSync(PASTA_TRAB, { recursive: true, force: true });
+  // Quando a atualização foi aplicada (aparece no login e no painel).
+  try { fs.writeFileSync(path.join(__dirname, '..', 'dados', 'ultima-atualizacao.json'), JSON.stringify({ em: new Date().toISOString(), versao: pacoteNovo.version, arquivo: nomeArquivo || null })); } catch { /* sem registro */ }
   return { versaoAnterior: versaoAtual, versaoNova: pacoteNovo.version, copiados, seguranca: seguranca.arquivo, dependenciasMudaram, arquivo: nomeArquivo };
 }
 

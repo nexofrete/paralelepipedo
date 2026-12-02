@@ -326,18 +326,10 @@ app.use('/api/painel-transporte', require('./src/routes/painelTransporte'));
 app.use('/api/portal', require('./src/routes/portal').api);
 app.use('/api/portal-acessos', require('./src/routes/portal').admin);
 
-// Carimbo do pacote (data/hora em que foi gerado): todos os pacotes de uma versão
-// em desenvolvimento têm o mesmo número — o carimbo mostra QUAL está rodando.
-function carimboDoPacote() {
-  try {
-    const p = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'pacote.json'), 'utf8'));
-    return p.gerado_em || null;
-  } catch { return null; }
-}
-const CARIMBO_PACOTE = carimboDoPacote();
-const textoCarimbo = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '') : null);
+// Carimbo da versão (data do código e quando foi atualizada): src/carimbo.js.
+const carimbo = require('./src/carimbo');
 app.get('/api/status', (req, res) => {
-  res.json({ ok: true, mensagem: 'API do sistema de fretes está no ar.', versao: pkg.version, pacote: textoCarimbo(CARIMBO_PACOTE),
+  res.json({ ok: true, mensagem: 'API do sistema de fretes está no ar.', versao: pkg.version, pacote: carimbo.pacote(), atualizado_em: carimbo.atualizadoEm(),
     ambienteTeste: process.env.AMBIENTE_TESTE === 'sim' });
 });
 
@@ -429,7 +421,7 @@ async function iniciar() {
     require('./src/ctesVinculados').vincularCtesAntigos().then(() => require('./src/ctesVinculados').reconciliarCtesSoltos()).then(() => require('./src/ctesVinculados').revisarCtesDeOutraTransportadora()).then(() => require('./src/ctesVinculados').calcularRedespachosSemCalculo());
 
     app.listen(PORT, '0.0.0.0', () => {
-      console.log(`\nNexofrete ${pkg.version}${CARIMBO_PACOTE ? ` · pacote de ${textoCarimbo(CARIMBO_PACOTE)}` : ''}`);
+      console.log(`\nNexofrete ${pkg.version}${carimbo.pacote() ? ` · pacote de ${carimbo.pacote()}` : ''}${carimbo.atualizadoEm() ? ` · atualizado em ${carimbo.atualizadoEm()}` : ''}`);
       console.log(`Servidor rodando! Acesse no navegador: http://localhost:${PORT}`);
       console.log(`Para outros computadores da rede acessarem, use o IP desta máquina, ex: http://192.168.0.10:${PORT}\n`);
     });

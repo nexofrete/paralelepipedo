@@ -216,6 +216,23 @@ def parte_instalacao(g):
                           'reiniciar sozinho (queda de energia, atualização do Windows) e ficar na tela de login, o '
                           'sistema fica fora do ar até alguém entrar.')
 
+    s += h2('Atualizar sozinha a planilha do ERP (Atualizar Tudo do Excel)')
+    s.append(P('Se a TIMELINE PEDIDOS (ou outra planilha da pasta das planilhas) busca os dados do ERP por uma consulta do Excel, o '
+               'Windows pode abrir a planilha, fazer o <b>Atualizar Tudo</b>, salvar e fechar sozinho, no horário escolhido; o Nexofrete '
+               'carrega a planilha salva na próxima leitura da pasta. No computador que tem o Excel e com o mesmo usuário do Windows que já '
+               'atualiza a planilha (as senhas da consulta ficam no Excel dele):'))
+    s += passos([
+        'Dê dois cliques em <b>ferramentas\\instalar-atualizacao-planilha.bat</b>.',
+        'Informe o caminho completo da planilha, de quantos em quantos minutos atualizar (padrão 30), a partir de que horas (padrão 07:00) '
+        'e por quantas horas no dia (padrão 12:00).',
+        'O arquivo cria a tarefa "Nexofrete - Atualizar planilha" no Agendador de Tarefas do Windows e faz um teste na hora.',
+    ])
+    s.append(P('Cada atualização anota o resultado em <b>atualizacao-planilha.log</b>, na pasta da planilha (a última linha aparece na '
+               'janela Pasta das planilhas da tela Pedidos). Se a planilha estiver aberta no Excel na hora, a atualização é pulada e tentada '
+               'de novo na próxima vez: feche a planilha quando não estiver usando. A tarefa só roda com o usuário conectado ao Windows. '
+               'Para tirar: Agendador de Tarefas, apagar "Nexofrete - Atualizar planilha" (ou <b>schtasks /Delete /TN "Nexofrete - '
+               'Atualizar planilha" /F</b>).'))
+
     # 8
     s += h1('8. Ambiente de teste')
     s.append(P('O ambiente de teste é uma segunda cópia do sistema rodando no mesmo servidor, com <b>banco de dados '

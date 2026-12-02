@@ -17,7 +17,13 @@ const EXT = /\.(xlsx|xls|csv|pdf)$/i;
 async function config() {
   const { rows: [c] } = await pool.query(`SELECT ativo, caminho, intervalo_min, to_char(ultima_em, 'YYYY-MM-DD HH24:MI') AS ultima_em, ultima_status, ultima_mensagem, arquivos
     FROM pedidos_pasta WHERE id = 1`);
-  return c || { ativo: false, caminho: null, intervalo_min: 10, arquivos: {} };
+  const r = c || { ativo: false, caminho: null, intervalo_min: 10, arquivos: {} };
+  // Atualização automática do Excel (ferramentas/atualizar-planilha-excel.ps1): a última linha do log que ela grava na pasta.
+  try {
+    const t = r.caminho ? fs.readFileSync(path.join(r.caminho, 'atualizacao-planilha.log'), 'utf8').trim().split(/\r?\n/) : [];
+    r.excel_ultima = t.length ? t[t.length - 1].replace(/^\uFEFF/, '').slice(0, 300) : null;
+  } catch { r.excel_ultima = null; }
+  return r;
 }
 async function salvarConfig(b, usuario) {
   const caminho = String(b.caminho || '').trim() || null;

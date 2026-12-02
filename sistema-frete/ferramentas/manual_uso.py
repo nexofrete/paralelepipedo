@@ -632,6 +632,9 @@ def parte_uso(g):
         'gravado (alterado há menos de 20 segundos) e os temporários do Excel (~$...) ficam para a próxima vez. O Nexofrete só lê: não move '
         'nem apaga os arquivos. Durante a leitura, uma <b>barra de andamento</b> mostra o arquivo (ex.: 1 de 3), a etapa, as linhas já gravadas da Timeline, a porcentagem e o tempo. A janela mostra a última leitura e o resultado de cada arquivo; a linha embaixo da barra mostra "Pasta: '
         'ligada" e a hora da última leitura. Ao salvar, dá para pausar a consulta automática ao WMS, que deixa de ser necessária.',
+        'Se a Timeline busca os dados do ERP pelo <b>Atualizar Tudo</b> do Excel, o Windows pode fazer isso sozinho (abrir, atualizar, '
+        'salvar e fechar) de tempos em tempos: veja a Parte 1, capítulo 7 (Atualizar sozinha a planilha do ERP). A janela Pasta das '
+        'planilhas mostra o resultado da última atualização automática.',
         '<b>Rapidez da Timeline</b>: a Timeline repete quase todos os pedidos a cada exportação. O Nexofrete guarda uma impressão digital '
         'de cada pedido carregado e, nas próximas vezes, só aplica os pedidos que <b>mudaram</b> (os outros aparecem como "sem mudança"); '
         'os que mudaram são aplicados 4 de cada vez. Num teste com 10.000 pedidos, a mesma Timeline carregada de novo levou menos de 1 '

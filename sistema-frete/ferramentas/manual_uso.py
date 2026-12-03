@@ -789,6 +789,8 @@ def parte_uso(g):
         '<b>Copiar lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e o motivo, para o e-mail ou o WhatsApp do setor.',
         '<b>7 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
         'as etiquetas e a separação.',
+        'O cliente aparece pelo nome completo (NM_CLIENTE da Timeline); quando o nome curto (NM_CURTO) é diferente — às vezes ele é o '
+        'grupo ou a rede do cliente —, ele aparece embaixo, menor.',
         'Em todas as abas: <b>Motivo</b> com frases prontas por aba (ou Outro, digitado), visível para todos; <b>Resolvido</b> tira o '
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
         '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '

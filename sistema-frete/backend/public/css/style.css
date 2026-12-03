@@ -2523,3 +2523,4 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-tab tr.mxa-canc-alerta td { background: rgba(242, 85, 90, .1) !important; }
 .mxa-tab tr.mxa-canc-alerta td:first-child { box-shadow: inset 4px 0 0 var(--vermelho); }
 .mxa-alerta-canc { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--vermelho); border-radius: 6px; padding: 1px 7px; margin-top: 2px; white-space: nowrap; }
+.mxa-curto { font-size: 10.5px; color: var(--texto-fraco); }

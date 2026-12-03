@@ -124,7 +124,7 @@ async function painel(req, q = {}) {
     const lim = LIMITE_COLUNA[c.id];
     const cartoes = lista.filter((p) => c.sits.includes(p.situacao) && (c.id !== 'entregue' || doDia(p.data_entrega))).map((p) => {
       const h = horas(c.desde(p), agora);
-      return { id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
+      return { id: p.id, pedido: p.pedido, cliente: p.cliente || p.nome_curto, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
         pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null, integracoes: p.wms_integracoes || [] };
     }).sort((a, b) => Number(!!b.prioridade) - Number(!!a.prioridade) || (b.horas ?? -1) - (a.horas ?? -1));
     const tempos = cartoes.map((x) => x.horas).filter((x) => x != null);
@@ -140,7 +140,7 @@ async function painel(req, q = {}) {
     const h = horas(desdeDe(p), agora);
     for (const rg of REGRAS) {
       if (!rg.testa(p, h ?? 0, hoje)) continue;
-      brutas.push({ chave: `${rg.id}:${p.pedido}`, regra: rg.id, nome: rg.nome, gravidade: rg.grav, acao: rg.acao, pedido: p.pedido, id: p.id, cliente: p.nome_curto || p.cliente,
+      brutas.push({ chave: `${rg.id}:${p.pedido}`, regra: rg.id, nome: rg.nome, gravidade: rg.grav, acao: rg.acao, pedido: p.pedido, id: p.id, cliente: p.cliente || p.nome_curto,
         situacao: p.situacao, horas: h, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, sem_lib: !p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) });
     }
   }

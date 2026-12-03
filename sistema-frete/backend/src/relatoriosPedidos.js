@@ -42,7 +42,7 @@ module.exports = function criar() {
   }
   // Relatórios de "agora" (sem período): os pedidos dos últimos 120 dias que ainda estão na etapa.
   const recentes = (req, q) => { const hoje = hojeSP(); return lista(req, q, somarDias(hoje, -120), hoje); };
-  const base = (p) => ({ id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, destino: p.destino || null, peso: p.peso, valor: p.valor, obs: p.obs || null });
+  const base = (p) => ({ id: p.id, pedido: p.pedido, cliente: p.cliente || p.nome_curto, destino: p.destino || null, peso: p.peso, valor: p.valor, obs: p.obs || null });
   const COL_BASE = [['pedido', 'Pedido'], ['cliente', 'Cliente'], ['destino', 'Destino']];
   const COL_FIM = [['peso', 'Peso (kg)', 'dec'], ['valor', 'Valor', 'moeda'], ['obs', 'Observação']];
 

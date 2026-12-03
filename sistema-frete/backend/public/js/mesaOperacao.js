@@ -175,6 +175,8 @@
     };
     // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
+    // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente.
+    const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}`;
     const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${relibEmail(l)}${reint(l.integracoes)}`;
     const obs = (l) => (l.obs ? `<span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span>` : '');
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
@@ -186,32 +188,32 @@
       const ultimoCabe = livres.map((l) => !!l.cabe).lastIndexOf(true);
       corpo = livres.map((l, i) => `<tr class="${l.cabe ? '' : 'mxa-nao-cabe'}">
           <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''}></td><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
-          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td>
+          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td>
           <td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}" title="Registra que as etiquetas foram emitidas no WMS">Emiti</button></td></tr>
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="9">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
         + (bloq.length ? `<tr class="mxa-sep"><td colspan="9">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `<tr class="mxa-bloq">
-          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
+          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
           <td><span class="mxa-obs">⚠ ${esc(l.bloqueio)}</span></td><td>${motivoSel(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '')
         + (emitidos.length ? `<tr class="mxa-sep"><td colspan="9">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `<tr class="mxa-bloq">
-          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
+          <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
           <td>${obs(l)}</td><td>${motivoSel(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
     } else if (abaAtual === 'sem_lib') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
         <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_sem') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
         <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_com') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
         <td title="${esc(l.separador || '')}">👤 ${esc(curto(l.separador) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_conferiu') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
         <td>${esc(curto(l.separador) || '—')}</td><td>${esc(curto(l.conferente) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_faturou') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
         <td>${esc(l.nf || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else {
-      corpo = d.linhas.map((l) => `<tr class="${l.alerta ? 'mxa-canc-alerta' : 'mxa-canc'}"><td>${ped(l)}${l.alerta ? '<br><span class="mxa-alerta-canc" title="O pedido foi cancelado no ERP (ESTATUS_PEDIDO C), mas está integrado no WMS e não foi cancelado lá">⚠ Cancelado no ERP e ainda ativo no WMS: cancelar no WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td><b class="mx-txt-ruim">${esc(l.onde)}</b></td><td>${esc(l.status_wms || '—')}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.alerta ? 'mxa-canc-alerta' : 'mxa-canc'}"><td>${ped(l)}${l.alerta ? '<br><span class="mxa-alerta-canc" title="O pedido foi cancelado no ERP (ESTATUS_PEDIDO C), mas está integrado no WMS e não foi cancelado lá">⚠ Cancelado no ERP e ainda ativo no WMS: cancelar no WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td><b class="mx-txt-ruim">${esc(l.onde)}</b></td><td>${esc(l.status_wms || '—')}</td>
         <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     }
     const aba = d.abas.find((a) => a.id === abaAtual) || d.abas[0];

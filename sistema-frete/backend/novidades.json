@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Mesa de operação: exportar para o Excel (só a aba aberta ou todas as abas, uma planilha por aba) e PDF da aba aberta, com os filtros da tela, para passar à equipe."},
         {"area": "Pedidos", "texto": "Mesa de operação e relatórios de pedidos mostram o cliente pelo nome completo (NM_CLIENTE); o nome curto da Timeline, que às vezes é o grupo ou a rede, aparece embaixo quando é diferente."},
         {"area": "Pedidos", "texto": "Pedido cancelado no ERP (ESTATUS_PEDIDO C) aparece como Cancelado, em vermelho, na tela Pedidos e na aba Cancelados da Mesa de operação; se ainda está integrado no WMS (Data Inicial Wms) e não foi cancelado lá, ganha o alerta Cancelado no ERP e ainda ativo no WMS: cancelar no WMS."},
         {"area": "Pedidos", "texto": "Mesa de operação: as listas das abas mostram também o selo roxo da 2ª liberação pelo e-mail do comercial (com as datas ao passar o mouse), e a caixa Só 2ª liberação passa a incluir esses pedidos."},

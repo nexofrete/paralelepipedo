@@ -226,6 +226,9 @@
         <label class="mx-check" title="Só os pedidos liberados de novo: mais de um e-mail de liberação do comercial (selo roxo) ou nova Data Integração no WMS (selo laranja)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <span class="mx-hora">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
+        <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="Exportar para o Excel">⬇ Excel</button>
+          <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">Só esta aba</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
+        <button class="btn btn-secundario mx-btn" id="mxaPdf" title="Abre a aba pronta para imprimir ou salvar em PDF">📄 PDF</button>
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
@@ -252,6 +255,13 @@
     $('mxaFluxo').addEventListener('click', () => { modo = 'fluxo'; ls('modo', 'fluxo'); carregar().catch(erro); });
     $('mxaCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade({ capacidade: d.capacidade, capacidade_do_dia: d.capacidade_do_dia, capacidade_motivo: d.capacidade_motivo, capacidade_padrao: d.capacidade_padrao, capacidade_amanha: d.capacidade_amanha }); });
     $('mxaConfig')?.addEventListener('click', () => editarMotivos());
+    // Exportar: Excel (esta aba ou todas) e PDF (esta aba), com os filtros da tela.
+    const menuX = $('mxaExcelMenu');
+    $('mxaExcelBtn').addEventListener('click', (e) => { e.stopPropagation(); menuX.classList.toggle('oculto'); });
+    document.addEventListener('click', () => menuX?.classList.add('oculto'), { once: true });
+    $('mxaExcelAba').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas([abaAtual]).catch(erro); });
+    $('mxaExcelTodas').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas(ABAS_IDS).catch(erro); });
+    $('mxaPdf').addEventListener('click', () => exportarPdf());
     cont.querySelectorAll('[data-mxa-aba]').forEach((b) => b.addEventListener('click', () => { abaAtual = b.dataset.mxaAba; ls('aba', abaAtual); marcados.clear(); carregar().catch(erro); }));
     cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
     cont.querySelectorAll('[data-mxa-marca]').forEach((c) => c.addEventListener('change', () => { if (c.checked) marcados.add(c.dataset.mxaMarca); else marcados.delete(c.dataset.mxaMarca); desenharAbas(); }));
@@ -277,6 +287,64 @@
       // Confirma no próprio botão (sem janela para fechar).
       const b = $('mxaCopiar'); if (b) { b.textContent = `✓ Copiada (${d.linhas.length} pedido(s)) — cole no e-mail ou WhatsApp`; setTimeout(() => { if ($('mxaCopiar')) $('mxaCopiar').textContent = '📋 Copiar lista para o faturamento'; }, 4000); }
     });
+  }
+
+  // ---------- Exportar (Excel e PDF) ----------
+  // Colunas de cada aba: [título, valor no PDF, valor no Excel (opcional; senão o do PDF)].
+  const libTxt = (l) => [l.liberacoes > 1 ? `${l.liberacoes}ª lib. e-mail` : '', (l.integracoes || []).length > 1 ? `${l.integracoes.length}ª lib. WMS` : ''].filter(Boolean).join(' · ');
+  const emit = (l) => (l.emitido ? `${l.emitido.usuario_nome || ''} ${dh(l.emitido.em)}`.trim() : '');
+  const motivo = (l) => (l.motivo ? `${l.motivo}${l.motivo_por ? ` (${l.motivo_por})` : ''}` : '');
+  const horasN = (l) => (l.horas == null ? null : Math.round(l.horas * 10) / 10);
+  const COLS_EXP = (aba) => {
+    const base = [['Pedido', (l) => l.pedido], ['Cliente', (l) => l.cliente_completo || l.cliente || ''], ['Nome curto', (l) => l.nome_curto || ''], ['Volumes', (l) => l.volumes ?? '', (l) => l.volumes ?? null]];
+    const tempoCol = (t) => [t, (l) => tempo(l.horas), horasN];
+    const fim = [['Observação', (l) => l.obs || ''], ['Motivo', motivo], ['2ª liberação', libTxt]];
+    const x = {
+      sem_lib: [tempoCol('No WMS há'), ['Situação no WMS', (l) => l.status_wms || ''], ['Fora do WMS', (l) => (l.no_wms ? '' : 'Sim')]],
+      emitir: [tempoCol('Liberado há'), ['Acumulado', (l) => l.acumulado ?? '', (l) => l.acumulado ?? null], ['Cabe', (l) => (l.emitido ? 'Já emitido' : l.bloqueio ? `Bloqueado: ${l.bloqueio}` : l.cabe ? 'Sim' : 'Não')], ['Emitido por', emit]],
+      sep_sem: [tempoCol('Em separação há'), ['Etiquetas emitidas por', emit]],
+      sep_com: [tempoCol('Separando há'), ['Separador', (l) => l.separador || '']],
+      nao_conferiu: [['Etapa', (l) => l.etapa || ''], tempoCol('Parado há'), ['Separador', (l) => l.separador || ''], ['Conferente', (l) => l.conferente || '']],
+      nao_faturou: [['Etapa', (l) => l.etapa || ''], tempoCol('Finalizado há'), ['NF no ERP', (l) => l.nf || '']],
+      cancelados: [['Cancelado no', (l) => l.onde || ''], ['Situação no WMS', (l) => l.status_wms || ''], ['Alerta', (l) => (l.alerta ? 'Cancelado no ERP e ainda ativo no WMS: cancelar no WMS' : '')], ['Emitido por', emit]],
+    }[aba] || [];
+    return [...base, ...x, ...fim];
+  };
+  const nomeAba = (id) => (dadosAbas.abas.find((a) => a.id === id) || {}).nome || id;
+  const filtrosTxt = () => [buscaAbas ? `busca "${buscaAbas}"` : '', soReint ? 'só 2ª liberação' : ''].filter(Boolean).join(' · ');
+  async function linhasDa(aba) {
+    if (aba === abaAtual) return dadosAbas.linhas;
+    return (await api(`/abas?${new URLSearchParams({ aba, busca: buscaAbas, reint: soReint ? '1' : '' })}`)).linhas;
+  }
+  // Nome da planilha no Excel (até 31 letras).
+  const FOLHA = { sem_lib: '1 Sem e-mail do comercial', emitir: '2 Liberados pelo comercial', sep_sem: '3 Separação sem separador', sep_com: '4 Separação com separador',
+    nao_conferiu: '5 Em conferência', nao_faturou: '6 Finalizados (sem nota)', cancelados: '7 Cancelados' };
+  async function exportarExcelAbas(abas) {
+    const folhas = [];
+    for (const aba of abas) {
+      const ls = await linhasDa(aba); const cols = COLS_EXP(aba);
+      folhas.push({ nome: FOLHA[aba] || nomeAba(aba).slice(0, 31), colunas: cols.map((c) => (c[2] && /há$/.test(c[0]) ? `${c[0]} (horas)` : c[0])), linhas: ls.map((l) => cols.map((c) => (c[2] ? c[2](l) : c[1](l)))) });
+    }
+    const quando = dadosAbas.agora.replace(/[: ]/g, '-');
+    await window.exportarExcel(`mesa-de-operacao-${abas.length === 1 ? abas[0] : 'todas'}-${quando}`, folhas);
+  }
+  function exportarPdf() {
+    const d = dadosAbas; const cols = COLS_EXP(abaAtual);
+    const w = window.open('', '_blank'); if (!w) { mostrarAlerta('Libere as janelas (pop-ups) deste site para gerar o PDF.', { tipo: 'erro' }); return; }
+    const cap = d.capacidade == null ? '' : `Pode mandar para a expedição: ${num(Math.max(0, d.pode_mandar))} vol. (capacidade ${num(d.capacidade)}, na expedição ${num(d.na_expedicao)} vol.)`;
+    w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mesa de operação — ${esc(nomeAba(abaAtual))}</title><style>
+      @page { size: A4 landscape; margin: 10mm; } body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; margin: 0; }
+      @media screen { body { padding: 18px; } } .acoes { margin-bottom: 10px; } @media print { .acoes { display: none; } }
+      h1 { font-size: 16px; margin: 0 0 2px; } .sub { color: #555; margin: 0 0 8px; } table { width: 100%; border-collapse: collapse; }
+      th, td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; vertical-align: top; } th { background: #eee; font-size: 10px; } tr.verm td { color: #b91c1c; } tr.alerta td { background: #fee2e2; }
+      td.n { text-align: right; white-space: nowrap; }
+    </style></head><body><div class="acoes"><button onclick="window.print()">Imprimir / Salvar em PDF</button> <small>No destino da impressão, escolha "Salvar como PDF".</small></div>
+      <h1>Mesa de operação — ${esc(nomeAba(abaAtual))} (${d.linhas.length} pedido(s))</h1>
+      <p class="sub">${esc(dh(d.agora))}${filtrosTxt() ? ` · ${esc(filtrosTxt())}` : ''}${cap ? ` · ${esc(cap)}` : ''}</p>
+      <table><thead><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>
+      ${d.linhas.map((l) => `<tr class="${l.alerta ? 'alerta' : l.vermelho ? 'verm' : ''}">${cols.map((c) => `<td class="${['Volumes', 'Acumulado'].includes(c[0]) ? 'n' : ''}">${esc(c[1](l))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}">Nada nesta aba.</td></tr>`}
+      </tbody></table></body></html>`);
+    w.document.close();
   }
 
   // Motivos prontos (um por linha) e limite em horas de cada aba.

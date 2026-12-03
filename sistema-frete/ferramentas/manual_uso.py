@@ -795,6 +795,11 @@ def parte_uso(g):
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
         '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
         'sem separador 2 h, com separador 4 h, em conferência 4 h, finalizados 8 h).',
+        '<b>Excel</b> (no alto): <b>Só esta aba</b> ou <b>Todas as abas</b> (uma planilha por aba), com os filtros da tela (busca e Só 2a '
+        'liberação): pedido, cliente, nome curto, volumes, o tempo em horas, as colunas da aba (situação no WMS, separador, conferente, quem '
+        'emitiu, se cabe, NF no ERP, alerta de cancelado), observação, motivo (e quem anotou) e a 2a liberação. <b>PDF</b>: a aba aberta, em '
+        'folha deitada, pronta para imprimir ou "Salvar como PDF", com a data, os filtros e o pode mandar no topo; atrasados em vermelho e '
+        'os cancelados ainda ativos no WMS destacados. Para mandar à equipe.',
         '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
         'fila de exceções; <b>Ver as abas</b> volta. O sistema lembra a visão e a aba escolhidas.',
     ])

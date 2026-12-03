@@ -15,6 +15,7 @@ router.get('/', autenticar, rota((req) => a.lista(req.query)));
 router.post('/planilha', autenticar, permitir('pode_editar_registros'), upload.single('arquivo'), rota(async (req) => {
   if (!req.file) throw Object.assign(new Error('Nenhum arquivo enviado.'), { status: 400 });
   const r = await a.importar(req.file.buffer);
+  await a.registrarLeitura(req.file.buffer, req.file.originalname, r.antecipados);
   registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'importar_antecipados', detalhes: `Antecipados: planilha ${String(req.file.originalname || '').slice(0, 120)}: ${r.antecipados} pedido(s), ${r.novos} novo(s)` });
   return r;
 }));

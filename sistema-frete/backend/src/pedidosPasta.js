@@ -68,8 +68,11 @@ async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false
   if (tAnt.tem) {
     if (aoAndar) aoAndar({ etapa: 'Antecipados: lendo e gravando', feitas: 0, total: 0 });
     r.ant = await ant.importar(buffer);
+    await ant.registrarLeitura(buffer, nome, r.ant.antecipados);
     if (r.ant.antecipados) registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_antecipados', detalhes: `Antecipados: planilha ${nome}: ${r.ant.antecipados} pedido(s), ${r.ant.novos} novo(s)` });
   }
+  // Timeline sem a coluna do prazo: fica anotado para a tela Antecipados explicar por que não vem nada.
+  if (tipo.erp && !tAnt.tem) await ant.registrarLeitura(buffer, nome, 0);
   if (tipo.erp && !tAnt.so) {
     if (aoAndar) aoAndar({ etapa: 'Timeline do ERP: lendo', feitas: 0, total: 0 });
     const e = await require('./importacaoErp').importarBuffer(buffer, usuario?.id || null, aoAndar ? (feitas, total, etapa) => aoAndar({ etapa: etapa ? `Timeline do ERP: ${etapa}` : 'Timeline do ERP: gravando os pedidos que mudaram', feitas, total }) : null, { forcar });

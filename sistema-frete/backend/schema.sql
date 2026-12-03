@@ -947,6 +947,7 @@ CREATE TABLE IF NOT EXISTS pedidos_antecipados (
     atualizado_em TIMESTAMP NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_antecipados_data ON pedidos_antecipados (data_pedido);
+ALTER TABLE pedidos_config ADD COLUMN IF NOT EXISTS antecipados_leitura JSONB;
 -- Mesa de operação (src/mesaOperacao.js): tratativa de cada exceção (chave = regra:pedido) e os pedidos prioritários.
 CREATE TABLE IF NOT EXISTS mesa_tratativas (
     chave            VARCHAR(120) PRIMARY KEY,

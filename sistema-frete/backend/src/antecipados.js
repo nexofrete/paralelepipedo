@@ -15,15 +15,20 @@ const COBRANCAS = ['a_cobrar', 'enviado', 'pago', 'nao_cobrar'];
 const COLUNAS = {
   numero_pedido: ['nr pedido'], cnpj: ['cnpj', 'cdcpf cgc', 'cpf cnpj'], cliente: ['nm cliente'], nome_curto: ['nm curto'], estatus: ['estatus pedido'],
   data_pedido: ['dt pedido', 'dt pedido liberado'], vl_ipi: ['vl ipi'], vl_st: ['vl st'], vl_st_interna: ['vl st interna'], total_produtos: ['total produtos'],
-  total_pedido: ['total pedido'], vendedor_codigo: ['cdchamada'], vendedor: ['nmcurto'], tabela_preco: ['nmpreco'], prazo: ['prazo'],
+  total_pedido: ['total pedido'], vendedor_codigo: ['cdchamada'], vendedor: ['nmcurto'], tabela_preco: ['nmpreco'],
+  prazo: ['prazo', 'nm prazo', 'ds prazo', 'prazo pagamento', 'condicao pagamento', 'condicao de pagamento', 'cond pagamento', 'cond pagto', 'nm condicao', 'ds condicao',
+    'nm condicao pagamento', 'ds condicao pagamento', 'condicao', 'forma pagamento', 'forma de pagamento', 'nm forma pagamento', 'nmcondicao', 'nmprazo'],
 };
+const PRAZO = new Set(COLUNAS.prazo);
+// Pagamento antecipado: "ANTECIPADO", "PAGTO ANTECIP.", "ANTEC" etc.
+const EH_ANTECIPADO = /ANTEC/i;
 
 const tabela = (buffer, max) => require('./pedidosWms').lerTabela(buffer, max);
 // É uma planilha com antecipados? (tem o pedido e o PRAZO). so: só de antecipados (sem a liberação da Timeline).
 function tipo(buffer) {
   let cab = [];
   try { cab = tabela(buffer, 2).cab.map(semAcento); } catch { return { tem: false, so: false }; }
-  const tem = cab.includes('nr pedido') && cab.includes('prazo') && (cab.includes('total pedido') || cab.includes('total produtos'));
+  const tem = cab.includes('nr pedido') && cab.some((h) => PRAZO.has(h));
   return { tem, so: tem && !cab.includes('dt pedido liberado') };
 }
 
@@ -35,13 +40,13 @@ function lerPlanilha(buffer) {
   const { cab, linhas } = tabela(buffer);
   const col = {};
   Object.entries(COLUNAS).forEach(([campo, nomes]) => { col[campo] = cab.find((h) => nomes.includes(semAcento(h))); });
-  if (!col.numero_pedido || !col.prazo) throw falha('A planilha não tem as colunas NR_PEDIDO e PRAZO.');
+  if (!col.numero_pedido || !col.prazo) throw falha('A planilha não tem as colunas NR_PEDIDO e PRAZO (a condição de pagamento).');
   const num = require('./pedidosWms').numeroBr;
   const out = new Map();
   for (const l of linhas) {
     const v = (c) => (col[c] ? l[col[c]] : null);
     const pedido = String(texto(v('numero_pedido')) || '').replace(/\.0+$/, '');
-    if (!pedido || !/ANTECIP/i.test(String(v('prazo') || ''))) continue;
+    if (!pedido || !EH_ANTECIPADO.test(String(v('prazo') || ''))) continue;
     out.set(pedido, {
       numero_pedido: pedido, cnpj: String(texto(v('cnpj')) || '').replace(/\D/g, '') || null, cliente: texto(v('cliente')), nome_curto: texto(v('nome_curto')),
       estatus: (texto(v('estatus')) || '').toUpperCase() || null, data_pedido: dia(v('data_pedido')),
@@ -60,6 +65,22 @@ async function importar(buffer) {
     ON CONFLICT (numero_pedido) DO UPDATE SET dados = EXCLUDED.dados, estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW()
     RETURNING (xmax = 0) AS novo`, [JSON.stringify(ls)]);
   return { antecipados: ls.length, novos: rows.filter((r) => r.novo).length };
+}
+
+// O que a última planilha do ERP trouxe (para a tela explicar quando a lista está vazia): nome, quando, se tinha a coluna do
+// prazo (e qual), quantas linhas e quantos antecipados, e os prazos que apareceram.
+async function registrarLeitura(buffer, arquivo, antecipados) {
+  try {
+    const { cab, linhas } = tabela(buffer);
+    const coluna = cab.find((h) => PRAZO.has(semAcento(h))) || null;
+    const prazos = {};
+    if (coluna) linhas.forEach((l) => { const p = texto(l[coluna]); if (p) prazos[p] = (prazos[p] || 0) + 1; });
+    const leitura = { arquivo: String(arquivo || '').slice(0, 200), em: new Date().toISOString(), coluna, linhas: linhas.length, antecipados: antecipados || 0,
+      prazos: Object.entries(prazos).sort((a, b) => b[1] - a[1]).slice(0, 12) };
+    // Guarda a última com a coluna do prazo e a última sem, separadas (a Timeline sem PRAZO não apaga a dos antecipados).
+    await pool.query(`UPDATE pedidos_config SET antecipados_leitura = COALESCE(antecipados_leitura, '{}'::jsonb) || jsonb_build_object($2::text, $1::jsonb) WHERE id = 1`,
+      [JSON.stringify(leitura), coluna ? 'com' : 'sem']);
+  } catch (e) { console.error('[antecipados] leitura:', e.message); }
 }
 
 // Lista (q: cobranca, busca, de, ate): com a situação do pedido no WMS e a nota, se já faturou.
@@ -81,7 +102,8 @@ async function lista(q = {}) {
   const resumo = Object.fromEntries(COBRANCAS.map((c) => { const x = ls.filter((r) => r.cobranca === c && !r.cancelado); return [c, { pedidos: x.length, total: Math.round(x.reduce((t, r) => t + (r.total_pedido || 0), 0) * 100) / 100 }]; }));
   resumo.cancelados = ls.filter((r) => r.cancelado).length;
   if (q.cobranca === 'cancelados') ls = ls.filter((r) => r.cancelado); else if (COBRANCAS.includes(q.cobranca)) ls = ls.filter((r) => r.cobranca === q.cobranca && !r.cancelado);
-  return { de, ate, resumo, pedidos: ls };
+  const leitura = (await pool.query('SELECT antecipados_leitura AS l FROM pedidos_config WHERE id = 1')).rows[0]?.l || null;
+  return { de, ate, resumo, pedidos: ls, leitura };
 }
 
 // Muda a cobrança (e a observação) de um pedido.
@@ -108,4 +130,4 @@ async function copiado(pedidos, usuario) {
   return { pedidos: ns.length };
 }
 
-module.exports = { lerPlanilha, importar, lista, salvar, copiado, tipo, COBRANCAS };
+module.exports = { lerPlanilha, importar, registrarLeitura, lista, salvar, copiado, tipo, COBRANCAS };

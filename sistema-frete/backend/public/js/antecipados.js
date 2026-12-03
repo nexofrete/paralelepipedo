@@ -151,6 +151,18 @@
     });
   }
 
+  // O que a última planilha do ERP trouxe: avisa quando ela não tem a coluna do prazo (aí nenhum antecipado entra).
+  function leituraAviso() {
+    const com = dados.leitura?.com; const sem = dados.leitura?.sem;
+    const quando = (x) => `${dataBr(x.em.slice(0, 10))} ${new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    if (com) {
+      return `<div class="ant-leitura">Última planilha com a coluna do prazo: <b>${esc(com.arquivo)}</b> (${quando(com)}): ${num(com.linhas)} linhas, coluna <b>${esc(com.coluna)}</b>, <b>${num(com.antecipados)}</b> antecipado(s).${com.prazos?.length ? ` Prazos na planilha: ${com.prazos.map(([p, n]) => `${esc(p)} (${num(n)})`).join(' · ')}.` : ''}`
+        + `${sem && sem.em > com.em ? ` <br>A Timeline lida depois (<b>${esc(sem.arquivo)}</b>, ${quando(sem)}) não tem a coluna PRAZO: os pedidos novos dela só entram aqui quando a planilha com o prazo for carregada de novo.` : ''}</div>`;
+    }
+    const l = sem; if (!l) return '<div class="ant-leitura ruim">Ainda não chegou nenhuma planilha do ERP com a coluna PRAZO (a condição de pagamento). Inclua essa coluna na consulta da Timeline de pedidos no ERP, ou carregue aqui a planilha dos antecipados.</div>';
+    return `<div class="ant-leitura ruim">⚠ A última planilha do ERP lida (<b>${esc(l.arquivo)}</b>, ${quando(l)}, ${num(l.linhas)} linhas) <b>não tem a coluna PRAZO</b> (a condição de pagamento), então o sistema não sabe quais pedidos são antecipados. Inclua a coluna PRAZO na consulta da Timeline de pedidos no ERP (a mesma do relatório de antecipados), ou carregue aqui a planilha dos antecipados.</div>`;
+  }
+
   function desenhar() {
     const d = dados; const r = d.resumo;
     const pode = podeEditar();
@@ -185,7 +197,8 @@
       <div class="mxa-abas ant-chips">${CHIPS.map(([k, n]) => { const x = k === 'cancelados' ? { pedidos: r.cancelados } : k ? r[k] : { pedidos: d.pedidos.length };
         return `<button class="mxa-aba ${filtro.cobranca === k ? 'ativa' : ''}" data-ant-chip="${k}"><span>${n}</span><b>${num(x?.pedidos)}</b><small>${x?.total != null ? rs(x.total) : '&nbsp;'}</small></button>`; }).join('')}</div>
       <div class="painel mxa-lista">
-        <div class="mxa-dica">Pedidos com prazo ANTECIPADO (planilha do ERP). "📋 Copiar" copia os dados para colar no e-mail ou WhatsApp do financeiro e passa o pedido de "A cobrar" para "Enviado ao financeiro"; quando o cliente pagar, marque "Pago".</div>
+        <div class="mxa-dica">Pedidos com prazo ANTECIPADO (planilha do ERP). "✉ E-mail" monta o e-mail de cobrança para o financeiro e passa o pedido de "A cobrar" para "Enviado ao financeiro"; quando o cliente pagar, marque "Pago".</div>
+        ${leituraAviso()}
         <div class="mxa-acoes"><button class="mxa-btn" id="antTodos">Marcar todos</button><button class="mxa-btn" id="antLimpar">Desmarcar</button>
           <button class="btn btn-primario mx-btn" id="antCopiarSel" ${marcados.size ? '' : 'disabled'}>✉ E-mail dos selecionados (${marcados.size}${marcados.size ? ` · ${rs(totSel)}` : ''})</button>
           ${pode ? `<button class="mxa-btn" id="antPagoSel" ${marcados.size ? '' : 'disabled'}>✓ Marcar selecionados como pagos</button>` : ''}<span id="antMsg" class="mxa-dica" style="margin:0;"></span></div>

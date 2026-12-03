@@ -2553,6 +2553,8 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 #antEmailCard .btn { width: auto; }
 .ant-email-previa { background: #fff; color: #1f2937; border: 1px solid var(--borda); border-radius: 8px; padding: 16px 18px; overflow-x: auto; }
 @media (max-width: 700px) { .ant-email-campos { grid-template-columns: 1fr; } }
+.ant-leitura { font-size: 12.5px; padding: 7px 10px; border-radius: 8px; background: var(--bg-elevado); margin-bottom: 8px; color: var(--texto-fraco); }
+.ant-leitura.ruim { background: rgba(245, 158, 11, .12); color: #92400e; border: 1px solid rgba(245, 158, 11, .45); }
 .ant-copiar { border-color: var(--azul); color: var(--azul); font-weight: 600; }
 .ant-ok { border-color: var(--verde) !important; color: var(--verde) !important; }
 @media (max-width: 900px) { .ant-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

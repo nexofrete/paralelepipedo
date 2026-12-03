@@ -225,7 +225,9 @@ def parte_instalacao(g):
         'Dê dois cliques em <b>ferramentas\\instalar-atualizacao-planilha.bat</b>.',
         'Informe o caminho completo da planilha, de quantos em quantos minutos atualizar (padrão 30), a partir de que horas (padrão 07:00) '
         'e por quantas horas no dia (padrão 12:00).',
-        'O arquivo cria a tarefa "Nexofrete - Atualizar planilha" no Agendador de Tarefas do Windows e faz um teste na hora.',
+        'O arquivo cria a tarefa "Nexofrete - Atualizar planilha" no Agendador de Tarefas do Windows e faz um teste na hora. A tarefa '
+        'roda escondida, sem abrir nenhuma janela (pelo atualizar-planilha-oculto.vbs). Se a tarefa foi criada antes desta versão e uma '
+        'janela preta aparece a cada atualização, rode o instalar-atualizacao-planilha.bat de novo.',
     ])
     s.append(P('Cada atualização anota o resultado em <b>atualizacao-planilha.log</b>, na pasta da planilha (a última linha aparece na '
                'janela Pasta das planilhas da tela Pedidos). Se a planilha estiver aberta no Excel deste mesmo usuário, ela é atualizada e salva '

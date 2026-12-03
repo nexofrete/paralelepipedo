@@ -42,3 +42,9 @@ test('antecipados: colunas com outros nomes (Timeline de outro ERP)', () => {
   assert.deepStrictEqual([l.prazo, l.total_pedido, l.total_produtos, l.vl_st, l.vl_ipi, l.vendedor, l.vendedor_codigo, l.tabela_preco],
     ['PAGTO ANTECIPADO', 250, 230, 20, 3, 'CICRANO', '77', 'ATACADO']);
 });
+
+test('antecipados: valores arredondados para centavos', () => {
+  const b = planilha([['900007', 'X', 'A', 'ANTECIPADO', 4700.280000000001, 417.5600000001]], ['NR_PEDIDO', 'NM_CLIENTE', 'ESTATUS_PEDIDO', 'PRAZO', 'TOTAL_PEDIDO', 'VL_IPI']);
+  const [l] = lerPlanilha(b);
+  assert.deepStrictEqual([l.total_pedido, l.vl_ipi], [4700.28, 417.56]);
+});

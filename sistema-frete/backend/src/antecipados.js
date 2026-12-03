@@ -50,7 +50,8 @@ function lerPlanilha(buffer) {
   const col = {};
   Object.entries(COLUNAS).forEach(([campo, nomes]) => { col[campo] = cab.find((h) => nomes.includes(semAcento(h))); });
   if (!col.numero_pedido || !col.prazo) throw falha('A planilha não tem as colunas NR_PEDIDO e PRAZO (a condição de pagamento).');
-  const num = require('./pedidosWms').numeroBr;
+  // Valores em centavos (o Excel guarda 4700.280000000001).
+  const num = (v) => { const n = require('./pedidosWms').numeroBr(v); return n == null ? null : Math.round(n * 100) / 100; };
   const out = new Map();
   for (const l of linhas) {
     const v = (c) => (col[c] ? l[col[c]] : null);

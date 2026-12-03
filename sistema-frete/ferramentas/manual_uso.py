@@ -867,10 +867,14 @@ def parte_uso(g):
         'Carregar a planilha de novo atualiza os valores e a situação no ERP, sem perder a situação da cobrança.',
         '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Cancelados no ERP e Todos. '
         'Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
-        '<b>Copiar</b>: copia os dados do pedido (pedido e data, cliente, CNPJ, vendedor, condição e tabela de preço, total dos produtos, '
-        'IPI, ST, ST interna, total do pedido e a observação) para colar no e-mail ou WhatsApp do financeiro. Marque vários e use '
-        '<b>Copiar os selecionados</b> para mandar todos de uma vez, com o total geral no fim. Ao copiar, o pedido que estava A cobrar passa '
-        'a Enviado ao financeiro (fica registrado quem copiou e quando).',
+        '<b>E-mail</b> (na linha) ou <b>E-mail dos selecionados</b> (marque vários): abre a janela <b>E-mail para o financeiro</b> com o '
+        'e-mail pronto: saudação, a tabela do pedido (pedido e data, cliente, CNPJ, vendedor, condição e tabela de preço, total dos produtos, '
+        'IPI, ST, ST interna, total do pedido e a observação) ou, com vários pedidos, uma linha por pedido e o total geral, o pedido de '
+        'aviso do pagamento e a sua assinatura. O assunto vem pronto (ex.: Cobrança antecipada - Pedido 217543 - cliente - valor).',
+        '<b>Copiar e-mail</b> copia o e-mail formatado: cole com Ctrl+V no corpo do e-mail (Outlook, Gmail) e ele vai com a tabela e as cores. '
+        '<b>Abrir no e-mail</b> abre o programa de e-mail com o destinatário (campo Para, que fica guardado no navegador) e o assunto, e já '
+        'deixa o corpo copiado, é só colar. <b>Copiar como texto</b> copia sem formatação (para WhatsApp); <b>Copiar assunto</b> copia só o assunto.',
+        'Ao copiar ou abrir o e-mail, o pedido que estava A cobrar passa a Enviado ao financeiro (fica registrado quem copiou e quando).',
         '<b>Cobrança</b>: mude a situação no seletor da linha (A cobrar, Enviado, Pago, Não cobrar) ou marque vários e use <b>Marcar '
         'selecionados como pagos</b>. Abaixo aparece a situação do pedido: no WMS, a NF quando já faturou, ou Cancelado no ERP (em vermelho).',
         '<b>obs.</b>: escreva uma observação (ex.: Pago via PIX, cliente pediu boleto); ela vai junto no texto copiado.',

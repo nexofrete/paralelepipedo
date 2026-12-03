@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Antecipados: o botão E-mail monta o e-mail de cobrança pronto para o financeiro (saudação, tabela do pedido ou um pedido por linha com o total geral, pedido de aviso do pagamento e assinatura) e o assunto; Copiar e-mail cola formatado no Outlook/Gmail, Abrir no e-mail abre o programa já com o destinatário e o assunto, e Copiar como texto serve para o WhatsApp."},
         {"area": "Pedidos", "texto": "Nova tela Antecipados (Faturamento, 409): os pedidos com prazo ANTECIPADO da planilha do ERP (cliente, CNPJ, vendedor, total dos produtos, IPI, ST e total do pedido) para passar ao financeiro cobrar antes de faturar. Botão Copiar (um pedido ou os selecionados, com o total geral) monta o texto para colar no e-mail ou WhatsApp e marca como Enviado ao financeiro; depois, Pago ou Não cobrar. A planilha entra pelo Carregar planilha da tela, pelo Carregar planilhas dos Pedidos ou pela Pasta das planilhas."},
         {"area": "Pedidos", "texto": "Mesa de operação: exportar para o Excel (só a aba aberta ou todas as abas, uma planilha por aba) e PDF da aba aberta, com os filtros da tela, para passar à equipe."},
         {"area": "Pedidos", "texto": "Mesa de operação e relatórios de pedidos mostram o cliente pelo nome completo (NM_CLIENTE); o nome curto da Timeline, que às vezes é o grupo ou a rede, aparece embaixo quando é diferente."},

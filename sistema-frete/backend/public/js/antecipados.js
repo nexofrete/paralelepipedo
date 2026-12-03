@@ -36,38 +36,119 @@
   }
   nav.addEventListener('click', () => carregar().catch(erro));
 
-  // O texto que vai para o financeiro (um pedido).
-  function textoPedido(p) {
-    const cli = `${p.cliente || '—'}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? ` (${p.nome_curto})` : ''}`;
-    return [
-      `Pedido: ${p.pedido} — ${dataBr(p.data_pedido)}`,
-      `Cliente: ${cli}`,
-      `CNPJ: ${cnpjFmt(p.cnpj)}`,
-      p.vendedor || p.vendedor_codigo ? `Vendedor: ${p.vendedor || ''}${p.vendedor_codigo ? ` (${p.vendedor_codigo})` : ''}` : null,
-      `Condição de pagamento: ${p.prazo || 'ANTECIPADO'}${p.tabela_preco ? ` · Tabela de preço: ${p.tabela_preco}` : ''}`,
-      `Total dos produtos: ${rs(p.total_produtos)}`,
-      `IPI: ${rs(p.vl_ipi || 0)} | ST: ${rs(p.vl_st || 0)} | ST interna: ${rs(p.vl_st_interna || 0)}`,
-      `TOTAL DO PEDIDO: ${rs(p.total_pedido)}`,
-      p.obs ? `Obs.: ${p.obs}` : null,
-    ].filter(Boolean).join('\n');
+  // ---- E-mail para o financeiro: assunto, corpo formatado (HTML com estilos na linha, para colar no Outlook/Gmail) e texto simples.
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteAnt.${k}`); localStorage.setItem(`nexofreteAnt.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
+  const nomeCli = (p) => `${p.cliente || '—'}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? ` (${p.nome_curto})` : ''}`;
+  const vend = (p) => (p.vendedor || p.vendedor_codigo ? `${p.vendedor || ''}${p.vendedor_codigo ? ` (${p.vendedor_codigo})` : ''}` : '—');
+  const totalDe = (ps) => ps.reduce((t, p) => t + (p.total_pedido || 0), 0);
+  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].nome_curto || ps[0].cliente || ''} - ${rs(ps[0].total_pedido)}`
+    : `Cobrança antecipada - ${ps.length} pedidos - ${rs(totalDe(ps))}`);
+  const saudacao = (ps) => (ps.length === 1 ? 'Segue o pedido com pagamento antecipado para cobrança do cliente.' : `Seguem os ${ps.length} pedidos com pagamento antecipado para cobrança dos clientes.`);
+  const PEDIDO_FIM = 'Por favor, enviem ao cliente os dados para pagamento e nos avisem assim que o pagamento for confirmado, para liberarmos o faturamento.';
+  const assinatura = () => (usuario?.nome ? `Atenciosamente,\n${usuario.nome}` : 'Atenciosamente,');
+
+  function emailHtml(ps) {
+    const F = 'font-family:Calibri,Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937;';
+    const th = 'background:#1e3a8a;color:#ffffff;font-weight:bold;padding:6px 7px;border:1px solid #1e3a8a;text-align:left;font-size:13px;white-space:nowrap;';
+    const td = `padding:${ps.length > 1 ? '5px 7px' : '6px 10px'};border:1px solid #cbd5e1;font-size:13px;vertical-align:top;`;
+    const tdn = `${td}text-align:right;white-space:nowrap;`;
+    const e = esc;
+    let tabela;
+    if (ps.length === 1) {
+      const p = ps[0];
+      const lin = (k, v, forte) => `<tr><td style="${td}background:#f1f5f9;font-weight:bold;width:190px;">${k}</td><td style="${td}${forte ? 'font-weight:bold;font-size:15px;color:#1e3a8a;' : ''}">${v}</td></tr>`;
+      tabela = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}">
+        ${lin('Pedido', `<b>${e(p.pedido)}</b>`)}${lin('Data do pedido', dataBr(p.data_pedido))}${lin('Cliente', e(nomeCli(p)))}${lin('CNPJ', cnpjFmt(p.cnpj))}
+        ${lin('Vendedor', e(vend(p)))}${lin('Condição de pagamento', `${e(p.prazo || 'ANTECIPADO')}${p.tabela_preco ? ` (tabela de preço ${e(p.tabela_preco)})` : ''}`)}
+        ${lin('Total dos produtos', rs(p.total_produtos))}${lin('IPI', rs(p.vl_ipi || 0))}${lin('ST', rs(p.vl_st || 0))}${lin('ST interna', rs(p.vl_st_interna || 0))}
+        ${lin('TOTAL DO PEDIDO', rs(p.total_pedido), true)}${p.obs ? lin('Observação', e(p.obs)) : ''}</table>`;
+    } else {
+      const temObs = ps.some((p) => p.obs); const temSti = ps.some((p) => p.vl_st_interna);
+      tabela = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}">
+        <tr><th style="${th}">Pedido</th><th style="${th}">Data</th><th style="${th}">Cliente</th><th style="${th}">CNPJ</th><th style="${th}">Vendedor</th>
+          <th style="${th}text-align:right;">Produtos</th><th style="${th}text-align:right;">IPI</th><th style="${th}text-align:right;">ST</th>${temSti ? `<th style="${th}text-align:right;">ST interna</th>` : ''}<th style="${th}text-align:right;">Total do pedido</th>${temObs ? `<th style="${th}">Observação</th>` : ''}</tr>
+        ${ps.map((p, i) => `<tr style="${i % 2 ? 'background:#f8fafc;' : ''}"><td style="${td}"><b>${e(p.pedido)}</b></td><td style="${td}white-space:nowrap;">${dataBr(p.data_pedido)}</td><td style="${td}">${e(nomeCli(p))}</td>
+          <td style="${td}white-space:nowrap;">${cnpjFmt(p.cnpj)}</td><td style="${td}">${e(vend(p))}</td><td style="${tdn}">${rs(p.total_produtos)}</td><td style="${tdn}">${rs(p.vl_ipi || 0)}</td>
+          <td style="${tdn}">${rs(p.vl_st || 0)}</td>${temSti ? `<td style="${tdn}">${rs(p.vl_st_interna || 0)}</td>` : ''}<td style="${tdn}font-weight:bold;">${rs(p.total_pedido)}</td>${temObs ? `<td style="${td}">${e(p.obs || '')}</td>` : ''}</tr>`).join('')}
+        <tr><td colspan="${temSti ? 9 : 8}" style="${td}background:#e0e7ff;font-weight:bold;text-align:right;">TOTAL GERAL (${ps.length} pedidos)</td><td style="${tdn}background:#e0e7ff;font-weight:bold;font-size:15px;color:#1e3a8a;">${rs(totalDe(ps))}</td>${temObs ? `<td style="${td}background:#e0e7ff;"></td>` : ''}</tr></table>`;
+    }
+    return `<div style="${F}"><p style="margin:0 0 10px;">Olá, equipe do financeiro,</p><p style="margin:0 0 12px;">${e(saudacao(ps))}</p>${tabela}
+      <p style="margin:14px 0 10px;">${e(PEDIDO_FIM)}</p><p style="margin:0;">${e(assinatura()).replace('\n', '<br>')}</p></div>`;
   }
-  function textoVarios(ps) {
-    if (ps.length === 1) return `COBRANÇA ANTECIPADA\n${textoPedido(ps[0])}`;
-    const total = ps.reduce((t, p) => t + (p.total_pedido || 0), 0);
-    return `COBRANÇA ANTECIPADA — ${ps.length} pedidos\n\n${ps.map(textoPedido).join('\n\n--------------------\n\n')}\n\n====================\nTOTAL GERAL: ${rs(total)} (${ps.length} pedidos)`;
+  function emailTexto(ps) {
+    const um = (p) => [`Pedido: ${p.pedido} - ${dataBr(p.data_pedido)}`, `Cliente: ${nomeCli(p)}`, `CNPJ: ${cnpjFmt(p.cnpj)}`, `Vendedor: ${vend(p)}`,
+      `Condição de pagamento: ${p.prazo || 'ANTECIPADO'}${p.tabela_preco ? ` (tabela de preço ${p.tabela_preco})` : ''}`, `Total dos produtos: ${rs(p.total_produtos)}`,
+      `IPI: ${rs(p.vl_ipi || 0)} | ST: ${rs(p.vl_st || 0)} | ST interna: ${rs(p.vl_st_interna || 0)}`, `TOTAL DO PEDIDO: ${rs(p.total_pedido)}`, p.obs ? `Observação: ${p.obs}` : null].filter(Boolean).join('\n');
+    return `Olá, equipe do financeiro,\n\n${saudacao(ps)}\n\n${ps.map(um).join('\n\n----------\n\n')}${ps.length > 1 ? `\n\nTOTAL GERAL (${ps.length} pedidos): ${rs(totalDe(ps))}` : ''}\n\n${PEDIDO_FIM}\n\n${assinatura()}`;
   }
-  async function copiarTexto(t) {
+  // Copia formatado (HTML) e, para quem não aceita, o texto simples. Funciona também sem HTTPS (servidor na rede local).
+  async function copiarFormatado(html, texto) {
+    if (navigator.clipboard?.write && window.isSecureContext && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texto], { type: 'text/plain' }) })]);
+      return;
+    }
+    const ao = (e) => { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', texto); e.preventDefault(); };
+    const a = document.createElement('textarea'); a.value = texto; a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.appendChild(a); a.focus(); a.select();
+    document.addEventListener('copy', ao);
+    let ok = false; try { ok = document.execCommand('copy'); } finally { document.removeEventListener('copy', ao); a.remove(); }
+    if (!ok) throw new Error('O navegador não deixou copiar.');
+  }
+  async function copiarSimples(t) {
     if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return; }
     const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
     document.body.appendChild(a); a.focus(); a.select(); const ok = document.execCommand('copy'); a.remove();
     if (!ok) throw new Error('O navegador não deixou copiar.');
   }
-  // Copia, mostra no botão e registra (os "A cobrar" passam a "Enviado ao financeiro").
-  async function copiar(ps, botao) {
+  const avisar = (b, txt = '✓ Copiado') => { if (!b) return; const t = b.textContent; b.textContent = txt; b.classList.add('ant-ok'); setTimeout(() => { b.textContent = t; b.classList.remove('ant-ok'); }, 2500); };
+  // Registra que foi para o financeiro (os "A cobrar" passam a "Enviado ao financeiro").
+  let registrados = false;
+  async function registrar(ps) {
+    if (registrados || !podeEditar()) return;
+    registrados = true;
+    await enviar('POST', '/copiado', { pedidos: ps.map((p) => p.pedido) });
+  }
+
+  // Janela do e-mail: Para (guardado neste navegador), assunto e a prévia; copiar o e-mail formatado, o assunto, ou abrir o programa de e-mail.
+  function copiar(ps) {
     if (!ps.length) return;
-    await copiarTexto(textoVarios(ps));
-    if (botao) { const t = botao.textContent; botao.textContent = '✓ Copiado'; botao.classList.add('ant-ok'); setTimeout(() => { botao.textContent = t; botao.classList.remove('ant-ok'); }, 2500); }
-    if (podeEditar()) { await enviar('POST', '/copiado', { pedidos: ps.map((p) => p.pedido) }); setTimeout(() => carregar().catch(erro), 900); }
+    registrados = false;
+    let m = $('modalAntEmail');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalAntEmail';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:1180px; max-height:94vh; overflow-y:auto; padding:20px 24px;" id="antEmailCard"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => {
+        if (e.target === m || e.target.closest('[data-ant-fechar]')) { m.classList.add('oculto'); if (registrados) carregar().catch(erro); }
+      });
+    }
+    m.classList.remove('oculto');
+    const html = emailHtml(ps); const texto = emailTexto(ps); const ass = assunto(ps);
+    $('antEmailCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">✉ E-mail para o financeiro</h3><span style="cursor:pointer; font-size:18px;" data-ant-fechar>✕</span></div>
+      <p class="mxa-dica" style="margin:6px 0 12px;">Clique em <b>Copiar e-mail</b> e cole (Ctrl+V) no corpo do e-mail: vai com a tabela e as cores. Ou use <b>Abrir no e-mail</b>: abre o programa de e-mail com o destinatário e o assunto e o corpo já fica copiado, é só colar.</p>
+      <div class="ant-email-campos">
+        <label>Para <input id="antPara" class="cte-entrada" placeholder="e-mail do financeiro (fica guardado)" value="${esc(ls('para') || '')}"></label>
+        <label>Assunto <span style="display:flex; gap:6px;"><input id="antAssunto" class="cte-entrada" value="${esc(ass)}"><button class="mxa-btn" id="antCopAssunto">Copiar assunto</button></span></label>
+      </div>
+      <div class="ant-email-previa">${html}</div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap;">
+        <button class="btn btn-secundario" id="antCopTexto" title="Sem formatação (para WhatsApp)">Copiar como texto</button>
+        <button class="btn btn-secundario" id="antAbrirEmail">✉ Abrir no e-mail</button>
+        <button class="btn btn-primario" id="antCopEmail">📋 Copiar e-mail</button>
+      </div>`;
+    $('antPara').addEventListener('change', (e) => ls('para', e.target.value.trim()));
+    $('antCopAssunto').addEventListener('click', (e) => copiarSimples($('antAssunto').value).then(() => avisar(e.currentTarget)).catch(erro));
+    $('antCopEmail').addEventListener('click', (e) => { const b = e.currentTarget; copiarFormatado(html, texto).then(() => { avisar(b, '✓ E-mail copiado: cole com Ctrl+V'); return registrar(ps); }).catch(erro); });
+    $('antCopTexto').addEventListener('click', (e) => { const b = e.currentTarget; copiarSimples(`${$('antAssunto').value}\n\n${texto}`).then(() => { avisar(b); return registrar(ps); }).catch(erro); });
+    $('antAbrirEmail').addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      try {
+        await copiarFormatado(html, texto);
+        const para = $('antPara').value.trim(); ls('para', para);
+        window.location.href = `mailto:${encodeURIComponent(para).replace(/%40/g, '@').replace(/%2C/gi, ',')}?subject=${encodeURIComponent($('antAssunto').value)}`;
+        avisar(b, '✓ Cole o corpo com Ctrl+V'); await registrar(ps);
+      } catch (err) { erro(err); }
+    });
   }
 
   function desenhar() {
@@ -84,7 +165,7 @@
     const impostos = (p) => [['IPI', p.vl_ipi], ['ST', p.vl_st], ['ST int.', p.vl_st_interna]].filter(([, v]) => v).map(([n, v]) => `<small>${n}</small> ${rs(v)}`).join('<br>') || '—';
     const linhas = d.pedidos.map((p) => `<tr class="${p.cancelado ? 'ant-canc' : ''}">
         <td><input type="checkbox" data-ant-marca="${esc(p.pedido)}" ${marcados.has(String(p.pedido)) ? 'checked' : ''}></td>
-        <td><button class="mxa-btn ant-copiar" data-ant-copiar="${esc(p.pedido)}" title="Copia os dados do pedido para colar para o financeiro">📋 Copiar</button><div class="ant-obs"><a href="#" data-ant-obs="${esc(p.pedido)}" title="${esc(p.obs || 'Escrever uma observação (vai junto no texto copiado)')}">${p.obs ? `📝 ${esc(p.obs.length > 24 ? `${p.obs.slice(0, 24)}…` : p.obs)}` : '<span style="color:var(--texto-fraco);">📝 obs.</span>'}</a></div></td>
+        <td><button class="mxa-btn ant-copiar" data-ant-copiar="${esc(p.pedido)}" title="Monta o e-mail de cobrança para o financeiro">✉ E-mail</button><div class="ant-obs"><a href="#" data-ant-obs="${esc(p.pedido)}" title="${esc(p.obs || 'Escrever uma observação (vai junto no texto copiado)')}">${p.obs ? `📝 ${esc(p.obs.length > 24 ? `${p.obs.slice(0, 24)}…` : p.obs)}` : '<span style="color:var(--texto-fraco);">📝 obs.</span>'}</a></div></td>
         <td><b>${esc(p.pedido)}</b><br><small>${dataBr(p.data_pedido)}</small></td>
         <td class="ant-cli" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto">${esc(p.nome_curto)}</small>` : ''}</td>
         <td style="white-space:nowrap;">${cnpjFmt(p.cnpj)}</td><td title="${esc(p.vendedor_codigo ? `Código do vendedor: ${p.vendedor_codigo}` : '')}">${esc(p.vendedor || '—')}</td>
@@ -106,7 +187,7 @@
       <div class="painel mxa-lista">
         <div class="mxa-dica">Pedidos com prazo ANTECIPADO (planilha do ERP). "📋 Copiar" copia os dados para colar no e-mail ou WhatsApp do financeiro e passa o pedido de "A cobrar" para "Enviado ao financeiro"; quando o cliente pagar, marque "Pago".</div>
         <div class="mxa-acoes"><button class="mxa-btn" id="antTodos">Marcar todos</button><button class="mxa-btn" id="antLimpar">Desmarcar</button>
-          <button class="btn btn-primario mx-btn" id="antCopiarSel" ${marcados.size ? '' : 'disabled'}>📋 Copiar os selecionados (${marcados.size}${marcados.size ? ` · ${rs(totSel)}` : ''})</button>
+          <button class="btn btn-primario mx-btn" id="antCopiarSel" ${marcados.size ? '' : 'disabled'}>✉ E-mail dos selecionados (${marcados.size}${marcados.size ? ` · ${rs(totSel)}` : ''})</button>
           ${pode ? `<button class="mxa-btn" id="antPagoSel" ${marcados.size ? '' : 'disabled'}>✓ Marcar selecionados como pagos</button>` : ''}<span id="antMsg" class="mxa-dica" style="margin:0;"></span></div>
         <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab ant-tab"><thead><tr><th></th><th></th><th>Pedido</th><th>Cliente</th><th>CNPJ</th><th>Vendedor</th>
           <th>Produtos</th><th>IPI / ST</th><th>Total pedido</th><th>Cobrança / situação</th></tr></thead>
@@ -125,8 +206,8 @@
     cont.querySelectorAll('[data-ant-marca]').forEach((c) => c.addEventListener('change', () => { if (c.checked) marcados.add(c.dataset.antMarca); else marcados.delete(c.dataset.antMarca); desenhar(); }));
     $('antTodos').addEventListener('click', () => { d.pedidos.forEach((p) => marcados.add(String(p.pedido))); desenhar(); });
     $('antLimpar').addEventListener('click', () => { marcados.clear(); desenhar(); });
-    cont.querySelectorAll('[data-ant-copiar]').forEach((b) => b.addEventListener('click', () => copiar([acha(b.dataset.antCopiar)], b).catch(erro)));
-    $('antCopiarSel').addEventListener('click', (e) => copiar(d.pedidos.filter((p) => marcados.has(String(p.pedido))), e.currentTarget).catch(erro));
+    cont.querySelectorAll('[data-ant-copiar]').forEach((b) => b.addEventListener('click', () => copiar([acha(b.dataset.antCopiar)])));
+    $('antCopiarSel').addEventListener('click', (e) => copiar(d.pedidos.filter((p) => marcados.has(String(p.pedido)))));
     $('antPagoSel')?.addEventListener('click', async () => {
       const ps = [...marcados]; if (!ps.length) return;
       if (!(await confirmar(`Marcar ${ps.length} pedido(s) como pagos?`))) return;

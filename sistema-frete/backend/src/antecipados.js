@@ -14,12 +14,21 @@ const COBRANCAS = ['a_cobrar', 'enviado', 'pago', 'nao_cobrar'];
 // Colunas (pelo nome sem acento): campo → nomes aceitos.
 const COLUNAS = {
   numero_pedido: ['nr pedido'], cnpj: ['cnpj', 'cdcpf cgc', 'cpf cnpj'], cliente: ['nm cliente'], nome_curto: ['nm curto'], estatus: ['estatus pedido'],
-  data_pedido: ['dt pedido', 'dt pedido liberado'], vl_ipi: ['vl ipi'], vl_st: ['vl st'], vl_st_interna: ['vl st interna'], total_produtos: ['total produtos'],
-  total_pedido: ['total pedido'], vendedor_codigo: ['cdchamada'], vendedor: ['nmcurto'], tabela_preco: ['nmpreco'],
+  data_pedido: ['dt pedido', 'dt pedido liberado', 'data pedido', 'dt emissao pedido'],
+  vl_ipi: ['vl ipi', 'valor ipi', 'ipi', 'vl total ipi', 'total ipi'],
+  vl_st: ['vl st', 'valor st', 'vl icms st', 'icms st', 'vl subst trib', 'vl icms subst', 'vl icmsst', 'total st', 'vl total st'],
+  vl_st_interna: ['vl st interna', 'valor st interna', 'st interna', 'vl icms st interna'],
+  total_produtos: ['total produtos', 'vl total produtos', 'vl produtos', 'valor produtos', 'total produto', 'vl mercadoria', 'vl mercadorias', 'total mercadoria', 'total mercadorias', 'vl total mercadoria', 'vl total itens', 'total itens'],
+  total_pedido: ['total pedido', 'vl total pedido', 'vl pedido', 'valor pedido', 'valor total pedido', 'valor total', 'vl total', 'total geral', 'vl total geral', 'vl liquido', 'valor liquido', 'vldocumento', 'vl documento'],
+  vendedor_codigo: ['cdchamada', 'cd vendedor', 'cod vendedor', 'codigo vendedor', 'cdvendedor', 'cd representante'],
+  vendedor: ['nmcurto', 'nm vendedor', 'vendedor', 'nome vendedor', 'ds vendedor', 'nmvendedor', 'nm representante', 'representante'],
+  tabela_preco: ['nmpreco', 'tabela preco', 'tabela de preco', 'nm tabela', 'nm tabela preco', 'ds tabela preco', 'tabela', 'cd tabela preco', 'cdpreco'],
   prazo: ['prazo', 'nm prazo', 'ds prazo', 'prazo pagamento', 'condicao pagamento', 'condicao de pagamento', 'cond pagamento', 'cond pagto', 'nm condicao', 'ds condicao',
     'nm condicao pagamento', 'ds condicao pagamento', 'condicao', 'forma pagamento', 'forma de pagamento', 'nm forma pagamento', 'nmcondicao', 'nmprazo'],
 };
 const PRAZO = new Set(COLUNAS.prazo);
+const OPCIONAIS = [['cnpj', 'CNPJ'], ['vendedor', 'Vendedor'], ['vendedor_codigo', 'Código do vendedor'], ['tabela_preco', 'Tabela de preço'], ['total_produtos', 'Total dos produtos'],
+  ['vl_ipi', 'IPI'], ['vl_st', 'ST'], ['vl_st_interna', 'ST interna'], ['total_pedido', 'Total do pedido']];
 // Pagamento antecipado: "ANTECIPADO", "PAGTO ANTECIP.", "ANTEC" etc.
 const EH_ANTECIPADO = /ANTEC/i;
 
@@ -62,7 +71,7 @@ async function importar(buffer) {
   if (!ls.length) return { antecipados: 0, novos: 0 };
   const { rows } = await pool.query(`INSERT INTO pedidos_antecipados (numero_pedido, dados, estatus, data_pedido)
       SELECT x->>'numero_pedido', x, x->>'estatus', NULLIF(x->>'data_pedido', '')::date FROM jsonb_array_elements($1::jsonb) x
-    ON CONFLICT (numero_pedido) DO UPDATE SET dados = EXCLUDED.dados, estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW()
+    ON CONFLICT (numero_pedido) DO UPDATE SET dados = pedidos_antecipados.dados || jsonb_strip_nulls(EXCLUDED.dados), estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW()
     RETURNING (xmax = 0) AS novo`, [JSON.stringify(ls)]);
   return { antecipados: ls.length, novos: rows.filter((r) => r.novo).length };
 }
@@ -75,8 +84,11 @@ async function registrarLeitura(buffer, arquivo, antecipados) {
     const coluna = cab.find((h) => PRAZO.has(semAcento(h))) || null;
     const prazos = {};
     if (coluna) linhas.forEach((l) => { const p = texto(l[coluna]); if (p) prazos[p] = (prazos[p] || 0) + 1; });
+    // Quais campos a planilha não tem (pelos nomes aceitos) e as colunas que ela tem: a tela mostra, para acertar os nomes.
+    const nomes = new Set(cab.map(semAcento));
+    const faltam = OPCIONAIS.filter(([campo]) => !COLUNAS[campo].some((n) => nomes.has(n))).map(([, rot]) => rot);
     const leitura = { arquivo: String(arquivo || '').slice(0, 200), em: new Date().toISOString(), coluna, linhas: linhas.length, antecipados: antecipados || 0,
-      prazos: Object.entries(prazos).sort((a, b) => b[1] - a[1]).slice(0, 12) };
+      prazos: Object.entries(prazos).sort((a, b) => b[1] - a[1]).slice(0, 12), faltam, colunas: cab.map((h) => String(h).trim()).filter(Boolean).slice(0, 150) };
     // Guarda a última com a coluna do prazo e a última sem, separadas (a Timeline sem PRAZO não apaga a dos antecipados).
     await pool.query(`UPDATE pedidos_config SET antecipados_leitura = COALESCE(antecipados_leitura, '{}'::jsonb) || jsonb_build_object($2::text, $1::jsonb) WHERE id = 1`,
       [JSON.stringify(leitura), coluna ? 'com' : 'sem']);
@@ -92,12 +104,14 @@ async function lista(q = {}) {
   const ate = okData(q.ate) || hoje;
   const { rows } = await pool.query(`SELECT a.numero_pedido AS pedido, a.dados, a.estatus, to_char(a.data_pedido, 'YYYY-MM-DD') AS data_pedido, a.cobranca, a.obs,
       to_char(a.cobranca_em, 'YYYY-MM-DD HH24:MI') AS cobranca_em, a.cobranca_por, to_char(a.copiado_em, 'YYYY-MM-DD HH24:MI') AS copiado_em, a.copiado_por,
-      w.status AS status_wms, (SELECT LTRIM(f.numero_nf, '0') FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL AND f.chave_nfe IS NOT NULL ORDER BY f.id DESC LIMIT 1) AS nf
+      w.status AS status_wms, NULLIF(COALESCE((SELECT NULLIF(e.dados->>'valor_faturado', '')::numeric FROM erp_pendentes e WHERE e.numero_pedido = a.numero_pedido),
+        (SELECT f.valor_faturado FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL ORDER BY f.id DESC LIMIT 1)), 0)::float AS valor_timeline, (SELECT LTRIM(f.numero_nf, '0') FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL AND f.chave_nfe IS NOT NULL ORDER BY f.id DESC LIMIT 1) AS nf
     FROM pedidos_antecipados a LEFT JOIN pedidos_wms w ON w.numero_pedido = a.numero_pedido
     WHERE COALESCE(a.data_pedido, a.criado_em::date) BETWEEN $1::date AND $2::date ORDER BY a.data_pedido DESC NULLS LAST, a.numero_pedido DESC LIMIT 3000`, [de, ate]);
   const b = semAcento(busca);
   let ls = rows.map((r) => ({ ...r.dados, pedido: r.pedido, estatus: r.estatus, data_pedido: r.data_pedido, cobranca: r.cobranca, obs: r.obs, cobranca_em: r.cobranca_em, cobranca_por: r.cobranca_por,
-    copiado_em: r.copiado_em, copiado_por: r.copiado_por, status_wms: r.status_wms, nf: r.nf, cancelado: r.estatus === 'C' }))
+    copiado_em: r.copiado_em, copiado_por: r.copiado_por, status_wms: r.status_wms, nf: r.nf, cancelado: r.estatus === 'C',
+    ...(r.dados.total_pedido == null && r.valor_timeline ? { total_pedido: r.valor_timeline, total_da_timeline: true } : {}) }))
     .filter((r) => !b || String(r.pedido) === busca || [r.cliente, r.nome_curto, r.vendedor, r.cnpj].some((x) => semAcento(x).includes(b)) || (b.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))));
   const resumo = Object.fromEntries(COBRANCAS.map((c) => { const x = ls.filter((r) => r.cobranca === c && !r.cancelado); return [c, { pedidos: x.length, total: Math.round(x.reduce((t, r) => t + (r.total_pedido || 0), 0) * 100) / 100 }]; }));
   resumo.cancelados = ls.filter((r) => r.cancelado).length;

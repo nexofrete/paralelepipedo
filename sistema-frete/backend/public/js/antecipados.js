@@ -41,11 +41,24 @@
   const nomeCli = (p) => `${p.cliente || '—'}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? ` (${p.nome_curto})` : ''}`;
   const vend = (p) => (p.vendedor || p.vendedor_codigo ? `${p.vendedor || ''}${p.vendedor_codigo ? ` (${p.vendedor_codigo})` : ''}` : '—');
   const totalDe = (ps) => ps.reduce((t, p) => t + (p.total_pedido || 0), 0);
-  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].nome_curto || ps[0].cliente || ''} - ${rs(ps[0].total_pedido)}`
+  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].nome_curto || ps[0].cliente || ''}${ps[0].total_pedido != null ? ` - ${rs(ps[0].total_pedido)}` : ''}`
     : `Cobrança antecipada - ${ps.length} pedidos - ${rs(totalDe(ps))}`);
   const saudacao = (ps) => (ps.length === 1 ? 'Segue o pedido com pagamento antecipado para cobrança do cliente.' : `Seguem os ${ps.length} pedidos com pagamento antecipado para cobrança dos clientes.`);
   const PEDIDO_FIM = 'Por favor, enviem ao cliente os dados para pagamento e nos avisem assim que o pagamento for confirmado, para liberarmos o faturamento.';
   const assinatura = () => (usuario?.nome ? `Atenciosamente,\n${usuario.nome}` : 'Atenciosamente,');
+
+  // Campos opcionais do e-mail: só entram os que a planilha trouxe (sem linhas "—"; com vários pedidos, a coluna some se ninguém tiver).
+  const SEM_TOTAL = 'não veio na planilha do ERP';
+  const OPC = [
+    { rot: 'Vendedor', tem: (p) => p.vendedor || p.vendedor_codigo, v: (p) => esc(vend(p)) },
+    { rot: 'Total dos produtos', curto: 'Produtos', n: true, tem: (p) => p.total_produtos != null, v: (p) => rs(p.total_produtos) },
+    { rot: 'IPI', n: true, tem: (p) => p.vl_ipi != null, v: (p) => rs(p.vl_ipi) },
+    { rot: 'ST', n: true, tem: (p) => p.vl_st != null, v: (p) => rs(p.vl_st) },
+    { rot: 'ST interna', n: true, tem: (p) => !!p.vl_st_interna, v: (p) => rs(p.vl_st_interna) },
+  ];
+  const totalTxt = (p) => (p.total_pedido == null ? SEM_TOTAL : rs(p.total_pedido));
+  const condicao = (p) => `${p.prazo || 'ANTECIPADO'}${p.tabela_preco ? ` (tabela de preço ${p.tabela_preco})` : ''}`;
+  const semTotal = (ps) => ps.filter((p) => p.total_pedido == null).length;
 
   function emailHtml(ps) {
     const F = 'font-family:Calibri,Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937;';
@@ -58,28 +71,32 @@
       const p = ps[0];
       const lin = (k, v, forte) => `<tr><td style="${td}background:#f1f5f9;font-weight:bold;width:190px;">${k}</td><td style="${td}${forte ? 'font-weight:bold;font-size:15px;color:#1e3a8a;' : ''}">${v}</td></tr>`;
       tabela = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}">
-        ${lin('Pedido', `<b>${e(p.pedido)}</b>`)}${lin('Data do pedido', dataBr(p.data_pedido))}${lin('Cliente', e(nomeCli(p)))}${lin('CNPJ', cnpjFmt(p.cnpj))}
-        ${lin('Vendedor', e(vend(p)))}${lin('Condição de pagamento', `${e(p.prazo || 'ANTECIPADO')}${p.tabela_preco ? ` (tabela de preço ${e(p.tabela_preco)})` : ''}`)}
-        ${lin('Total dos produtos', rs(p.total_produtos))}${lin('IPI', rs(p.vl_ipi || 0))}${lin('ST', rs(p.vl_st || 0))}${lin('ST interna', rs(p.vl_st_interna || 0))}
-        ${lin('TOTAL DO PEDIDO', rs(p.total_pedido), true)}${p.obs ? lin('Observação', e(p.obs)) : ''}</table>`;
+        ${lin('Pedido', `<b>${e(p.pedido)}</b>`)}${lin('Data do pedido', dataBr(p.data_pedido))}${lin('Cliente', e(nomeCli(p)))}${p.cnpj ? lin('CNPJ', cnpjFmt(p.cnpj)) : ''}
+        ${OPC.filter((c) => c.rot === 'Vendedor' && c.tem(p)).map((c) => lin(c.rot, c.v(p))).join('')}${lin('Condição de pagamento', e(condicao(p)))}
+        ${OPC.filter((c) => c.n && c.tem(p)).map((c) => lin(c.rot, c.v(p))).join('')}
+        ${lin('TOTAL DO PEDIDO', p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;font-size:13px;">${SEM_TOTAL}</span>` : rs(p.total_pedido), true)}${p.obs ? lin('Observação', e(p.obs)) : ''}</table>`;
     } else {
-      const temObs = ps.some((p) => p.obs); const temSti = ps.some((p) => p.vl_st_interna);
+      const cols = OPC.filter((c) => ps.some((p) => c.tem(p)));
+      const temObs = ps.some((p) => p.obs); const temCnpj = ps.some((p) => p.cnpj);
+      const nCols = 3 + (temCnpj ? 1 : 0) + cols.length;
+      const st = semTotal(ps);
       tabela = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}">
-        <tr><th style="${th}">Pedido</th><th style="${th}">Data</th><th style="${th}">Cliente</th><th style="${th}">CNPJ</th><th style="${th}">Vendedor</th>
-          <th style="${th}text-align:right;">Produtos</th><th style="${th}text-align:right;">IPI</th><th style="${th}text-align:right;">ST</th>${temSti ? `<th style="${th}text-align:right;">ST interna</th>` : ''}<th style="${th}text-align:right;">Total do pedido</th>${temObs ? `<th style="${th}">Observação</th>` : ''}</tr>
+        <tr><th style="${th}">Pedido</th><th style="${th}">Data</th><th style="${th}">Cliente</th>${temCnpj ? `<th style="${th}">CNPJ</th>` : ''}${cols.map((c) => `<th style="${th}${c.n ? 'text-align:right;' : ''}">${c.curto || c.rot}</th>`).join('')}
+          <th style="${th}text-align:right;">Total do pedido</th>${temObs ? `<th style="${th}">Observação</th>` : ''}</tr>
         ${ps.map((p, i) => `<tr style="${i % 2 ? 'background:#f8fafc;' : ''}"><td style="${td}"><b>${e(p.pedido)}</b></td><td style="${td}white-space:nowrap;">${dataBr(p.data_pedido)}</td><td style="${td}">${e(nomeCli(p))}</td>
-          <td style="${td}white-space:nowrap;">${cnpjFmt(p.cnpj)}</td><td style="${td}">${e(vend(p))}</td><td style="${tdn}">${rs(p.total_produtos)}</td><td style="${tdn}">${rs(p.vl_ipi || 0)}</td>
-          <td style="${tdn}">${rs(p.vl_st || 0)}</td>${temSti ? `<td style="${tdn}">${rs(p.vl_st_interna || 0)}</td>` : ''}<td style="${tdn}font-weight:bold;">${rs(p.total_pedido)}</td>${temObs ? `<td style="${td}">${e(p.obs || '')}</td>` : ''}</tr>`).join('')}
-        <tr><td colspan="${temSti ? 9 : 8}" style="${td}background:#e0e7ff;font-weight:bold;text-align:right;">TOTAL GERAL (${ps.length} pedidos)</td><td style="${tdn}background:#e0e7ff;font-weight:bold;font-size:15px;color:#1e3a8a;">${rs(totalDe(ps))}</td>${temObs ? `<td style="${td}background:#e0e7ff;"></td>` : ''}</tr></table>`;
+          ${temCnpj ? `<td style="${td}white-space:nowrap;">${p.cnpj ? cnpjFmt(p.cnpj) : ''}</td>` : ''}${cols.map((c) => `<td style="${c.n ? tdn : td}">${c.tem(p) ? c.v(p) : ''}</td>`).join('')}
+          <td style="${tdn}font-weight:bold;">${p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;">${SEM_TOTAL}</span>` : rs(p.total_pedido)}</td>${temObs ? `<td style="${td}">${e(p.obs || '')}</td>` : ''}</tr>`).join('')}
+        <tr><td colspan="${nCols}" style="${td}background:#e0e7ff;font-weight:bold;text-align:right;">TOTAL GERAL (${ps.length} pedidos${st ? `; ${st} sem valor` : ''})</td><td style="${tdn}background:#e0e7ff;font-weight:bold;font-size:15px;color:#1e3a8a;">${rs(totalDe(ps))}</td>${temObs ? `<td style="${td}background:#e0e7ff;"></td>` : ''}</tr></table>`;
     }
     return `<div style="${F}"><p style="margin:0 0 10px;">Olá, equipe do financeiro,</p><p style="margin:0 0 12px;">${e(saudacao(ps))}</p>${tabela}
       <p style="margin:14px 0 10px;">${e(PEDIDO_FIM)}</p><p style="margin:0;">${e(assinatura()).replace('\n', '<br>')}</p></div>`;
   }
   function emailTexto(ps) {
-    const um = (p) => [`Pedido: ${p.pedido} - ${dataBr(p.data_pedido)}`, `Cliente: ${nomeCli(p)}`, `CNPJ: ${cnpjFmt(p.cnpj)}`, `Vendedor: ${vend(p)}`,
-      `Condição de pagamento: ${p.prazo || 'ANTECIPADO'}${p.tabela_preco ? ` (tabela de preço ${p.tabela_preco})` : ''}`, `Total dos produtos: ${rs(p.total_produtos)}`,
-      `IPI: ${rs(p.vl_ipi || 0)} | ST: ${rs(p.vl_st || 0)} | ST interna: ${rs(p.vl_st_interna || 0)}`, `TOTAL DO PEDIDO: ${rs(p.total_pedido)}`, p.obs ? `Observação: ${p.obs}` : null].filter(Boolean).join('\n');
-    return `Olá, equipe do financeiro,\n\n${saudacao(ps)}\n\n${ps.map(um).join('\n\n----------\n\n')}${ps.length > 1 ? `\n\nTOTAL GERAL (${ps.length} pedidos): ${rs(totalDe(ps))}` : ''}\n\n${PEDIDO_FIM}\n\n${assinatura()}`;
+    const um = (p) => [`Pedido: ${p.pedido} - ${dataBr(p.data_pedido)}`, `Cliente: ${nomeCli(p)}`, p.cnpj ? `CNPJ: ${cnpjFmt(p.cnpj)}` : null,
+      p.vendedor || p.vendedor_codigo ? `Vendedor: ${vend(p)}` : null, `Condição de pagamento: ${condicao(p)}`,
+      ...OPC.filter((c) => c.n && c.tem(p)).map((c) => `${c.rot}: ${c.v(p)}`), `TOTAL DO PEDIDO: ${totalTxt(p)}`, p.obs ? `Observação: ${p.obs}` : null].filter(Boolean).join('\n');
+    const st = semTotal(ps);
+    return `Olá, equipe do financeiro,\n\n${saudacao(ps)}\n\n${ps.map(um).join('\n\n----------\n\n')}${ps.length > 1 ? `\n\nTOTAL GERAL (${ps.length} pedidos${st ? `; ${st} sem valor` : ''}): ${rs(totalDe(ps))}` : ''}\n\n${PEDIDO_FIM}\n\n${assinatura()}`;
   }
   // Copia formatado (HTML) e, para quem não aceita, o texto simples. Funciona também sem HTTPS (servidor na rede local).
   async function copiarFormatado(html, texto) {
@@ -157,6 +174,8 @@
     const quando = (x) => `${dataBr(x.em.slice(0, 10))} ${new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
     if (com) {
       return `<div class="ant-leitura">Última planilha com a coluna do prazo: <b>${esc(com.arquivo)}</b> (${quando(com)}): ${num(com.linhas)} linhas, coluna <b>${esc(com.coluna)}</b>, <b>${num(com.antecipados)}</b> antecipado(s).${com.prazos?.length ? ` Prazos na planilha: ${com.prazos.map(([p, n]) => `${esc(p)} (${num(n)})`).join(' · ')}.` : ''}`
+        + `${com.faltam?.length ? `<br><span class="ant-falta">⚠ A planilha não tem: <b>${com.faltam.map(esc).join(', ')}</b>. Esses campos ficam fora do e-mail. Inclua as colunas na consulta do ERP${com.faltam.includes('Total do pedido') ? ' (sem o total, o e-mail usa o valor da Timeline, quando houver)' : ''}.</span>` : ''}`
+        + `${com.colunas?.length ? ` <details class="ant-cols"><summary>Ver as ${num(com.colunas.length)} colunas da planilha</summary>${com.colunas.map(esc).join(' · ')}</details>` : ''}`
         + `${sem && sem.em > com.em ? ` <br>A Timeline lida depois (<b>${esc(sem.arquivo)}</b>, ${quando(sem)}) não tem a coluna PRAZO: os pedidos novos dela só entram aqui quando a planilha com o prazo for carregada de novo.` : ''}</div>`;
     }
     const l = sem; if (!l) return '<div class="ant-leitura ruim">Ainda não chegou nenhuma planilha do ERP com a coluna PRAZO (a condição de pagamento). Inclua essa coluna na consulta da Timeline de pedidos no ERP, ou carregue aqui a planilha dos antecipados.</div>';

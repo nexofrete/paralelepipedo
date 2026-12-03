@@ -33,3 +33,12 @@ test('antecipados: a Timeline com PRAZO também traz os antecipados, mas continu
   const sem = planilha([['900005', 'X', 'A']], ['NR_PEDIDO', 'NM_CLIENTE', 'ESTATUS_PEDIDO']);
   assert.deepStrictEqual(tipo(sem), { tem: false, so: false });
 });
+
+test('antecipados: colunas com outros nomes (Timeline de outro ERP)', () => {
+  const b = planilha([['900006', 'X', 'A', 'PAGTO ANTECIPADO', 250, 230, 20, 3, 'CICRANO', '77', 'ATACADO', 'ATIVO']],
+    ['NR_PEDIDO', 'NM_CLIENTE', 'ESTATUS_PEDIDO', 'COND_PAGAMENTO', 'VL_TOTAL_PEDIDO', 'VL_PRODUTOS', 'VL_ICMS_ST', 'VALOR_IPI', 'NM_VENDEDOR', 'CD_VENDEDOR', 'NM_TABELA_PRECO', 'ST']);
+  assert.deepStrictEqual(tipo(b), { tem: true, so: true });
+  const [l] = lerPlanilha(b);
+  assert.deepStrictEqual([l.prazo, l.total_pedido, l.total_produtos, l.vl_st, l.vl_ipi, l.vendedor, l.vendedor_codigo, l.tabela_preco],
+    ['PAGTO ANTECIPADO', 250, 230, 20, 3, 'CICRANO', '77', 'ATACADO']);
+});

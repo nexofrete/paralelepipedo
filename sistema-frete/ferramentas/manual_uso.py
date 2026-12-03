@@ -870,6 +870,12 @@ def parte_uso(g):
         'lista, a tela mostra a última planilha lida com essa coluna (quantas linhas, quantos antecipados e os prazos que vieram) e avisa, '
         'em amarelo, quando a Timeline lida não tem a coluna: nesse caso, inclua a coluna PRAZO na consulta da Timeline de pedidos no ERP '
         'ou carregue a planilha dos antecipados.',
+        '<b>Vendedor, valores e tabela de preço</b>: vêm das colunas CdChamada e NmCurto (ou CD_VENDEDOR, NM_VENDEDOR), NmPreco (ou '
+        'NM_TABELA_PRECO, TABELA_PRECO), TOTAL_PRODUTOS (ou VL_PRODUTOS), VL_IPI, VL_ST (ou VL_ICMS_ST), VL_ST_INTERNA e TOTAL_PEDIDO (ou '
+        'VL_TOTAL_PEDIDO, VALOR_PEDIDO). Quando a planilha não tem alguma delas, a tela avisa quais faltam (e mostra todas as colunas da '
+        'planilha, em Ver as colunas) e o e-mail sai sem essas linhas; sem o total, usa o valor da Timeline (VALOR_FATURADO), quando houver. '
+        'Uma planilha que não traz um campo não apaga o valor que outra já trouxe (ex.: a Timeline só com o PRAZO não apaga os valores '
+        'da planilha dos antecipados).',
         '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Cancelados no ERP e Todos. '
         'Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
         '<b>E-mail</b> (na linha) ou <b>E-mail dos selecionados</b> (marque vários): abre a janela <b>E-mail para o financeiro</b> com o '

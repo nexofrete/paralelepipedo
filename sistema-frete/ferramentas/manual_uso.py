@@ -743,7 +743,8 @@ def parte_uso(g):
         'coluna Data Inicial Wms). Quando um pedido que já tinha uma data de integração aparece com uma data nova, ele foi integrado de '
         'novo no WMS (2a liberação) e ganha o selo laranja <b>"2a lib."</b> com as setas circulares, na tela Pedidos (ao lado da Data '
         'Inicial Wms) e na Mesa de operação (nas abas, nos cartões e na ficha, que mostra cada integração). Ao passar o mouse aparecem '
-        'as datas. Na Mesa, a caixa <b>Só 2a liberação</b> mostra só esses pedidos em todas as abas. O DTH_INICIO do Dados de Expedição '
+        'as datas. Nas listas da Mesa aparecem os dois selos: o roxo (liberado de novo pelo e-mail do comercial) e o laranja (nova '
+        'integração no WMS); a caixa <b>Só 2a liberação</b> mostra só os pedidos com um dos dois, em todas as abas. O DTH_INICIO do Dados de Expedição '
         '(início da expedição) não conta, e as datas só começam a ser guardadas a partir desta versão.',
         'Pedido ainda sem nota que <b>não veio em nenhum e-mail de liberação</b> mostra o aviso "sem e-mail de liberação" na coluna Liberação comercial; na Mesa de operação, o mesmo aviso aparece em cada exceção do pedido e na ficha.',
         'Os PDFs dos e-mails de liberação também podem ir pelo <b>Carregar planilhas</b> ou ficar na <b>Pasta das planilhas</b>: o '

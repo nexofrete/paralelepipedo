@@ -173,7 +173,9 @@
       return `<select class="mxa-motivo" data-mxa-motivo="${esc(l.chave)}" title="${esc(l.motivo ? `${l.motivo} — ${l.motivo_por || ''} ${dh(l.motivo_em)}` : 'Escolha o motivo')}">
         <option value="">${l.motivo ? '— tirar o motivo —' : 'Motivo…'}</option>${opcoes.map((m) => `<option ${m === l.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('')}<option value="__outro">Outro…</option></select>`;
     };
-    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${reint(l.integracoes)}`;
+    // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
+    const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
+    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${relibEmail(l)}${reint(l.integracoes)}`;
     const obs = (l) => (l.obs ? `<span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span>` : '');
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
     const resolver = (l) => `<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar)">✓ Resolvido</button>`;
@@ -219,7 +221,7 @@
         <div class="mxa-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
           <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''} · na expedição ${num(d.na_expedicao)} vol. (${num(d.na_expedicao_pedidos)} ped.)</small></div>
         <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente ou nº do pedido" value="${esc(buscaAbas)}">
-        <label class="mx-check" title="Só os pedidos com mais de uma Data Integração no WMS (liberados de novo)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
+        <label class="mx-check" title="Só os pedidos liberados de novo: mais de um e-mail de liberação do comercial (selo roxo) ou nova Data Integração no WMS (selo laranja)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <span class="mx-hora">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}

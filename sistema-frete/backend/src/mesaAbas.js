@@ -75,8 +75,8 @@ async function abas(req, q = {}) {
   const r = await require('./pedidos').pedidos(req, { de: somarDias(hoje, -60), ate: hoje });
   const busca = norm(q.busca);
   const todos = r.pedidos.filter((p) => (!busca || String(p.pedido) === String(q.busca).trim() || norm(p.cliente).includes(busca) || norm(p.nome_curto).includes(busca))
-    // Só os liberados de novo (mais de uma data de integração no WMS).
-    && (q.reint !== '1' || (p.wms_integracoes || []).length > 1));
+    // Só os liberados de novo: mais de um e-mail de liberação do comercial ou mais de uma data de integração no WMS.
+    && (q.reint !== '1' || (p.wms_integracoes || []).length > 1 || (p.lib_comercial_qtd || 0) > 1));
   const nums = todos.map((p) => String(p.pedido));
   const cfg = await config();
   const { rows: emis } = await pool.query(`SELECT numero_pedido, to_char(emitido_em, 'YYYY-MM-DD HH24:MI') AS em, usuario_nome FROM mesa_emissoes WHERE numero_pedido = ANY($1::text[])`, [nums]).catch(() => ({ rows: [] }));
@@ -101,7 +101,7 @@ async function abas(req, q = {}) {
       situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, separador: p.separador, conferente: p.conferente,
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje,
-      integracoes: p.wms_integracoes || [], ...extra };
+      integracoes: p.wms_integracoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [], ...extra };
   };
   const listas = Object.fromEntries(ABAS.map((a) => [a.id, []]));
   for (const p of todos) {

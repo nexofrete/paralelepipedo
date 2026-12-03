@@ -876,8 +876,12 @@ def parte_uso(g):
         'planilha, em Ver as colunas) e o e-mail sai sem essas linhas; sem o total, usa o valor da Timeline (VALOR_FATURADO), quando houver. '
         'Uma planilha que não traz um campo não apaga o valor que outra já trouxe (ex.: a Timeline só com o PRAZO não apaga os valores '
         'da planilha dos antecipados).',
-        '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Cancelados no ERP e Todos. '
-        'Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
+        '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Já faturados (o pedido já tem '
+        'NF e a cobrança não foi marcada como paga: saem de A cobrar e Enviado, porque a Timeline traz também o histórico), Cancelados no ERP '
+        'e Todos. Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
+        '<b>Busca pelo número do pedido</b>: acha o pedido em qualquer período e em qualquer cartão. Se ele não for antecipado, a tela diz '
+        'por quê: o prazo dele na planilha do ERP (ex.: 60 DIAS), o PRAZO vazio, que ele não estava na última planilha com o PRAZO ou que '
+        'ainda não chegou ao sistema.',
         '<b>E-mail</b> (na linha) ou <b>E-mail dos selecionados</b> (marque vários): abre a janela <b>E-mail para o financeiro</b> com o '
         'e-mail pronto: saudação, a tabela do pedido (pedido e data, cliente, CNPJ, vendedor, condição e tabela de preço, total dos produtos, '
         'IPI, ST, ST interna, total do pedido e a observação) ou, com vários pedidos, uma linha por pedido e o total geral, o pedido de '

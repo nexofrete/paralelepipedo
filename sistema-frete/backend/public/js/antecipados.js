@@ -22,7 +22,7 @@
   const enviar = (met, c, b) => api(c, { method: met, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
 
   const COBR = { a_cobrar: 'A cobrar', enviado: 'Enviado ao financeiro', pago: 'Pago', nao_cobrar: 'Não cobrar' };
-  const CHIPS = [['a_cobrar', 'A cobrar'], ['enviado', 'Enviado ao financeiro'], ['pago', 'Pago'], ['nao_cobrar', 'Não cobrar'], ['cancelados', 'Cancelados no ERP'], ['', 'Todos']];
+  const CHIPS = [['a_cobrar', 'A cobrar'], ['enviado', 'Enviado ao financeiro'], ['pago', 'Pago'], ['nao_cobrar', 'Não cobrar'], ['faturados', 'Já faturados'], ['cancelados', 'Cancelados no ERP'], ['', 'Todos']];
   const filtro = { cobranca: 'a_cobrar', busca: '', de: '', ate: '' };
   const marcados = new Set();
   let dados = null;
@@ -182,6 +182,18 @@
     return `<div class="ant-leitura ruim">⚠ A última planilha do ERP lida (<b>${esc(l.arquivo)}</b>, ${quando(l)}, ${num(l.linhas)} linhas) <b>não tem a coluna PRAZO</b> (a condição de pagamento), então o sistema não sabe quais pedidos são antecipados. Inclua a coluna PRAZO na consulta da Timeline de pedidos no ERP (a mesma do relatório de antecipados), ou carregue aqui a planilha dos antecipados.</div>`;
   }
 
+  // Procurou um número de pedido que não está na lista: diz por quê.
+  function naoAchou() {
+    const n = dados.nao_achou; if (!n) return '';
+    const com = dados.leitura?.com;
+    let msg;
+    if (n.na_planilha && n.prazo && !/ANTEC/i.test(n.prazo)) msg = `O pedido <b>${esc(n.pedido)}</b>${n.cliente ? ` (${esc(n.cliente)})` : ''} está na planilha do ERP com o prazo <b>${esc(n.prazo)}</b>: não é antecipado.`;
+    else if (n.na_planilha) msg = `O pedido <b>${esc(n.pedido)}</b>${n.cliente ? ` (${esc(n.cliente)})` : ''} está na planilha do ERP <b>sem o PRAZO preenchido</b>; confira a condição de pagamento dele no ERP.`;
+    else if (n.no_sistema) msg = `O pedido <b>${esc(n.pedido)}</b>${n.cliente ? ` (${esc(n.cliente)})` : ''} está no sistema${n.nf ? ` (NF ${esc(n.nf)})` : ''}, mas não estava na última planilha com o PRAZO${com ? ` (${esc(com.arquivo)}, ${dataBr(com.em.slice(0, 10))})` : ''}; ele entra aqui quando vier numa planilha com o prazo ANTECIPADO.`;
+    else msg = `O pedido <b>${esc(n.pedido)}</b> ainda não chegou ao sistema${com ? ` (última planilha com o PRAZO lida em ${dataBr(com.em.slice(0, 10))} ${new Date(com.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})` : ''}. Se ele é novo, aparece depois da próxima atualização da Timeline.`;
+    return `<tr><td colspan="10" class="mx-vazio" style="text-align:left;">🔎 ${msg}</td></tr>`;
+  }
+
   function desenhar() {
     const d = dados; const r = d.resumo;
     const pode = podeEditar();
@@ -223,7 +235,7 @@
           ${pode ? `<button class="mxa-btn" id="antPagoSel" ${marcados.size ? '' : 'disabled'}>✓ Marcar selecionados como pagos</button>` : ''}<span id="antMsg" class="mxa-dica" style="margin:0;"></span></div>
         <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab ant-tab"><thead><tr><th></th><th></th><th>Pedido</th><th>Cliente</th><th>CNPJ</th><th>Vendedor</th>
           <th>Produtos</th><th>IPI / ST</th><th>Total pedido</th><th>Cobrança / situação</th></tr></thead>
-          <tbody>${linhas || `<tr><td colspan="10" class="mx-vazio">Nenhum pedido antecipado ${filtro.cobranca ? `em "${esc(CHIPS.find((c) => c[0] === filtro.cobranca)[1])}"` : ''} no período. Carregue a planilha do ERP com a coluna PRAZO.</td></tr>`}</tbody></table></div>
+          <tbody>${linhas || naoAchou() || `<tr><td colspan="10" class="mx-vazio">Nenhum pedido antecipado ${filtro.cobranca ? `em "${esc(CHIPS.find((c) => c[0] === filtro.cobranca)[1])}"` : ''} no período. Carregue a planilha do ERP com a coluna PRAZO.</td></tr>`}</tbody></table></div>
       </div>`;
     ligar();
   }

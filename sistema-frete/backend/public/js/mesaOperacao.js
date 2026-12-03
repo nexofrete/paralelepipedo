@@ -18,6 +18,8 @@
   const dh = (v) => (v ? `${dia(v)}${/ 00:00$/.test(String(v).slice(0, 16)) || String(v).length <= 10 ? '' : ` ${String(v).slice(11, 16)}`}` : '—');
   const tempo = (h) => (h == null ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${num(h, h < 10 ? 1 : 0)} h` : `${num(h / 24, 1)} d`);
   const erro = (e) => mostrarAlerta(e.message, { tipo: 'erro' });
+  // Pedido liberado de novo pelo WMS (mais de uma Data Integração): selo laranja "🔁 2ª lib." com as datas.
+  const reint = (datas) => (datas && datas.length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${datas.length} vezes no WMS (liberado de novo): ${datas.map((x) => `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}`).join(', ')}`)}">🔁 ${datas.length}ª lib.</span>` : '');
   // Nome curto no cartão: primeiro e último nome ("JANSSEY DA SILVA PEREREIRA LIMA" → "JANSSEY LIMA"); vários, o primeiro e "+N".
   const curto = (nomes) => {
     const ls2 = String(nomes || '').split(',').map((t) => t.trim()).filter(Boolean);
@@ -33,14 +35,15 @@
   // Visão: 'abas' (as 5 tarefas da mesa; padrão) ou 'fluxo' (colunas e fila de exceções).
   let modo = ls('modo') === 'fluxo' ? 'fluxo' : 'abas';
   const ABAS_IDS = ['sem_lib', 'emitir', 'sep_sem', 'sep_com', 'nao_conferiu', 'nao_faturou', 'cancelados'];
-  let abaAtual = ABAS_IDS.includes(ls('aba')) ? ls('aba') : 'sem_lib'; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
+  let abaAtual = ABAS_IDS.includes(ls('aba')) ? ls('aba') : 'sem_lib';
+  let soReint = false; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
   const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
   async function carregar() {
     if (carregando) return; carregando = true;
     try {
       if (modo === 'abas') {
-        dadosAbas = await api(`/abas?${new URLSearchParams({ aba: abaAtual, busca: buscaAbas })}`);
+        dadosAbas = await api(`/abas?${new URLSearchParams({ aba: abaAtual, busca: buscaAbas, reint: soReint ? '1' : '' })}`);
         desenharAbas(); return;
       }
       const q = new URLSearchParams({ cliente: filtro.cliente, transportadora: filtro.transportadora, uf: filtro.uf, so_prioridade: filtro.so_prioridade ? '1' : '' });
@@ -170,7 +173,7 @@
       return `<select class="mxa-motivo" data-mxa-motivo="${esc(l.chave)}" title="${esc(l.motivo ? `${l.motivo} — ${l.motivo_por || ''} ${dh(l.motivo_em)}` : 'Escolha o motivo')}">
         <option value="">${l.motivo ? '— tirar o motivo —' : 'Motivo…'}</option>${opcoes.map((m) => `<option ${m === l.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('')}<option value="__outro">Outro…</option></select>`;
     };
-    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>`;
+    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${reint(l.integracoes)}`;
     const obs = (l) => (l.obs ? `<span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span>` : '');
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
     const resolver = (l) => `<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar)">✓ Resolvido</button>`;
@@ -216,6 +219,7 @@
         <div class="mxa-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
           <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''} · na expedição ${num(d.na_expedicao)} vol. (${num(d.na_expedicao_pedidos)} ped.)</small></div>
         <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente ou nº do pedido" value="${esc(buscaAbas)}">
+        <label class="mx-check" title="Só os pedidos com mais de uma Data Integração no WMS (liberados de novo)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <span class="mx-hora">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}
@@ -240,6 +244,7 @@
     let t = null;
     $('mxaBusca').addEventListener('input', (e) => { buscaAbas = e.target.value.trim(); clearTimeout(t); t = setTimeout(() => carregar().catch(erro), 500); });
     $('mxaAtualizar').addEventListener('click', () => carregar().catch(erro));
+    $('mxaReint').addEventListener('change', (e) => { soReint = e.target.checked; carregar().catch(erro); });
     $('mxaFluxo').addEventListener('click', () => { modo = 'fluxo'; ls('modo', 'fluxo'); carregar().catch(erro); });
     $('mxaCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade({ capacidade: d.capacidade, capacidade_do_dia: d.capacidade_do_dia, capacidade_motivo: d.capacidade_motivo, capacidade_padrao: d.capacidade_padrao, capacidade_amanha: d.capacidade_amanha }); });
     $('mxaConfig')?.addEventListener('click', () => editarMotivos());
@@ -300,7 +305,7 @@
       <div class="mx-col-cab"><b>${esc(c.nome)}</b><span class="mx-qtd">${num(c.total)}</span>${c.volumes ? `<span class="mx-vol" title="Volumes (etiquetas) dos pedidos desta coluna">${num(c.volumes)} vol.</span>` : ''}
         <small>${c.fora ? `<span class="mx-txt-ruim">${c.fora} fora do prazo</span> · ` : ''}${c.media_horas != null ? `média ${tempo(c.media_horas)}` : ''}${c.limite ? ` · limite ${c.limite} h` : ''}</small></div>
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
-          <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
+          <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}${reint(x.integracoes)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
           ${x.peso || x.volumes || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.volumes ? `${num(x.volumes)} vol.` : '', x.peso ? `${num(x.peso)} kg` : ''].filter(Boolean).join(' · ')}</div>` : ''}
           ${x.obs ? `<div class="mx-obs" title="${esc(x.obs)}">📝 ${esc(x.obs)}</div>` : ''}
@@ -388,7 +393,8 @@
       ...(p.lib_comercial_qtd > 1 ? p.lib_comercial_lista.map((l, i) => [`${i + 1}ª liberação comercial`, l.em, l.de ? `por ${l.de}` : ''])
         : [['Liberação comercial', p.lib_comercial, p.lib_comercial ? (p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '') : '⚠ Sem e-mail de liberação do comercial']]),
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
-      ['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : ''],
+      ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : ''])
+        : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '']]),
       ['Início da separação', p.sep_inicio, p.separador ? `👤 ${p.separador}` : ''],
       ['Fim da separação', p.sep_fim, ''],
       ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : ''],

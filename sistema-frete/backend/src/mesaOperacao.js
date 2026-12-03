@@ -125,7 +125,7 @@ async function painel(req, q = {}) {
     const cartoes = lista.filter((p) => c.sits.includes(p.situacao) && (c.id !== 'entregue' || doDia(p.data_entrega))).map((p) => {
       const h = horas(c.desde(p), agora);
       return { id: p.id, pedido: p.pedido, cliente: p.nome_curto || p.cliente, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
-        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null };
+        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null, integracoes: p.wms_integracoes || [] };
     }).sort((a, b) => Number(!!b.prioridade) - Number(!!a.prioridade) || (b.horas ?? -1) - (a.horas ?? -1));
     const tempos = cartoes.map((x) => x.horas).filter((x) => x != null);
     return { id: c.id, nome: c.nome, limite: lim ?? null, total: cartoes.length, fora: cartoes.filter((x) => x.cor === 'vermelho').length, volumes: cartoes.reduce((t, x) => t + (x.volumes || 0), 0),

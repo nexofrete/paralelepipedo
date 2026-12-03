@@ -150,6 +150,7 @@ async function pedidos(req, q = {}) {
   const wms = await dadosWms(lista.map((r) => r.pedido));
   const libs = await require('./liberacaoComercial').dosPedidos(lista.map((r) => r.pedido));
   const obs = await observacoes(lista.map((r) => r.pedido));
+  const integ = await require('./pedidosWms').integracoesDos(lista.map((r) => r.pedido));
   for (const r of lista) {
     const w = wms.get(String(r.pedido)) || {};
     Object.assign(r, {
@@ -163,7 +164,9 @@ async function pedidos(req, q = {}) {
       lib_comercial_de: libs.get(String(r.pedido))?.email_de || libs.get(String(r.pedido))?.usuario_nome || null,
       // Liberações comerciais (e-mails): quantas e a última (pedido liberado de novo = "2ª liberação").
       lib_comercial_qtd: libs.get(String(r.pedido))?.liberacoes?.length || 0, lib_comercial_lista: libs.get(String(r.pedido))?.liberacoes || [],
-      lib_comercial_ultima: (libs.get(String(r.pedido))?.liberacoes || []).slice(-1)[0]?.em || null, tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
+      lib_comercial_ultima: (libs.get(String(r.pedido))?.liberacoes || []).slice(-1)[0]?.em || null,
+      // Datas de integração no WMS: mais de uma = liberado de novo (2ª liberação pelo WMS).
+      wms_integracoes: integ.get(String(r.pedido)) || [], tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
       conferencia_pct: w.conferencia_pct ?? null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
     });
     // Início da conferência só com o dia (meia-noite: veio da planilha do WMS sem a hora): sem duração.

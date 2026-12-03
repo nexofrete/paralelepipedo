@@ -4019,6 +4019,14 @@ ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_vencimento DATE;
 ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_conceder_ate DATE;
 ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ferias_dias_gozados INTEGER;
 CREATE INDEX IF NOT EXISTS idx_ferias_inicio ON ferias (inicio) WHERE status <> 'cancelada';
+-- Datas de integração no WMS de cada pedido (Data Integração do Acompanhamento da Separação): uma data nova para um pedido que
+-- já tinha outra = o pedido foi liberado de novo (2ª liberação) — src/pedidosWms.js.
+CREATE TABLE IF NOT EXISTS pedidos_wms_integracoes (
+    numero_pedido VARCHAR(50) NOT NULL,
+    data          DATE NOT NULL,
+    visto_em      TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (numero_pedido, data)
+);
 CREATE TABLE IF NOT EXISTS ferias_config (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1), emails TEXT, dias_aviso INTEGER NOT NULL DEFAULT 7, email_diario BOOLEAN NOT NULL DEFAULT FALSE
 );

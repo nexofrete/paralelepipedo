@@ -73,6 +73,8 @@
   const libCom = (p) => `${!p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) ? '<span class="pd-sem-email" title="Nenhum e-mail de liberação do comercial traz este pedido">⚠ sem e-mail de liberação</span>' : p.lib_comercial ? `<span title="${esc(p.lib_comercial_origem === 'manual' ? `Digitada por ${p.lib_comercial_de || '?'}` : `Do e-mail de ${p.lib_comercial_de || '?'}`)}">${dh(p.lib_comercial)}${p.lib_comercial_origem === 'manual' ? ' <small>(manual)</small>' : ''}</span>` : '—'}`
     + relib(p)
     + (podeImportar() ? ` <a href="#" data-pd-libcom="${esc(p.pedido)}" data-valor="${esc(p.lib_comercial || '')}" title="Editar a liberação comercial" style="text-decoration:none;">✏</a>` : '');
+  // Pedido integrado mais de uma vez no WMS (Data Integração nova = liberado de novo): selo laranja "🔁 2ª lib.".
+  const reintPd = (p) => ((p.wms_integracoes || []).length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${p.wms_integracoes.length} vezes no WMS (liberado de novo): ${p.wms_integracoes.map((x) => dia(x)).join(', ')}`)}">🔁 ${p.wms_integracoes.length}ª lib.</span>` : '');
   // Pedido liberado mais de uma vez pelo comercial: selo "2ª lib." (a lista das liberações ao passar o mouse).
   const relib = (p) => (p.lib_comercial_qtd > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${p.lib_comercial_qtd} vezes pelo comercial:\n${p.lib_comercial_lista.map((l, i) => `${i + 1}ª ${dh(l.em)}${l.de ? ` (${l.de})` : ''}`).join('\n')}`)}">${p.lib_comercial_qtd}ª lib. ${dh(p.lib_comercial_ultima)}</span>` : '');
   // Pedido sem dados do WMS: "🔎 buscar" consulta só ele, na hora.
@@ -87,7 +89,7 @@
         <td style="max-width:220px; min-width:200px; white-space:normal;">${esc(p.cliente || '—')}${fraco([p.nome_curto, cnpjF(p.cnpj)].filter(Boolean).map(esc).join(' · ') || '&nbsp;')}</td>
         <td style="white-space:nowrap;">${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}${fraco(esc(p.expedicao || '—'))}${p.lib_comercial || podeImportar() ? fraco(`comercial: ${libCom(p)}`) : ''}</td>
         <td style="white-space:nowrap;">${num(p.peso, 1)} kg${fraco(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}</td>
-        <td>${esc(p.status_wms || '—')}${buscarWms(p)}${p.data_inicial || p.exp_wms ? fraco([p.exp_wms ? `exp. ${esc(p.exp_wms)}` : '', p.data_inicial ? `desde ${dhDia(p.data_inicial)}` : ''].filter(Boolean).join(' · ')) : ''}${p.cancelado_wms ? '<br><span class="oc-sit cancelado">cancelado no WMS</span>' : ''}</td>
+        <td>${esc(p.status_wms || '—')}${buscarWms(p)}${p.data_inicial || p.exp_wms ? fraco([p.exp_wms ? `exp. ${esc(p.exp_wms)}` : '', p.data_inicial ? `desde ${dhDia(p.data_inicial)}${reintPd(p)}` : ''].filter(Boolean).join(' · ')) : ''}${p.cancelado_wms ? '<br><span class="oc-sit cancelado">cancelado no WMS</span>' : ''}</td>
         <td style="white-space:nowrap;">${[
           p.qtd_etiquetas != null ? `${num(p.qtd_etiquetas)} etq.` : '',
           p.sep_inicio ? `separação ${dh(p.sep_inicio)}${p.sep_fim ? ` → ${String(p.sep_fim).slice(11, 16)}${p.sep_minutos != null ? ` (${duracao(p.sep_minutos)})` : ''}` : ' (em andamento)'}${p.separador ? ` · 👤 ${esc(p.separador)}` : ''}` : (p.separador ? `separador ${esc(p.separador)}` : ''),
@@ -109,7 +111,7 @@
         ${nw(esc(p.nome_curto || '—'))}${nw(esc(p.pedido_cliente || '—'))}
         ${nw(`${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}`)}${nw(libCom(p))}
         ${nw(p.peso == null ? '—' : `${num(p.peso, 1)} kg`)}${nw(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}
-        ${nw(`${esc(p.status_wms || '—')}${buscarWms(p)}`)}${nw(dhDia(p.data_inicial))}${nw(esc(p.expedicao || '—'))}
+        ${nw(`${esc(p.status_wms || '—')}${buscarWms(p)}`)}${nw(`${dhDia(p.data_inicial)}${reintPd(p)}`)}${nw(esc(p.expedicao || '—'))}
         ${nw(p.qtd_etiquetas == null ? '—' : num(p.qtd_etiquetas))}${nw(esc(p.separador || '—'))}${nw(dh(p.sep_inicio))}${nw(dh(p.sep_fim))}${nw(esc(p.conferente || '—'))}${nw(dhDia(p.conf_inicio))}${nw(dh(p.conf_fim))}
         ${nw(p.tem_wms ? (p.cancelado_wms ? '<span class="oc-sit cancelado">S</span>' : 'N') : '—')}
         ${nw(p.id && p.nf ? `<a href="#" data-pd-nota="${p.id}">${esc(p.nf)}</a>` : esc(p.nf || '—'))}${nw(dia(p.emissao_nf))}</tr>`).join('')

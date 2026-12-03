@@ -2514,3 +2514,6 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-tab tr.mxa-verm td:first-child { box-shadow: inset 3px 0 0 var(--vermelho); }
 @media (max-width: 1200px) { .mxa-abas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .mxa-abas { grid-template-columns: repeat(2, 1fr); } }
+
+/* Pedido integrado de novo no WMS (2ª liberação pela Data Integração): selo laranja. */
+.mx-reint { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 8px; background: rgba(234, 88, 12, .14); color: #c2410c; white-space: nowrap; }

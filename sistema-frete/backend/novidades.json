@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "2ª liberação pelo WMS: quando o Acompanhamento da Separação traz uma Data Integração nova para um pedido que já tinha outra, ele ganha o selo laranja 🔁 2ª lib. na tela Pedidos e na Mesa de operação (abas, cartões e ficha com cada integração); na Mesa, a caixa Só 2ª liberação filtra esses pedidos."},
         {"area": "Correção", "texto": "Atualização automática da planilha do Excel roda escondida, sem abrir a janela preta a cada vez (no Windows 11 a janela aparecia). Para quem já tinha criado a tarefa: rodar o instalar-atualizacao-planilha.bat de novo."},
         {"area": "Sistema", "texto": "Tela de login, rodapé do painel e Sobre o sistema mostram a data e a hora do código da versão e quando a atualização foi aplicada (ex.: Nexofrete v1.74.0 · 02/12/2026 16:11 · atualizado em 02/12/2026 16:30), para conferir se a atualização é a mais nova."},
         {"area": "Correção", "texto": "Atualizar Tudo automático do Excel: a tabela da Timeline era atualizada, mas o script dizia \"nenhuma consulta foi atualizada\" (conferia uma data que o Excel não muda nesse caso). Agora confere pela resposta do próprio Excel ao atualizar a tabela."},

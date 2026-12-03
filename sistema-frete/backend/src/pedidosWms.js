@@ -135,6 +135,8 @@ function lerPlanilha(buffer) {
   if (!mapa.some((m) => m.campo === 'numero_pedido')) throw Object.assign(new Error('Não achei a coluna "Número Pedido".'), { status: 400 });
   if (mapa.length < 2) throw Object.assign(new Error('A planilha não tem nenhuma coluna do WMS (Situação Wms ou Status/WMS, Data Inicial, Usuário, Data/Imp. Etq, Qtd. Etiquetas, Início/Final da Separação ou Data Início/Finalização, Cancelado Wms).'), { status: 400 });
   const invalidos = {}; const preenchidos = {};
+  const integracoes = new Map();
+  const colIntegracao = (() => { const m = mapa.find((x) => x.campo === 'data_inicial'); return m && semAcento(m.col) !== 'dth inicio'; })();
   const porPedido = new Map();
   for (const l of linhas) {
     const o = {};
@@ -146,6 +148,8 @@ function lerPlanilha(buffer) {
     }
     // Sem a coluna Cancelado Wms (relatórios do WMS em CSV): o cancelamento vem da situação (CANCELADO / CANCELADA).
     if (o.status && o.cancelado == null && !mapa.some((m) => m.campo === 'cancelado')) o.cancelado = /CANCELAD/i.test(o.status);
+    // Datas de integração (Data Integração / Data Inicial; não o DTH_INICIO do Dados de Expedição, que é o início da expedição).
+    if (o.numero_pedido && o.data_inicial && colIntegracao) { if (!integracoes.has(o.numero_pedido)) integracoes.set(o.numero_pedido, new Set()); integracoes.get(o.numero_pedido).add(String(o.data_inicial).slice(0, 10)); }
     if (o.numero_pedido) porPedido.set(o.numero_pedido, porPedido.has(o.numero_pedido) ? juntar(porPedido.get(o.numero_pedido), o) : o);
   }
   // Coluna em que a maioria dos valores não é do tipo dela (ex.: "Qtd. Etiquetas" com datas): as colunas estão
@@ -155,7 +159,8 @@ function lerPlanilha(buffer) {
     const nome = (c) => mapa.find((m) => m.campo === c)?.col || c;
     throw Object.assign(new Error(`As colunas da planilha parecem deslocadas: ${trocadas.map((c) => `"${nome(c)}" (${invalidos[c]} de ${preenchidos[c]} valores não são do tipo da coluna)`).join(', ')}. Nada foi gravado. Confira se cada coluna traz o dado do título dela.`), { status: 400, invalidos });
   }
-  return { linhas: [...porPedido.values()], total: linhas.length, colunas: mapa.map((m) => ({ campo: m.campo, coluna: m.col })), invalidos };
+  return { linhas: [...porPedido.values()], total: linhas.length, colunas: mapa.map((m) => ({ campo: m.campo, coluna: m.col })), invalidos,
+    integracoes: [...integracoes].flatMap(([n, ds]) => [...ds].map((d) => [n, d])) };
 }
 
 // Grava (célula vazia não apaga o que já estava).
@@ -189,10 +194,30 @@ function tipoDaPlanilha(buffer) {
   return { erp, wms };
 }
 
+// Guarda as datas de integração no WMS; devolve quantos pedidos ganharam uma data nova além da que já tinham (2ª liberação).
+async function registrarIntegracoes(pares) {
+  if (!pares?.length) return 0;
+  // A subconsulta enxerga só as datas de antes deste INSERT: data nova num pedido que já tinha outra = liberado de novo.
+  const { rows } = await pool.query(`WITH novas AS (
+      INSERT INTO pedidos_wms_integracoes (numero_pedido, data) SELECT * FROM UNNEST($1::text[], $2::date[]) ON CONFLICT DO NOTHING RETURNING numero_pedido)
+    SELECT COUNT(DISTINCT n.numero_pedido)::int AS n FROM novas n WHERE EXISTS (SELECT 1 FROM pedidos_wms_integracoes i WHERE i.numero_pedido = n.numero_pedido)`,
+  [pares.map((p) => p[0]), pares.map((p) => p[1])]).catch((e) => { console.error('[pedidos WMS] datas de integração:', e.message); return { rows: [{ n: 0 }] }; });
+  return rows[0]?.n || 0;
+}
+// Datas de integração de cada pedido (mais de uma = liberado de novo).
+async function integracoesDos(numeros) {
+  const ids = [...new Set((numeros || []).filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const { rows } = await pool.query(`SELECT numero_pedido, array_agg(to_char(data, 'YYYY-MM-DD') ORDER BY data) AS datas FROM pedidos_wms_integracoes
+    WHERE numero_pedido = ANY($1::text[]) GROUP BY numero_pedido`, [ids]).catch(() => ({ rows: [] }));
+  return new Map(rows.map((r) => [r.numero_pedido, r.datas]));
+}
+
 async function importar(buffer) {
   const r = lerPlanilha(buffer);
   const gravados = await gravar(r.linhas);
-  return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos };
+  const novas = await registrarIntegracoes(r.integracoes);
+  return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos, reintegrados: novas };
 }
 
-module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, gravar, importar, tipoDaPlanilha, COLUNAS };
+module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, gravar, importar, tipoDaPlanilha, integracoesDos, registrarIntegracoes, COLUNAS };

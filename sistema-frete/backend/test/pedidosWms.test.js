@@ -114,3 +114,12 @@ test('CSV do WMS: Acompanhamento da Separação (linhas repetidas, Windows-1252)
   assert.deepStrictEqual(e, { numero_pedido: '900002', status: 'FINALIZADO', data_inicial: '2026-10-16 12:35:00', expedicao_numero: '81557', expedicao_fim: '2026-10-21 09:11:00', cancelado: false });
   assert.strictEqual(lerPlanilha(latin1('Número do Pedido;Status\r\n900003;CANCELADO')).linhas[0].cancelado, true);
 });
+
+test('datas de integração no WMS: só a Data Integração conta (não o DTH_INICIO do Dados de Expedição)', () => {
+  const { lerPlanilha } = require('../src/pedidosWms');
+  const latin1 = (t) => Buffer.from(t, 'latin1');
+  const a = lerPlanilha(latin1('Número do Pedido;Data Integração;Status\r\n900010;24/11/2026;INTEGRADO\r\n900010;26/11/2026;INTEGRADO\r\n900011;25/11/2026;INTEGRADO'));
+  assert.deepStrictEqual(a.integracoes.sort(), [['900010', '2026-11-24'], ['900010', '2026-11-26'], ['900011', '2026-11-25']]);
+  const e = lerPlanilha(latin1('COD_EXPEDICAO;CARGA;DTH_INICIO;SITUACAO_EXPEDICAO\r\n1;900010;27/11/2026 10:00;FINALIZADO'));
+  assert.deepStrictEqual(e.integracoes, []);
+});

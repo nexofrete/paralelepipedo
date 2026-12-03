@@ -739,6 +739,12 @@ def parte_uso(g):
         'aparecem todas as liberações e quem mandou. O botão <b>2ª liberação</b>, ao lado das situações, mostra só esses pedidos. A '
         'Liberação comercial continua sendo a primeira; o tempo de espera (relatórios e Mesa de operação) conta a partir da última. O Excel '
         'leva a quantidade de liberações e a última. Para marcar os pedidos de e-mails antigos, carregue de novo os PDFs desses e-mails.',
+        '<b>Liberado de novo pelo WMS</b>: o sistema guarda cada <b>Data Integração</b> que chega no Acompanhamento da Separação (a '
+        'coluna Data Inicial Wms). Quando um pedido que já tinha uma data de integração aparece com uma data nova, ele foi integrado de '
+        'novo no WMS (2a liberação) e ganha o selo laranja <b>"2a lib."</b> com as setas circulares, na tela Pedidos (ao lado da Data '
+        'Inicial Wms) e na Mesa de operação (nas abas, nos cartões e na ficha, que mostra cada integração). Ao passar o mouse aparecem '
+        'as datas. Na Mesa, a caixa <b>Só 2a liberação</b> mostra só esses pedidos em todas as abas. O DTH_INICIO do Dados de Expedição '
+        '(início da expedição) não conta, e as datas só começam a ser guardadas a partir desta versão.',
         'Pedido ainda sem nota que <b>não veio em nenhum e-mail de liberação</b> mostra o aviso "sem e-mail de liberação" na coluna Liberação comercial; na Mesa de operação, o mesmo aviso aparece em cada exceção do pedido e na ficha.',
         'Os PDFs dos e-mails de liberação também podem ir pelo <b>Carregar planilhas</b> ou ficar na <b>Pasta das planilhas</b>: o '
         'Nexofrete reconhece o PDF e lê a liberação sozinho.',

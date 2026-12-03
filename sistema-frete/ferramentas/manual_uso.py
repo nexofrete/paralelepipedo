@@ -739,6 +739,10 @@ def parte_uso(g):
         'aparecem todas as liberações e quem mandou. O botão <b>2ª liberação</b>, ao lado das situações, mostra só esses pedidos. A '
         'Liberação comercial continua sendo a primeira; o tempo de espera (relatórios e Mesa de operação) conta a partir da última. O Excel '
         'leva a quantidade de liberações e a última. Para marcar os pedidos de e-mails antigos, carregue de novo os PDFs desses e-mails.',
+        '<b>Cancelado no ERP</b> (ESTATUS_PEDIDO = C na Timeline): o pedido passa a aparecer como <b>Cancelado</b> (com "(ERP)") na tela '
+        'Pedidos e na aba 7 · Cancelados da Mesa de operação, em vermelho, mesmo com o filtro de status do ERP (o cancelado que nunca '
+        'chegou ao WMS não aparece). Se ele já tem a <b>Data Inicial Wms</b> e não foi cancelado no WMS, ganha o alerta vermelho <b>"Cancelado '
+        'no ERP e ainda ativo no WMS: cancelar no WMS"</b>, fica no topo da aba e a aba mostra quantos estão assim.',
         '<b>Liberado de novo pelo WMS</b>: o sistema guarda cada <b>Data Integração</b> que chega no Acompanhamento da Separação (a '
         'coluna Data Inicial Wms). Quando um pedido que já tinha uma data de integração aparece com uma data nova, ele foi integrado de '
         'novo no WMS (2a liberação) e ganha o selo laranja <b>"2a lib."</b> com as setas circulares, na tela Pedidos (ao lado da Data '

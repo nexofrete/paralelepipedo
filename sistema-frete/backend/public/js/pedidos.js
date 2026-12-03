@@ -73,6 +73,8 @@
   const libCom = (p) => `${!p.lib_comercial && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) ? '<span class="pd-sem-email" title="Nenhum e-mail de liberação do comercial traz este pedido">⚠ sem e-mail de liberação</span>' : p.lib_comercial ? `<span title="${esc(p.lib_comercial_origem === 'manual' ? `Digitada por ${p.lib_comercial_de || '?'}` : `Do e-mail de ${p.lib_comercial_de || '?'}`)}">${dh(p.lib_comercial)}${p.lib_comercial_origem === 'manual' ? ' <small>(manual)</small>' : ''}</span>` : '—'}`
     + relib(p)
     + (podeImportar() ? ` <a href="#" data-pd-libcom="${esc(p.pedido)}" data-valor="${esc(p.lib_comercial || '')}" title="Editar a liberação comercial" style="text-decoration:none;">✏</a>` : '');
+  // Cancelado no ERP (ESTATUS_PEDIDO C) e ainda ativo no WMS: alerta vermelho para cancelar lá.
+  const alertaCanc = (p) => (p.alerta_cancelado ? ' <span class="mxa-alerta-canc" title="Cancelado no ERP, mas integrado no WMS e não cancelado lá">⚠ ativo no WMS</span>' : (p.cancelado_erp ? ' <small style="color:var(--vermelho);">(ERP)</small>' : ''));
   // Pedido integrado mais de uma vez no WMS (Data Integração nova = liberado de novo): selo laranja "🔁 2ª lib.".
   const reintPd = (p) => ((p.wms_integracoes || []).length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${p.wms_integracoes.length} vezes no WMS (liberado de novo): ${p.wms_integracoes.map((x) => dia(x)).join(', ')}`)}">🔁 ${p.wms_integracoes.length}ª lib.</span>` : '');
   // Pedido liberado mais de uma vez pelo comercial: selo "2ª lib." (a lista das liberações ao passar o mouse).
@@ -85,7 +87,7 @@
         <th>Pedido</th><th>Situação</th><th>Cliente</th><th>Liberação Erp / expedição</th><th>Peso / cub.</th><th>Situação Wms</th><th>Etiquetas / separação</th><th>NF-e</th></tr></thead><tbody>
       ${d.pedidos.length ? d.pedidos.slice(0, 1000).map((p) => `<tr>
         <td><b>${esc(p.pedido)}</b>${p.pedido_cliente ? fraco(`Mercus ${esc(p.pedido_cliente)}`) : ''}</td>
-        <td style="white-space:nowrap;">${sit(p.situacao)}${p.obs || podeImportar() ? `<br><small style="white-space:normal; display:inline-block; max-width:200px;">📝 ${obsCel(p)}</small>` : ''}${p.embarque_id ? fraco(`embarque ${p.embarque_id}`) : ''}${p.ordem_id ? fraco(`ordem ${p.ordem_id}`) : ''}${p.data_entrega ? fraco(dia(p.data_entrega)) : ''}</td>
+        <td style="white-space:nowrap;">${sit(p.situacao)}${alertaCanc(p)}${p.obs || podeImportar() ? `<br><small style="white-space:normal; display:inline-block; max-width:200px;">📝 ${obsCel(p)}</small>` : ''}${p.embarque_id ? fraco(`embarque ${p.embarque_id}`) : ''}${p.ordem_id ? fraco(`ordem ${p.ordem_id}`) : ''}${p.data_entrega ? fraco(dia(p.data_entrega)) : ''}</td>
         <td style="max-width:220px; min-width:200px; white-space:normal;">${esc(p.cliente || '—')}${fraco([p.nome_curto, cnpjF(p.cnpj)].filter(Boolean).map(esc).join(' · ') || '&nbsp;')}</td>
         <td style="white-space:nowrap;">${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}${fraco(esc(p.expedicao || '—'))}${p.lib_comercial || podeImportar() ? fraco(`comercial: ${libCom(p)}`) : ''}</td>
         <td style="white-space:nowrap;">${num(p.peso, 1)} kg${fraco(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}</td>
@@ -106,7 +108,7 @@
         <th>Situação Wms</th><th>Data Inicial Wms</th><th>Expedição Wms</th><th>Qtd. Etiquetas</th><th>Separador</th><th>Início da Separação</th><th>Final da Separação</th><th>Conferente</th><th>Início Conferência</th><th>Fim Conferência</th>
         <th>Cancelado Wms</th><th>Nota Fiscal</th><th>Data de Emissão</th></tr></thead><tbody>
       ${d.pedidos.length ? d.pedidos.slice(0, 1000).map((p) => `<tr>
-        <td class="pd-fixa"><b>${esc(p.pedido)}</b></td>${nw(sit(p.situacao))}<td title="${esc(p.obs || '')}"><div class="pd-flex" style="max-width:220px;">${obsCel(p)}</div></td>${nw(esc(cnpjF(p.cnpj) || '—'))}
+        <td class="pd-fixa"><b>${esc(p.pedido)}</b></td>${nw(`${sit(p.situacao)}${alertaCanc(p)}`)}<td title="${esc(p.obs || '')}"><div class="pd-flex" style="max-width:220px;">${obsCel(p)}</div></td>${nw(esc(cnpjF(p.cnpj) || '—'))}
         <td class="pd-corta" style="max-width:240px;" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}</td>
         ${nw(esc(p.nome_curto || '—'))}${nw(esc(p.pedido_cliente || '—'))}
         ${nw(`${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}`)}${nw(libCom(p))}

@@ -211,7 +211,7 @@
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
         <td>${esc(l.nf || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else {
-      corpo = d.linhas.map((l) => `<tr><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td>${esc(l.onde)}</td><td>${esc(l.status_wms || '—')}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.alerta ? 'mxa-canc-alerta' : 'mxa-canc'}"><td>${ped(l)}${l.alerta ? '<br><span class="mxa-alerta-canc" title="O pedido foi cancelado no ERP (ESTATUS_PEDIDO C), mas está integrado no WMS e não foi cancelado lá">⚠ Cancelado no ERP e ainda ativo no WMS: cancelar no WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${esc(l.cliente || '—')}</td><td class="n">${vols(l)}</td><td><b class="mx-txt-ruim">${esc(l.onde)}</b></td><td>${esc(l.status_wms || '—')}</td>
         <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     }
     const aba = d.abas.find((a) => a.id === abaAtual) || d.abas[0];
@@ -228,7 +228,7 @@
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
       <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h` : ''}">
-          <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} atrasado(s)</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}</button>`).join('')}</div>
+          <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} ${a.id === 'cancelados' ? 'ainda ativo(s) no WMS' : 'atrasado(s)'}</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}</button>`).join('')}</div>
       <div class="painel mxa-lista">
         <div class="mxa-dica">${esc(DICA[abaAtual])}</div>
         ${abaAtual === 'emitir' ? `<div class="mxa-acoes"><button class="mxa-btn" id="mxaCabe" ${cap == null ? 'disabled title="Informe a capacidade (⚙ no alto) para o sistema saber o que cabe"' : ''}>Marcar o que cabe</button><button class="mxa-btn" id="mxaLimpar">Desmarcar</button>

@@ -107,7 +107,12 @@ async function abas(req, q = {}) {
   for (const p of todos) {
     const em = emitido.get(String(p.pedido));
     if (p.situacao === 'Cancelado') {
-      if (em || p.tem_wms || p.sep_inicio) listas.cancelados.push(linha('cancelados', p, em?.em || p.data_inicial || liberado(p), { onde: p.cancelado_wms ? 'WMS' : 'ERP' }));
+      // Cancelado no ERP e ainda ativo no WMS (com Data Inicial Wms e sem cancelamento lá): alerta, em vermelho e no topo.
+      if (em || p.tem_wms || p.sep_inicio) {
+        const l = linha('cancelados', p, em?.em || p.data_inicial || liberado(p), { onde: p.cancelado_erp && p.cancelado_wms ? 'ERP e WMS' : p.cancelado_erp ? 'ERP' : 'WMS', alerta: !!p.alerta_cancelado });
+        if (l.alerta) l.vermelho = true;
+        listas.cancelados.push(l);
+      }
     } else if (['Aguardando nota', 'Integrado'].includes(p.situacao) && !p.sep_inicio) {
       // Integrados (e os liberados que ainda não chegaram ao WMS): sem e-mail do comercial numa aba, com e-mail na outra.
       const extra = { agendado: /AGEND/.test(norm(p.obs)), no_wms: p.tem_wms };
@@ -130,6 +135,7 @@ async function abas(req, q = {}) {
   // Na aba de emitir, os já emitidos (Emiti) vão para o fim e não entram no "cabe".
   listas.emitir.sort((a, b) => Number(!!a.emitido) - Number(!!b.emitido) || Number(!!a.bloqueio) - Number(!!b.bloqueio) || Number(b.prioridade != null) - Number(a.prioridade != null) || Number(b.agendado) - Number(a.agendado) || (b.horas ?? -1) - (a.horas ?? -1));
   ABAS.filter((a) => a.id !== 'emitir').forEach((a) => listas[a.id].sort(porTempo));
+  listas.cancelados.sort((a, b) => Number(!!b.alerta) - Number(!!a.alerta) || (b.horas ?? -1) - (a.horas ?? -1));
   // "Até aqui cabe": volumes acumulados dos não bloqueados e não emitidos até o que pode mandar.
   let acum = 0;
   listas.emitir.forEach((l) => { if (!l.bloqueio && !l.emitido) { acum += l.volumes || 0; l.acumulado = acum; l.cabe = podeMandar != null && acum <= podeMandar; } });

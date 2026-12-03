@@ -126,12 +126,12 @@ async function pedidos(req, q = {}) {
       to_char(f.pedido_liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, f.cidade, f.uf, f.qtd_volumes AS volumes, COALESCE(f.peso_bruto, f.peso_kg)::float AS peso, f.valor_faturado::float AS valor,
       COALESCE(f.transportadora_cte, f.transportadora, f.transportadora_nfe) AS transportadora, LTRIM(f.numero_nf, '0') AS nf, to_char(f.data_emissao_nf, 'YYYY-MM-DD') AS emissao_nf,
       f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
-      (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado') AS cancelado,
+      (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado' OR UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C') AS cancelado, UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C' AS cancelado_erp,
       (SELECT e.id FROM embarques e WHERE f.id = ANY(e.frete_ids) AND e.status <> 'cancelado' ORDER BY e.id DESC LIMIT 1) AS embarque_id,
       (SELECT o.id FROM ordens_coleta o WHERE f.id = ANY(o.frete_ids) AND o.status IN ('rascunho', 'enviada', 'aceita') ORDER BY o.id DESC LIMIT 1) AS ordem_id
     FROM fretes f WHERE f.frete_principal_id IS NULL AND NULLIF(TRIM(f.numero_pedido), '') IS NOT NULL AND f.nf_entrada IS NOT TRUE
       AND COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) BETWEEN $1::date AND $2::date
-      AND (NOT $3::boolean OR (UPPER(f.erp_estatus_pedido) = ANY($4::text[]) AND (cardinality($5::text[]) = 0 OR UPPER(f.erp_tipo_pedido) = ANY($5::text[]))))
+      AND (NOT $3::boolean OR ((UPPER(f.erp_estatus_pedido) = ANY($4::text[]) OR UPPER(f.erp_estatus_pedido) = 'C') AND (cardinality($5::text[]) = 0 OR UPPER(f.erp_tipo_pedido) = ANY($5::text[]))))
     ORDER BY COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) DESC, f.numero_pedido DESC LIMIT 5000`, [de, ate, cfg.filtrar, cfg.estatus, cfg.tipos]).catch(() => ({ rows: [] }));
   const lista = rows.map((r) => ({ ...r, origem: 'nota' }));
   const pend = await pendentes(req);
@@ -139,12 +139,14 @@ async function pedidos(req, q = {}) {
     const d = p.dados || {};
     const data = d.data_pedido || (p.recebido_em ? new Date(p.recebido_em).toISOString().slice(0, 10) : null);
     if (data && (data < de || data > ate)) continue;
-    if (!passaFiltro(cfg, d.estatus_pedido || d._estatus_pedido, d.tipo_pedido)) continue;
+    // Cancelado no ERP (C) passa mesmo fora do filtro de status: aparece como cancelado se já estiver no WMS (abaixo).
+    const estatusPend = String(d.estatus_pedido || d._estatus_pedido || '').toUpperCase();
+    if (!passaFiltro(cfg, estatusPend === 'C' && cfg.filtrar ? cfg.estatus[0] : estatusPend, d.tipo_pedido)) continue;
     lista.push({ id: null, pedido: p.numero_pedido, pedido_cliente: d.pedido_mercus || null, data_pedido: data, cliente: d.cliente || null, cidade: d.cidade || null, uf: d.uf || null,
       cnpj: d.cliente_documento || null, nome_curto: d.cliente_nome_curto || null, cubagem: numero(d.cubagem_m3), expedicao: d.expedicao || null,
       liberado_em: d.pedido_liberado_em ? String(d.pedido_liberado_em).slice(0, 16) : null,
       volumes: numero(d.qtd_volumes), peso: numero(d.peso_kg), valor: numero(d.valor_faturado), transportadora: d.transportadora || null, nf: semZeros(p.numero_nf || d.numero_nf),
-      emissao_nf: d.data_emissao_nf || null, tem_nota: false, cancelado: d._estatus_pedido === 'C' || d._nf_cancelada === 'S', origem: 'planilha' });
+      emissao_nf: d.data_emissao_nf || null, tem_nota: false, cancelado: estatusPend === 'C' || d._nf_cancelada === 'S', cancelado_erp: estatusPend === 'C', origem: 'planilha' });
   }
   // WMS: status, separação, etiquetas, usuário, cancelamento (e a liberação/expedição, quando o WMS traz).
   const wms = await dadosWms(lista.map((r) => r.pedido));
@@ -172,6 +174,14 @@ async function pedidos(req, q = {}) {
     // Início da conferência só com o dia (meia-noite: veio da planilha do WMS sem a hora): sem duração.
     r.conf_minutos = r.conf_inicio && r.conf_fim && !/ 00:00$/.test(r.conf_inicio) ? Math.round((Date.parse(r.conf_fim.replace(' ', 'T')) - Date.parse(r.conf_inicio.replace(' ', 'T'))) / 60000) : null;
     r.sep_minutos = r.sep_inicio && r.sep_fim ? Math.round((Date.parse(r.sep_fim.replace(' ', 'T')) - Date.parse(r.sep_inicio.replace(' ', 'T'))) / 60000) : null;
+  }
+  // Cancelado no ERP que nunca chegou ao WMS não interessa à tela (com o filtro do ERP ligado). O que já está no WMS e não foi
+  // cancelado lá ganha o alerta: alguém precisa cancelar no WMS.
+  for (let i = lista.length - 1; i >= 0; i -= 1) {
+    const r = lista[i];
+    if (!r.cancelado_erp) continue;
+    if (cfg.filtrar && !r.tem_wms && !r.tem_nota) { lista.splice(i, 1); continue; }
+    r.alerta_cancelado = r.tem_wms && !r.cancelado_wms && !!r.data_inicial;
   }
   const busca = String(q.busca || '').trim().toUpperCase();
   const todos = lista.map((r) => ({ ...r, situacao: situacaoPedido(r), dias: dias(r.data_pedido, hoje), destino: [r.cidade, r.uf].filter(Boolean).join('/') }))

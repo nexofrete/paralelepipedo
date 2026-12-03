@@ -230,9 +230,14 @@ async function importarLinha(linha) {
     // A planilha NÃO cria mais registros: o sistema acompanha notas
     // fiscais, e a nota entra pelo XML. A linha fica guardada esperando o
     // XML da NF-e chegar — aí os dados dela são aplicados na hora.
-    // (Pedido cancelado ou de exportação nem fica esperando.)
-    if (linha._estatus_pedido === 'C' || (linha.cidade || '').trim().toUpperCase() === 'EXTERIOR') {
-      return { tipo: 'pulado' };
+    // (Pedido de exportação nem fica esperando.) Pedido cancelado no ERP (ESTATUS_PEDIDO = C) fica guardado com o status C:
+    // a tela Pedidos e a Mesa de operação mostram como cancelado e avisam se ele ainda está ativo no WMS.
+    if ((linha.cidade || '').trim().toUpperCase() === 'EXTERIOR') return { tipo: 'pulado' };
+    if (linha._estatus_pedido === 'C') {
+      await pool.query(`INSERT INTO erp_pendentes (numero_pedido, numero_nf, dados) VALUES ($1, $2, $3)
+         ON CONFLICT (numero_pedido) DO UPDATE SET dados = EXCLUDED.dados, recebido_em = NOW()`,
+      [String(linha.numero_pedido), linha.numero_nf ? String(linha.numero_nf).replace(/^0+(?=\d)/, '') : null, JSON.stringify(linha)]);
+      return { tipo: 'cancelado' };
     }
     await pool.query(
       `INSERT INTO erp_pendentes (numero_pedido, numero_nf, dados) VALUES ($1, $2, $3)
@@ -253,7 +258,7 @@ const SIMULTANEAS = 4;
 // aoAndar(feitas, total): andamento (opcional; a barra da pasta das planilhas da tela Pedidos).
 // forcar: aplica todas as linhas, mesmo as que não mudaram desde a última importação.
 async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null, { forcar = false } = {}) {
-  let criados = 0; let aguardando = 0; let atualizados = 0; let pulados = 0; let semMudanca = 0; let feitas = 0;
+  let criados = 0; let aguardando = 0; let atualizados = 0; let pulados = 0; let cancelados = 0; let semMudanca = 0; let feitas = 0;
   const erros = [];
   // Linhas que não mudaram desde a última importação (e cuja nota ou espera ainda existe) não são aplicadas de novo:
   // a Timeline repete quase todos os pedidos a cada exportação e cada linha custa ~10 consultas.
@@ -284,7 +289,7 @@ async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null, { forca
       for (const linha of linhas) {
         try {
           const r = await importarLinha(linha);
-          if (r.tipo === 'atualizado') atualizados++; else if (r.tipo === 'aguardando') aguardando++; else pulados++;
+          if (r.tipo === 'atualizado') atualizados++; else if (r.tipo === 'aguardando') aguardando++; else if (r.tipo === 'cancelado') cancelados++; else pulados++;
           ultimo = r;
         } catch (err) { ok = false; erros.push(`Pedido ${linha.numero_pedido}: ${err.message}`); }
         feitas += 1;
@@ -300,7 +305,7 @@ async function importarLinhas(linhasMapeadas, usuarioId, aoAndar = null, { forca
         ON CONFLICT (numero_pedido) DO UPDATE SET assinatura = EXCLUDED.assinatura, frete_id = EXCLUDED.frete_id, visto_em = NOW()`,
     [gravar.map((g) => g[0]), gravar.map((g) => g[1]), gravar.map((g) => g[2])]).catch((e) => console.error('[importação ERP] assinaturas:', e.message));
   }
-  return { total: linhasMapeadas.length, criados, atualizados, aguardando, pulados, sem_mudanca: semMudanca, erros };
+  return { total: linhasMapeadas.length, criados, atualizados, aguardando, pulados, cancelados, sem_mudanca: semMudanca, erros };
 }
 
 // Quando o XML da NF-e chega: aplica a linha da planilha que estava esperando

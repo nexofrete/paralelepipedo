@@ -855,6 +855,27 @@ def parte_uso(g):
         ['113', 'Resumo por situação: pedidos, % , peso, valor, etiquetas, idade média e o mais antigo de cada situação (clique para ver os pedidos)', 'Panorama para a diretoria'],
         ['114', 'Pedidos com observação (agendamento, aguardando o cliente...), quem escreveu e em que situação estão', 'Comercial e atendimento'],
     ])
+    s += h2('Antecipados (409)')
+    s.append(P('Menu <b>Finanças › Faturamento › Antecipados</b> (ou Ctrl+K 409). Lista os pedidos com pagamento antecipado, para '
+               'passar ao setor financeiro cobrar do cliente antes de faturar.'))
+    s += lista([
+        '<b>De onde vêm</b>: da planilha do ERP com a coluna <b>PRAZO</b> (NR_PEDIDO, CNPJ, NM_CLIENTE, NM_CURTO, ESTATUS_PEDIDO, DT_PEDIDO, '
+        'VL_IPI, VL_ST, VL_ST_INTERNA, TOTAL_PRODUTOS, TOTAL_PEDIDO, CdChamada e NmCurto do vendedor, NmPreco da tabela de preço). Só entram '
+        'os pedidos cujo PRAZO diz ANTECIPADO. Carregue pelo botão <b>Carregar planilha</b> desta tela, pelo <b>Carregar planilhas</b> da tela '
+        'Pedidos ou deixe a planilha na <b>Pasta das planilhas</b> (é reconhecida sozinha). A planilha só de antecipados não mexe nos pedidos '
+        'da Timeline; se a própria Timeline trouxer a coluna PRAZO, ela é importada normalmente e os antecipados vêm junto.',
+        'Carregar a planilha de novo atualiza os valores e a situação no ERP, sem perder a situação da cobrança.',
+        '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Cancelados no ERP e Todos. '
+        'Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
+        '<b>Copiar</b>: copia os dados do pedido (pedido e data, cliente, CNPJ, vendedor, condição e tabela de preço, total dos produtos, '
+        'IPI, ST, ST interna, total do pedido e a observação) para colar no e-mail ou WhatsApp do financeiro. Marque vários e use '
+        '<b>Copiar os selecionados</b> para mandar todos de uma vez, com o total geral no fim. Ao copiar, o pedido que estava A cobrar passa '
+        'a Enviado ao financeiro (fica registrado quem copiou e quando).',
+        '<b>Cobrança</b>: mude a situação no seletor da linha (A cobrar, Enviado, Pago, Não cobrar) ou marque vários e use <b>Marcar '
+        'selecionados como pagos</b>. Abaixo aparece a situação do pedido: no WMS, a NF quando já faturou, ou Cancelado no ERP (em vermelho).',
+        '<b>obs.</b>: escreva uma observação (ex.: Pago via PIX, cliente pediu boleto); ela vai junto no texto copiado.',
+        '<b>Excel</b>: exporta a lista com todas as colunas.',
+    ])
     s += h2('Pré-notas fiscais (406)')
     s += lista([
         'A pré-nota é a linha da planilha do ERP: o pedido antes da NF-e. A aba lista as que esperam faturamento e as já faturadas dos '

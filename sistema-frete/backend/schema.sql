@@ -931,6 +931,22 @@ CREATE TABLE IF NOT EXISTS erp_linhas_vistas (
     frete_id      INTEGER,
     visto_em      TIMESTAMP NOT NULL DEFAULT NOW()
 );
+-- Antecipados (src/antecipados.js, tela 409): pedidos com PRAZO antecipado para o financeiro cobrar antes de faturar.
+CREATE TABLE IF NOT EXISTS pedidos_antecipados (
+    numero_pedido VARCHAR(50) PRIMARY KEY,
+    dados         JSONB NOT NULL,
+    estatus       VARCHAR(5),
+    data_pedido   DATE,
+    cobranca      VARCHAR(12) NOT NULL DEFAULT 'a_cobrar',
+    cobranca_em   TIMESTAMP,
+    cobranca_por  VARCHAR(150),
+    copiado_em    TIMESTAMP,
+    copiado_por   VARCHAR(150),
+    obs           VARCHAR(300),
+    criado_em     TIMESTAMP NOT NULL DEFAULT NOW(),
+    atualizado_em TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_pedidos_antecipados_data ON pedidos_antecipados (data_pedido);
 -- Mesa de operação (src/mesaOperacao.js): tratativa de cada exceção (chave = regra:pedido) e os pedidos prioritários.
 CREATE TABLE IF NOT EXISTS mesa_tratativas (
     chave            VARCHAR(120) PRIMARY KEY,

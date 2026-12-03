@@ -220,4 +220,4 @@ async function importar(buffer) {
   return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos, reintegrados: novas };
 }
 
-module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, gravar, importar, tipoDaPlanilha, integracoesDos, registrarIntegracoes, COLUNAS };
+module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, lerTabela, gravar, importar, tipoDaPlanilha, integracoesDos, registrarIntegracoes, COLUNAS };

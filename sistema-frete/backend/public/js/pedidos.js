@@ -418,6 +418,7 @@
         const inv = Object.entries(x.wms.invalidos || {}).map(([c, n]) => `${NOMES_WMS[c] || c}: ${num(n)}`);
         partes.push(`WMS: ${num(x.wms.pedidos)} pedido(s) gravados (colunas: ${(x.wms.colunas || []).map((c) => esc(c.coluna)).join(', ')})${inv.length ? ` <span style="color:var(--vermelho);">· valores fora do tipo (ficaram vazios): ${esc(inv.join(' · '))}</span>` : ''}`);
       }
+      if (x.ant) partes.push(`Antecipados: ${num(x.ant.antecipados)} pedido(s)${x.ant.novos ? `, <b>${num(x.ant.novos)} novo(s)</b> (tela Antecipados)` : ''}`);
       return `<span style="color:var(--verde);">✓</span> <b>${esc(x.arquivo)}</b> — ${partes.join(' · ')}`;
     });
     const r3 = $('pdWmsRes'); if (r3) r3.innerHTML = linhas.join('<br>');

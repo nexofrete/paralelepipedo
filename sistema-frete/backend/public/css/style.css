@@ -2524,3 +2524,29 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-tab tr.mxa-canc-alerta td:first-child { box-shadow: inset 4px 0 0 var(--vermelho); }
 .mxa-alerta-canc { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--vermelho); border-radius: 6px; padding: 1px 7px; margin-top: 2px; white-space: nowrap; }
 .mxa-curto { font-size: 10.5px; color: var(--texto-fraco); }
+
+/* Antecipados (409) */
+.ant-topo .btn { width: auto; flex: 0 0 auto; }
+.ant-topo #antBusca { width: 280px; }
+.ant-imp small { color: var(--texto-fraco); font-size: 10.5px; }
+.ant-chips { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ant-per { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--texto-fraco); }
+.ant-per .cte-entrada { width: 140px; }
+.ant-tab .ant-cli { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.ant-tab td.n { text-align: right; white-space: nowrap; }
+.ant-cob { font-size: 12px; padding: 2px 4px; border-radius: 6px; font-weight: 600; }
+.ant-cob.a_cobrar { color: #b45309; border-color: #f59e0b; }
+.ant-cob.enviado { color: var(--azul); border-color: var(--azul); }
+.ant-cob.pago { color: var(--verde); border-color: var(--verde); }
+.ant-cob.nao_cobrar { color: var(--texto-fraco); }
+.ant-st { font-size: 11px; padding: 1px 7px; border-radius: 8px; background: var(--bg-elevado); white-space: nowrap; }
+.ant-st.nf { background: rgba(34, 197, 94, .14); color: var(--verde); font-weight: 600; }
+.ant-st.canc { background: rgba(242, 85, 90, .14); color: var(--vermelho); font-weight: 600; }
+.ant-canc td { color: var(--vermelho); }
+.ant-copiou { font-size: 10.5px; color: var(--texto-fraco); white-space: nowrap; }
+.ant-tab .ant-cob { margin-bottom: 3px; }
+.ant-obs { margin-top: 3px; font-size: 11.5px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ant-obs a { text-decoration: none; color: #92400e; }
+.ant-copiar { border-color: var(--azul); color: var(--azul); font-weight: 600; }
+.ant-ok { border-color: var(--verde) !important; color: var(--verde) !important; }
+@media (max-width: 900px) { .ant-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -1,0 +1,111 @@
+// Antecipados (tela 409, Faturamento): pedidos com pagamento ANTECIPADO para o financeiro cobrar do cliente antes de faturar.
+// Os dados vêm da planilha do ERP com o PRAZO (a própria Timeline de pedidos, se tiver as colunas, ou o relatório de antecipados:
+// NR_PEDIDO, CNPJ, NM_CLIENTE, NM_CURTO, ESTATUS_PEDIDO, DT_PEDIDO, VL_IPI, VL_ST, VL_ST_INTERNA, TOTAL_PRODUTOS, TOTAL_PEDIDO,
+// CdChamada e NmCurto = o vendedor, NmPreco = a tabela de preço, PRAZO), pelo Carregar planilhas ou pela Pasta das planilhas.
+// Só entram os pedidos com PRAZO contendo "ANTECIP". A cobrança de cada um: a_cobrar → enviado (ao financeiro) → pago, ou
+// nao_cobrar; "Copiar" monta o texto para o financeiro e marca como enviado.
+const pool = require('./db');
+
+const falha = (msg, status = 400) => Object.assign(new Error(msg), { status });
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const texto = (v) => { if (v == null) return null; if (v instanceof Date) return null; const t = String(v).trim(); return t || null; };
+const COBRANCAS = ['a_cobrar', 'enviado', 'pago', 'nao_cobrar'];
+
+// Colunas (pelo nome sem acento): campo → nomes aceitos.
+const COLUNAS = {
+  numero_pedido: ['nr pedido'], cnpj: ['cnpj', 'cdcpf cgc', 'cpf cnpj'], cliente: ['nm cliente'], nome_curto: ['nm curto'], estatus: ['estatus pedido'],
+  data_pedido: ['dt pedido', 'dt pedido liberado'], vl_ipi: ['vl ipi'], vl_st: ['vl st'], vl_st_interna: ['vl st interna'], total_produtos: ['total produtos'],
+  total_pedido: ['total pedido'], vendedor_codigo: ['cdchamada'], vendedor: ['nmcurto'], tabela_preco: ['nmpreco'], prazo: ['prazo'],
+};
+
+const tabela = (buffer, max) => require('./pedidosWms').lerTabela(buffer, max);
+// É uma planilha com antecipados? (tem o pedido e o PRAZO). so: só de antecipados (sem a liberação da Timeline).
+function tipo(buffer) {
+  let cab = [];
+  try { cab = tabela(buffer, 2).cab.map(semAcento); } catch { return { tem: false, so: false }; }
+  const tem = cab.includes('nr pedido') && cab.includes('prazo') && (cab.includes('total pedido') || cab.includes('total produtos'));
+  return { tem, so: tem && !cab.includes('dt pedido liberado') };
+}
+
+const dia = (v) => {
+  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+  const d = require('./pedidosWms').dataHora(v); return d ? d.slice(0, 10) : null;
+};
+function lerPlanilha(buffer) {
+  const { cab, linhas } = tabela(buffer);
+  const col = {};
+  Object.entries(COLUNAS).forEach(([campo, nomes]) => { col[campo] = cab.find((h) => nomes.includes(semAcento(h))); });
+  if (!col.numero_pedido || !col.prazo) throw falha('A planilha não tem as colunas NR_PEDIDO e PRAZO.');
+  const num = require('./pedidosWms').numeroBr;
+  const out = new Map();
+  for (const l of linhas) {
+    const v = (c) => (col[c] ? l[col[c]] : null);
+    const pedido = String(texto(v('numero_pedido')) || '').replace(/\.0+$/, '');
+    if (!pedido || !/ANTECIP/i.test(String(v('prazo') || ''))) continue;
+    out.set(pedido, {
+      numero_pedido: pedido, cnpj: String(texto(v('cnpj')) || '').replace(/\D/g, '') || null, cliente: texto(v('cliente')), nome_curto: texto(v('nome_curto')),
+      estatus: (texto(v('estatus')) || '').toUpperCase() || null, data_pedido: dia(v('data_pedido')),
+      vl_ipi: num(v('vl_ipi')), vl_st: num(v('vl_st')), vl_st_interna: num(v('vl_st_interna')), total_produtos: num(v('total_produtos')), total_pedido: num(v('total_pedido')),
+      vendedor_codigo: texto(v('vendedor_codigo')), vendedor: texto(v('vendedor')), tabela_preco: texto(v('tabela_preco')), prazo: texto(v('prazo')),
+    });
+  }
+  return [...out.values()];
+}
+// Grava (o mais novo de cada pedido vale); devolve quantos novos e quantos atualizados.
+async function importar(buffer) {
+  const ls = lerPlanilha(buffer);
+  if (!ls.length) return { antecipados: 0, novos: 0 };
+  const { rows } = await pool.query(`INSERT INTO pedidos_antecipados (numero_pedido, dados, estatus, data_pedido)
+      SELECT x->>'numero_pedido', x, x->>'estatus', NULLIF(x->>'data_pedido', '')::date FROM jsonb_array_elements($1::jsonb) x
+    ON CONFLICT (numero_pedido) DO UPDATE SET dados = EXCLUDED.dados, estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW()
+    RETURNING (xmax = 0) AS novo`, [JSON.stringify(ls)]);
+  return { antecipados: ls.length, novos: rows.filter((r) => r.novo).length };
+}
+
+// Lista (q: cobranca, busca, de, ate): com a situação do pedido no WMS e a nota, se já faturou.
+async function lista(q = {}) {
+  const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const okData = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  const busca = String(q.busca || '').trim();
+  const de = okData(q.de) || (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (busca ? 365 : 60)); return d.toISOString().slice(0, 10); })();
+  const ate = okData(q.ate) || hoje;
+  const { rows } = await pool.query(`SELECT a.numero_pedido AS pedido, a.dados, a.estatus, to_char(a.data_pedido, 'YYYY-MM-DD') AS data_pedido, a.cobranca, a.obs,
+      to_char(a.cobranca_em, 'YYYY-MM-DD HH24:MI') AS cobranca_em, a.cobranca_por, to_char(a.copiado_em, 'YYYY-MM-DD HH24:MI') AS copiado_em, a.copiado_por,
+      w.status AS status_wms, (SELECT LTRIM(f.numero_nf, '0') FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL AND f.chave_nfe IS NOT NULL ORDER BY f.id DESC LIMIT 1) AS nf
+    FROM pedidos_antecipados a LEFT JOIN pedidos_wms w ON w.numero_pedido = a.numero_pedido
+    WHERE COALESCE(a.data_pedido, a.criado_em::date) BETWEEN $1::date AND $2::date ORDER BY a.data_pedido DESC NULLS LAST, a.numero_pedido DESC LIMIT 3000`, [de, ate]);
+  const b = semAcento(busca);
+  let ls = rows.map((r) => ({ ...r.dados, pedido: r.pedido, estatus: r.estatus, data_pedido: r.data_pedido, cobranca: r.cobranca, obs: r.obs, cobranca_em: r.cobranca_em, cobranca_por: r.cobranca_por,
+    copiado_em: r.copiado_em, copiado_por: r.copiado_por, status_wms: r.status_wms, nf: r.nf, cancelado: r.estatus === 'C' }))
+    .filter((r) => !b || String(r.pedido) === busca || [r.cliente, r.nome_curto, r.vendedor, r.cnpj].some((x) => semAcento(x).includes(b)) || (b.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))));
+  const resumo = Object.fromEntries(COBRANCAS.map((c) => { const x = ls.filter((r) => r.cobranca === c && !r.cancelado); return [c, { pedidos: x.length, total: Math.round(x.reduce((t, r) => t + (r.total_pedido || 0), 0) * 100) / 100 }]; }));
+  resumo.cancelados = ls.filter((r) => r.cancelado).length;
+  if (q.cobranca === 'cancelados') ls = ls.filter((r) => r.cancelado); else if (COBRANCAS.includes(q.cobranca)) ls = ls.filter((r) => r.cobranca === q.cobranca && !r.cancelado);
+  return { de, ate, resumo, pedidos: ls };
+}
+
+// Muda a cobrança (e a observação) de um pedido.
+async function salvar(pedido, b, usuario) {
+  const sets = []; const vals = [String(pedido)];
+  if ('cobranca' in b) {
+    if (!COBRANCAS.includes(b.cobranca)) throw falha('Situação da cobrança inválida.');
+    vals.push(b.cobranca); sets.push(`cobranca = $${vals.length}`, 'cobranca_em = NOW()'); vals.push(usuario?.nome || null); sets.push(`cobranca_por = $${vals.length}`);
+  }
+  if ('obs' in b) { vals.push(String(b.obs || '').trim().slice(0, 300) || null); sets.push(`obs = $${vals.length}`); }
+  if (!sets.length) return { ok: true };
+  const { rowCount } = await pool.query(`UPDATE pedidos_antecipados SET ${sets.join(', ')} WHERE numero_pedido = $1`, vals);
+  if (!rowCount) throw falha('Pedido não encontrado.', 404);
+  return { ok: true };
+}
+// Copiou para o financeiro: registra e, se estava a cobrar, passa para enviado.
+async function copiado(pedidos, usuario) {
+  const ns = [...new Set((pedidos || []).map(String))].slice(0, 500);
+  if (!ns.length) throw falha('Escolha os pedidos.');
+  await pool.query(`UPDATE pedidos_antecipados SET copiado_em = NOW(), copiado_por = $2,
+      cobranca = CASE WHEN cobranca = 'a_cobrar' THEN 'enviado' ELSE cobranca END,
+      cobranca_em = CASE WHEN cobranca = 'a_cobrar' THEN NOW() ELSE cobranca_em END, cobranca_por = CASE WHEN cobranca = 'a_cobrar' THEN $2 ELSE cobranca_por END
+    WHERE numero_pedido = ANY($1::text[])`, [ns, usuario?.nome || null]);
+  return { pedidos: ns.length };
+}
+
+module.exports = { lerPlanilha, importar, lista, salvar, copiado, tipo, COBRANCAS };

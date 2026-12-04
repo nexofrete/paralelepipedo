@@ -59,6 +59,15 @@ async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false
     registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'liberacao_comercial', detalhes: `Tela Pedidos: e-mail de liberação ${nome}: ${l.pedidos} pedido(s)${l.novas_liberacoes ? `, ${l.novas_liberacoes} liberado(s) de novo` : ''}` });
     return r;
   }
+  // Itens dos pedidos (Pedido grupo por referência: Nr. pedido + Cód. produto + Qt. pedida): só para a tela Pedidos por referência (411),
+  // não passa pela Timeline nem pelo WMS.
+  const itensRef = require('./pedidosReferencia');
+  if (itensRef.tipo(buffer)) {
+    if (aoAndar) aoAndar({ etapa: 'Itens dos pedidos (por referência): gravando', feitas: 0, total: 0 });
+    r.itens = await itensRef.importar(buffer, nome, usuario);
+    registrar({ usuarioId: usuario?.id || null, usuarioNome: usuario?.nome || 'Pasta das planilhas (automático)', acao: 'importar_itens_pedidos', detalhes: `Pedidos por referência: planilha ${nome}: ${r.itens.pedidos} pedido(s), ${r.itens.itens} item(ns)` });
+    return r;
+  }
   const tipo = wms.tipoDaPlanilha(buffer);
   if (!tipo.erp && !tipo.wms) throw new Error('Não reconheci a planilha: precisa da coluna NR_PEDIDO (Timeline de pedidos do ERP) ou de Número Pedido/Cargas com colunas do WMS (Situação Wms, Data Inicial, Usuário, Separador...).');
   // Pedidos com pagamento antecipado (coluna PRAZO): vão para a tela Antecipados (409). A planilha só de antecipados (sem a
@@ -86,7 +95,7 @@ async function processar(buffer, nome, usuario, aoAndar = null, { forcar = false
   }
   return r;
 }
-const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.lib ? `liberação comercial de ${String(r.lib.data || '').slice(0, 16)}: ${r.lib.pedidos} pedido(s)${r.lib.novas ? `, ${r.lib.novas} liberado(s) de novo` : ''}` : '', r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}${r.erp.sem_mudanca ? `, ${r.erp.sem_mudanca} sem mudança` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : '', r.ant ? `antecipados: ${r.ant.antecipados} pedido(s)${r.ant.novos ? `, ${r.ant.novos} novo(s)` : ''}` : ''].filter(Boolean).join(' · ')}`);
+const resumo = (r) => (r.erro ? `${r.arquivo}: ${r.erro}` : `${r.arquivo}: ${[r.lib ? `liberação comercial de ${String(r.lib.data || '').slice(0, 16)}: ${r.lib.pedidos} pedido(s)${r.lib.novas ? `, ${r.lib.novas} liberado(s) de novo` : ''}` : '', r.erp ? `ERP ${r.erp.total} linha(s): ${r.erp.criados} criados, ${r.erp.atualizados} atualizados${r.erp.aguardando ? `, ${r.erp.aguardando} aguardando a nota` : ''}${r.erp.sem_mudanca ? `, ${r.erp.sem_mudanca} sem mudança` : ''}` : '', r.wms ? `WMS ${r.wms.pedidos} pedidos` : '', r.ant ? `antecipados: ${r.ant.antecipados} pedido(s)${r.ant.novos ? `, ${r.ant.novos} novo(s)` : ''}` : '', r.itens ? `itens por referência: ${r.itens.pedidos} pedido(s), ${r.itens.itens} item(ns)` : ''].filter(Boolean).join(' · ')}`);
 
 // Olha a pasta e carrega o que mudou. todos = carrega tudo de novo (botão "Carregar tudo agora").
 async function verificar({ manual = false, todos = false } = {}) {

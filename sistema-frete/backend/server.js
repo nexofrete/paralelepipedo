@@ -239,6 +239,7 @@ app.use('/api/relatorios-operacao', require('./src/routes/relatoriosEntregas').o
 app.use('/api/relatorios-pedidos', require('./src/routes/relatoriosEntregas').pedidos);
 app.use('/api/mesa', require('./src/routes/mesa'));
 app.use('/api/antecipados', require('./src/routes/antecipados'));
+app.use('/api/pedidos-referencia', require('./src/routes/pedidosReferencia'));
 app.use('/api/relatorios-financeiros', require('./src/routes/relatoriosEntregas').financeiro);
 app.use('/api/ctes-recebidos', require('./src/routes/ctesRecebidos'));
 app.use('/api/perfis-acesso', require('./src/routes/perfisAcesso'));

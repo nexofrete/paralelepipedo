@@ -948,6 +948,28 @@ CREATE TABLE IF NOT EXISTS pedidos_antecipados (
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_antecipados_data ON pedidos_antecipados (data_pedido);
 ALTER TABLE pedidos_config ADD COLUMN IF NOT EXISTS antecipados_leitura JSONB;
+-- Pedidos por referência (src/pedidosReferencia.js, tela 411): os itens de cada pedido da planilha "Pedido grupo por referência".
+CREATE TABLE IF NOT EXISTS pedidos_itens (
+    id             SERIAL PRIMARY KEY,
+    numero_pedido  VARCHAR(50) NOT NULL,
+    seq            INTEGER,
+    codigo         VARCHAR(60) NOT NULL,
+    produto        VARCHAR(300),
+    qtd            NUMERIC(14,3) NOT NULL DEFAULT 0,
+    embalagem      NUMERIC(14,3),
+    cliente        VARCHAR(200),
+    cliente_codigo VARCHAR(20),
+    nome_curto     VARCHAR(120),
+    uf             VARCHAR(5),
+    cnpj           VARCHAR(20),
+    operacao       VARCHAR(120),
+    data_emissao   DATE,
+    documento      VARCHAR(30),
+    importado_em   TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_pedidos_itens_pedido ON pedidos_itens (numero_pedido);
+CREATE INDEX IF NOT EXISTS idx_pedidos_itens_data ON pedidos_itens (data_emissao);
+ALTER TABLE pedidos_config ADD COLUMN IF NOT EXISTS itens_leitura JSONB;
 -- O PRAZO de cada pedido da última planilha com a coluna (para a tela Antecipados explicar por que um pedido não é antecipado).
 CREATE TABLE IF NOT EXISTS pedidos_prazo (
     numero_pedido VARCHAR(50) PRIMARY KEY,

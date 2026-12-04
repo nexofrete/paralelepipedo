@@ -177,6 +177,7 @@
         <div class="nav-tsub" data-ir="pedidos" data-aba="pedidos" data-modulo="embarcador">📋 Pedidos</div>
         <div class="nav-tsub" data-ir="pedidos" data-aba="prenotas" data-modulo="embarcador">📝 Pré-notas fiscais</div>
         <div class="nav-tsub" data-ir="antecipados" data-modulo="embarcador">💳 Antecipados</div>
+        <div class="nav-tsub" data-ir="pedidos-referencia" data-modulo="embarcador">📦 Pedidos por referência</div>
         <div class="nav-tsub" data-ir="faturamento" data-aba="faturas" data-modulo="transportadora">🧾 Faturas</div>
         <div class="nav-tsub" data-ir="faturamento" data-aba="afaturar" data-modulo="transportadora">➕ A faturar (CT-e sem fatura)</div>
         <div class="nav-tsub" data-ir="faturamento" data-aba="extras" data-modulo="transportadora">➕ Serviços extras</div>
@@ -280,6 +281,7 @@
       <div class="nav-item nav-no-grupo oculto" data-pagina="relatorios-pedidos" id="navRelPedidos" data-modulo="embarcador">📊 Relatórios de pedidos</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="mesa-operacao" id="navMesa" data-modulo="embarcador">🛰 Mesa de operação</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="antecipados" id="navAntecipados" data-modulo="embarcador">💳 Antecipados</div>
+      <div class="nav-item nav-no-grupo oculto" data-pagina="pedidos-referencia" id="navPedRef" data-modulo="embarcador">📦 Pedidos por referência</div>
       <div class="nav-item nav-no-grupo oculto" data-pagina="ferias" id="navFerias">🏖 Férias</div>
       <div class="nav-item nav-no-grupo" data-pagina="relatorios-entregas" id="navRelEntregas">📦 Relatórios de entregas</div>
       <div class="nav-item nav-no-grupo" data-pagina="desempenho-transportadoras" id="navDesempTransp">🏆 Desempenho das transportadoras</div>
@@ -599,6 +601,16 @@
           </div>
         </div>
         <div id="antConteudo"></div>
+      </section>
+
+      <section id="pagina-pedidos-referencia" class="oculto">
+        <div class="cabecalho-pagina">
+          <div>
+            <h2>Pedidos por referência</h2>
+            <p>Escolha os pedidos e o relatório junta os itens pela referência (código do produto), somando as unidades e as caixas de cada uma, para separar esses pedidos juntos.</p>
+          </div>
+        </div>
+        <div id="prfConteudo"></div>
       </section>
 
       <section id="pagina-relatorios-pedidos" class="oculto">
@@ -4354,6 +4366,7 @@
   <script src="js/pedidos.js"></script>
   <script src="js/mesaOperacao.js"></script>
   <script src="js/antecipados.js"></script>
+  <script src="js/pedidosReferencia.js"></script>
   <script src="js/ferias.js"></script>
   <script src="js/patio.js"></script>
   <script src="js/ctesRecebidos.js"></script>

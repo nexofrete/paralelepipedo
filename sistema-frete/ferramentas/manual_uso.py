@@ -855,6 +855,27 @@ def parte_uso(g):
         ['113', 'Resumo por situação: pedidos, % , peso, valor, etiquetas, idade média e o mais antigo de cada situação (clique para ver os pedidos)', 'Panorama para a diretoria'],
         ['114', 'Pedidos com observação (agendamento, aguardando o cliente...), quem escreveu e em que situação estão', 'Comercial e atendimento'],
     ])
+    s += h2('Pedidos por referência (411)')
+    s.append(P('Menu <b>Finanças › Faturamento › Pedidos por referência</b> (ou Ctrl+K 411). Para separar vários pedidos juntos: escolha os '
+               'pedidos e o relatório junta os itens pela referência (o código do produto), somando as unidades e as caixas de cada uma.'))
+    s += lista([
+        '<b>De onde vêm</b>: da planilha do ERP <b>Pedido grupo por referência</b> (.xls, .xlsx ou .csv), uma linha por pedido e produto, com '
+        'Pessoa, Nr. pedido, Operação, Dt. emissão, Cód. produto, Qt. pedida, Qt. embalagem do cadastro de produto, Produto, Nome curto da '
+        'pessoa, UF, CPF / CNPJ e Nr. documento. Carregue pelo botão <b>Carregar planilha</b> da tela, pelo <b>Carregar planilhas</b> da '
+        'tela Pedidos ou deixe-a na <b>Pasta das planilhas</b> (é reconhecida sozinha e não mexe nos pedidos da Timeline). Carregar de '
+        'novo troca os itens dos pedidos que vieram na planilha.',
+        'A Qt. pedida vem do ERP com o ponto de milhar: 1.250 é mil duzentos e cinquenta unidades.',
+        '<b>Escolher os pedidos</b>: a lista mostra pedido, emissão, cliente (e o nome curto), UF, operação, itens, unidades, caixas e a '
+        'situação (no WMS ou a NF). Filtre pela busca (pedido, cliente ou UF), pelo período da emissão (padrão: últimos 30 dias) e pela '
+        'operação; os já faturados (com Nr. documento ou NF) ficam fora, a não ser que marque <b>mostrar os já faturados</b>. Clique na '
+        'linha (ou na caixinha) para marcar; <b>Marcar todos da lista</b> marca os que estão na tela.',
+        '<b>Gerar relatório por referência</b>: uma linha por referência com a embalagem, a soma das unidades dos pedidos escolhidos, as '
+        '<b>caixas fechadas</b> (unidades divididas pela embalagem) e as <b>unidades avulsas</b> que sobram, e em Pedidos quanto vai para '
+        'cada um (ex.: 217737: 200 cx; 217746: 1 cx + 6 un). Os cartões somam pedidos, referências, caixas fechadas e unidades.',
+        'Ordene por referência, por mais caixas primeiro ou por produto, e procure uma referência ou produto.',
+        '<b>Imprimir / PDF</b>: folha A4 deitada para a separação, com uma caixinha em cada referência para marcar o que já foi separado. '
+        '<b>Excel</b>: duas planilhas, Por referência e Referência x pedido.',
+    ])
     s += h2('Antecipados (409)')
     s.append(P('Menu <b>Finanças › Faturamento › Antecipados</b> (ou Ctrl+K 409). Lista os pedidos com pagamento antecipado, para '
                'passar ao setor financeiro cobrar do cliente antes de faturar.'))

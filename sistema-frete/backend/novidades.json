@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Busca da tela Pedidos bem mais rápida: o número do pedido é procurado direto no banco (de segundos para menos de um segundo) e acha também pedidos antigos que ficavam de fora da lista; vale sempre a última busca digitada (uma resposta antiga não sobrescreve mais a nova) e o campo pisca enquanto procura."},
         {"area": "Pedidos", "texto": "Antecipados: o e-mail para o financeiro (assunto e corpo) traz o nome completo do cliente (razão social da planilha), não mais o nome curto ou fantasia."},
         {"area": "Pedidos", "texto": "Pedidos por referência: campo Cliente / grupo que vira o título do relatório (já vem preenchido quando os pedidos são do mesmo cliente); impressão com a logo do sistema no alto e a quantidade de pedidos e de volumes (caixas) em letra grande; resumo por pedido com o cliente e as caixas; a coluna Pedidos quebra a linha em vez de rolar para o lado; Excel com a planilha Por pedido e o nome do grupo no arquivo."},
         {"area": "Pedidos", "texto": "Nova tela Pedidos por referência (Faturamento, 411): carregue a planilha do ERP Pedido grupo por referência (também pela Pasta das planilhas), escolha os pedidos e gere o relatório que junta os itens pela referência, com o total de unidades, as caixas fechadas e as unidades avulsas de cada uma e quanto vai para cada pedido, para separar os pedidos juntos. Imprimir/PDF com caixinha para marcar o separado e Excel."},

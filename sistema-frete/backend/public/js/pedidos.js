@@ -19,6 +19,12 @@
   const COR = { 'Aguardando nota': 'pendente', Integrado: 'integrado', 'Em separação': 'ocorrencia', 'Em conferência': 'ocorrencia', Separado: 'em_transito', Faturado: 'em_transito', 'Em embarque': 'em_transito', 'Coleta pedida': 'em_transito', 'Coletado / em trânsito': 'em_transito', Entregue: 'entregue', Cancelado: 'cancelado',
     'A faturar': 'pendente', 'Parada sem faturar': 'ocorrencia', 'NF sem XML': 'ocorrencia', 'Faturada, confere': 'entregue', 'Faturada, mudou': 'cancelado', 'Cancelada no ERP': 'cancelado' };
   const sit = (s) => `<span class="oc-sit ${COR[s] || ''}">${esc(s)}</span>`;
+  // Cada carga da lista ganha um número: se uma busca mais nova já saiu, a resposta da antiga (que pode chegar depois) é ignorada.
+  let seqLista = 0; let pedidosPendentes = 0;
+  const pedirLista = async (url) => {
+    const n = ++seqLista; pedidosPendentes += 1;
+    try { const d = await api(url); return n === seqLista ? d : null; } finally { pedidosPendentes -= 1; }
+  };
   let aba = 'pedidos'; const estado = { pedidos: { situacao: '', busca: '', de: '', ate: '', semLib: false }, prenotas: { situacao: '', busca: '' } };
 
   document.querySelectorAll('[data-pd-aba]').forEach((a) => a.addEventListener('click', () => { aba = a.dataset.pdAba; document.querySelectorAll('[data-pd-aba]').forEach((x) => x.classList.toggle('ativo', x === a)); carregar().catch(erro); }));
@@ -27,9 +33,11 @@
   const buscaTopo = $('pdBuscaTopo');
   if (buscaTopo) {
     let t = null;
-    const aplicar = () => { clearTimeout(t); t = setTimeout(() => { estado[aba].busca = buscaTopo.value.trim(); carregar().catch(erro); }, 350); };
+    // Mostra "buscando" no campo até a resposta da última busca chegar (as respostas antigas são descartadas em desenharPedidos/Prenotas).
+    const buscar = () => { estado[aba].busca = buscaTopo.value.trim(); buscaTopo.classList.add('pd-buscando'); carregar().catch(erro).finally(() => { if (!pedidosPendentes) buscaTopo.classList.remove('pd-buscando'); }); };
+    const aplicar = () => { clearTimeout(t); t = setTimeout(buscar, 400); };
     buscaTopo.addEventListener('input', aplicar);
-    buscaTopo.addEventListener('keydown', (e) => { if (e.key === 'Escape' && buscaTopo.value) { buscaTopo.value = ''; aplicar(); } if (e.key === 'Enter') { clearTimeout(t); estado[aba].busca = buscaTopo.value.trim(); carregar().catch(erro); } });
+    buscaTopo.addEventListener('keydown', (e) => { if (e.key === 'Escape' && buscaTopo.value) { buscaTopo.value = ''; aplicar(); } if (e.key === 'Enter') { clearTimeout(t); buscar(); } });
     document.querySelectorAll('[data-pd-aba]').forEach((a) => a.addEventListener('click', () => { buscaTopo.value = estado[a.dataset.pdAba]?.busca || ''; }));
   }
   const carregar = () => (aba === 'prenotas' ? desenharPrenotas() : desenharPedidos());
@@ -233,7 +241,8 @@
 
   async function desenharPedidos() {
     const st = estado.pedidos;
-    const d = await api(`/?${new URLSearchParams({ situacao: st.situacao, busca: st.busca, de: st.de, ate: st.ate, sem_lib: st.semLib ? '1' : '', relib: st.relib ? '1' : '' })}`);
+    const d = await pedirLista(`/?${new URLSearchParams({ situacao: st.situacao, busca: st.busca, de: st.de, ate: st.ate, sem_lib: st.semLib ? '1' : '', relib: st.relib ? '1' : '' })}`);
+    if (!d) return; // chegou uma busca mais nova
     const r = d.resumo;
     ultimaLista = d.pedidos;
     const pode = podeImportar(); const admin = usuario?.perfil === 'admin';
@@ -591,7 +600,8 @@
 
   async function desenharPrenotas() {
     const st = estado.prenotas;
-    const d = await api(`/pre-notas?${new URLSearchParams({ situacao: st.situacao, busca: st.busca })}`);
+    const d = await pedirLista(`/pre-notas?${new URLSearchParams({ situacao: st.situacao, busca: st.busca })}`);
+    if (!d) return;
     const r = d.resumo;
     cont.innerHTML = `<div class="nf-resumo">
         <div>Esperando faturamento<b>${num(r.abertas)}</b><span>${moeda(r.valor_aberto)}</span></div>

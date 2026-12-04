@@ -121,18 +121,34 @@ async function pedidos(req, q = {}) {
   const de = dataOk(q.de) || (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (String(q.busca || '').trim() ? 365 : 30)); return d.toISOString().slice(0, 10); })();
   const ate = dataOk(q.ate) || hoje;
   const cfg = await config();
+  // Busca: filtra já no banco (antes ia o ano inteiro e filtrava depois, lento e cortado no LIMIT). Os campos do WMS e a observação
+  // são procurados antes, em pedidos_wms e pedidos_observacoes; o filtro final, mais abaixo, continua o mesmo.
+  const busca = String(q.busca || '').trim().toUpperCase();
+  const buscaDig = busca.replace(/\D/g, '').length >= 8 ? busca.replace(/\D/g, '') : '';
+  const like = busca ? `%${busca.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  let achados = [];
+  if (busca) {
+    const [w, o] = await Promise.all([
+      pool.query(`SELECT numero_pedido FROM pedidos_wms WHERE UPPER(concat_ws(' ', status, usuario, separador, conferente, placa, motorista, expedicao_numero)) LIKE $1`, [like]).catch(() => ({ rows: [] })),
+      pool.query('SELECT numero_pedido FROM pedidos_observacoes WHERE UPPER(texto) LIKE $1', [like]).catch(() => ({ rows: [] })),
+    ]);
+    achados = [...new Set([...w.rows, ...o.rows].map((r) => String(r.numero_pedido)))];
+  }
+  const achadosSet = new Set(achados);
+  const bate = (r) => !busca || achadosSet.has(String(r.pedido)) || (buscaDig && String(r.cnpj || '').includes(buscaDig))
+    || [r.pedido, r.pedido_cliente, r.cliente, r.nome_curto, r.cnpj, r.nf, r.cidade, r.transportadora].some((x) => String(x || '').toUpperCase().includes(busca));
   const { rows } = await consultaCliente(req, `SELECT f.id, f.numero_pedido AS pedido, f.pedido_mercus AS pedido_cliente, to_char(COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date), 'YYYY-MM-DD') AS data_pedido,
       f.cliente, f.cliente_documento AS cnpj, f.cliente_nome_curto AS nome_curto, f.cubagem_m3::float AS cubagem, f.expedicao,
       to_char(f.pedido_liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, f.cidade, f.uf, f.qtd_volumes AS volumes, COALESCE(f.peso_bruto, f.peso_kg)::float AS peso, f.valor_faturado::float AS valor,
       COALESCE(f.transportadora_cte, f.transportadora, f.transportadora_nfe) AS transportadora, LTRIM(f.numero_nf, '0') AS nf, to_char(f.data_emissao_nf, 'YYYY-MM-DD') AS emissao_nf,
       f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
-      (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado' OR UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C') AS cancelado, UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C' AS cancelado_erp,
-      (SELECT e.id FROM embarques e WHERE f.id = ANY(e.frete_ids) AND e.status <> 'cancelado' ORDER BY e.id DESC LIMIT 1) AS embarque_id,
-      (SELECT o.id FROM ordens_coleta o WHERE f.id = ANY(o.frete_ids) AND o.status IN ('rascunho', 'enviada', 'aceita') ORDER BY o.id DESC LIMIT 1) AS ordem_id
+      (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado' OR UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C') AS cancelado, UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C' AS cancelado_erp
     FROM fretes f WHERE f.frete_principal_id IS NULL AND NULLIF(TRIM(f.numero_pedido), '') IS NOT NULL AND f.nf_entrada IS NOT TRUE
       AND COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) BETWEEN $1::date AND $2::date
       AND (NOT $3::boolean OR ((UPPER(f.erp_estatus_pedido) = ANY($4::text[]) OR UPPER(f.erp_estatus_pedido) = 'C') AND (cardinality($5::text[]) = 0 OR UPPER(f.erp_tipo_pedido) = ANY($5::text[]))))
-    ORDER BY COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) DESC, f.numero_pedido DESC LIMIT 5000`, [de, ate, cfg.filtrar, cfg.estatus, cfg.tipos]).catch(() => ({ rows: [] }));
+      AND ($6::text IS NULL OR f.numero_pedido = ANY($8::text[]) OR ($7::text <> '' AND f.cliente_documento LIKE '%' || $7 || '%')
+        OR UPPER(concat_ws(' ', f.numero_pedido, f.pedido_mercus, f.cliente, f.cliente_nome_curto, f.cliente_documento, LTRIM(f.numero_nf, '0'), f.cidade, f.transportadora_cte, f.transportadora, f.transportadora_nfe)) LIKE $6)
+    ORDER BY COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) DESC, f.numero_pedido DESC LIMIT 5000`, [de, ate, cfg.filtrar, cfg.estatus, cfg.tipos, like, buscaDig, achados]).catch((e) => { console.error('[pedidos]', e.message); return { rows: [] }; });
   const lista = rows.map((r) => ({ ...r, origem: 'nota' }));
   const pend = await pendentes(req);
   for (const p of pend) {
@@ -147,6 +163,20 @@ async function pedidos(req, q = {}) {
       liberado_em: d.pedido_liberado_em ? String(d.pedido_liberado_em).slice(0, 16) : null,
       volumes: numero(d.qtd_volumes), peso: numero(d.peso_kg), valor: numero(d.valor_faturado), transportadora: d.transportadora || null, nf: semZeros(p.numero_nf || d.numero_nf),
       emissao_nf: d.data_emissao_nf || null, tem_nota: false, cancelado: estatusPend === 'C' || d._nf_cancelada === 'S', cancelado_erp: estatusPend === 'C', origem: 'planilha' });
+  }
+  // Pré-filtro da busca nos pendentes (as notas já vieram filtradas do banco), antes de juntar o WMS.
+  if (busca) for (let i = lista.length - 1; i >= 0; i -= 1) if (!bate(lista[i])) lista.splice(i, 1);
+  // Embarque e ordem de coleta das notas, numa consulta só (antes era uma subconsulta por linha).
+  const fids = lista.filter((r) => r.id).map((r) => r.id);
+  if (fids.length) {
+    const [emb, ord] = await Promise.all([
+      pool.query(`SELECT DISTINCT ON (fid) fid, e.id FROM embarques e CROSS JOIN LATERAL unnest(e.frete_ids) fid
+        WHERE e.frete_ids && $1::int[] AND e.status <> 'cancelado' AND fid = ANY($1::int[]) ORDER BY fid, e.id DESC`, [fids]).catch(() => ({ rows: [] })),
+      pool.query(`SELECT DISTINCT ON (fid) fid, o.id FROM ordens_coleta o CROSS JOIN LATERAL unnest(o.frete_ids) fid
+        WHERE o.frete_ids && $1::int[] AND o.status IN ('rascunho', 'enviada', 'aceita') AND fid = ANY($1::int[]) ORDER BY fid, o.id DESC`, [fids]).catch(() => ({ rows: [] })),
+    ]);
+    const me = new Map(emb.rows.map((r) => [r.fid, r.id])); const mo = new Map(ord.rows.map((r) => [r.fid, r.id]));
+    for (const r of lista) if (r.id) { r.embarque_id = me.get(r.id) || null; r.ordem_id = mo.get(r.id) || null; }
   }
   // WMS: status, separação, etiquetas, usuário, cancelamento (e a liberação/expedição, quando o WMS traz).
   const wms = await dadosWms(lista.map((r) => r.pedido));
@@ -183,7 +213,6 @@ async function pedidos(req, q = {}) {
     if (cfg.filtrar && !r.tem_wms && !r.tem_nota) { lista.splice(i, 1); continue; }
     r.alerta_cancelado = r.tem_wms && !r.cancelado_wms && !!r.data_inicial;
   }
-  const busca = String(q.busca || '').trim().toUpperCase();
   const todos = lista.map((r) => ({ ...r, situacao: situacaoPedido(r), dias: dias(r.data_pedido, hoje), destino: [r.cidade, r.uf].filter(Boolean).join('/') }))
     // CNPJ digitado com pontuação também acha (compara só os números).
     .filter((r) => !busca || (busca.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))) || [r.pedido, r.pedido_cliente, r.cliente, r.nome_curto, r.cnpj, r.nf, r.cidade, r.transportadora, r.status_wms, r.usuario, r.separador, r.conferente, r.placa, r.motorista, r.exp_wms, r.obs].some((x) => String(x || '').toUpperCase().includes(busca)))

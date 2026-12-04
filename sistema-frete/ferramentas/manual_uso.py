@@ -760,7 +760,9 @@ def parte_uso(g):
         'Atualizar do WMS seguem a lista filtrada.',
         '<b>Buscador no topo</b> (o mesmo modelo da Visão geral): filtra a aba aberta enquanto você digita; com texto, procura no último ano '
         '(sem texto, nos 30 dias ou no período escolhido). Acha o número do pedido, o Mercus, a NF, o cliente, o nome curto, o CNPJ (com ou '
-        'sem pontuação), a cidade, a transportadora, a placa, o motorista, o status e o usuário do WMS. Esc limpa.',
+        'sem pontuação), a cidade, a transportadora, a placa, o motorista, o status e o usuário do WMS. Esc limpa. A busca é feita no '
+        'banco, então o número completo do pedido aparece em menos de um segundo; enquanto procura, o campo pisca em azul. Se você digitar '
+        'de novo antes da resposta, vale sempre a última busca (não precisa apagar e digitar outra vez). Enter busca na hora.',
         'Clique na NF-e para abrir a nota. Os botões do alto filtram pela situação; a busca acha pedido, pedido do cliente, cliente, nome '
         'curto, CNPJ, NF, cidade, transportadora, status do WMS ou usuário. O <b>Excel</b> leva todos os pedidos com as colunas da planilha de '
         'pedidos, mais a situação, o destino, a transportadora e o CT-e.',

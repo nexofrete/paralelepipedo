@@ -38,10 +38,11 @@
 
   // ---- E-mail para o financeiro: assunto, corpo formatado (HTML com estilos na linha, para colar no Outlook/Gmail) e texto simples.
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteAnt.${k}`); localStorage.setItem(`nexofreteAnt.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
-  const nomeCli = (p) => `${p.cliente || '—'}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? ` (${p.nome_curto})` : ''}`;
+  // No e-mail vai só o nome completo do cliente (razão social, NM_CLIENTE da planilha), sem o nome curto/fantasia, para não confundir o financeiro.
+  const nomeCli = (p) => p.cliente || p.nome_curto || '—';
   const vend = (p) => (p.vendedor || p.vendedor_codigo ? `${p.vendedor || ''}${p.vendedor_codigo ? ` (${p.vendedor_codigo})` : ''}` : '—');
   const totalDe = (ps) => ps.reduce((t, p) => t + (p.total_pedido || 0), 0);
-  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].nome_curto || ps[0].cliente || ''}${ps[0].total_pedido != null ? ` - ${rs(ps[0].total_pedido)}` : ''}`
+  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].cliente || ps[0].nome_curto || ''}${ps[0].total_pedido != null ? ` - ${rs(ps[0].total_pedido)}` : ''}`
     : `Cobrança antecipada - ${ps.length} pedidos - ${rs(totalDe(ps))}`);
   const saudacao = (ps) => (ps.length === 1 ? 'Segue o pedido com pagamento antecipado para cobrança do cliente.' : `Seguem os ${ps.length} pedidos com pagamento antecipado para cobrança dos clientes.`);
   const PEDIDO_FIM = 'Por favor, enviem ao cliente os dados para pagamento e nos avisem assim que o pagamento for confirmado, para liberarmos o faturamento.';

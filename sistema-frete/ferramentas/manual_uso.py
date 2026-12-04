@@ -911,7 +911,8 @@ def parte_uso(g):
         '<b>E-mail</b> (na linha) ou <b>E-mail dos selecionados</b> (marque vários): abre a janela <b>E-mail para o financeiro</b> com o '
         'e-mail pronto: saudação, a tabela do pedido (pedido e data, cliente, CNPJ, vendedor, condição e tabela de preço, total dos produtos, '
         'IPI, ST, ST interna, total do pedido e a observação) ou, com vários pedidos, uma linha por pedido e o total geral, o pedido de '
-        'aviso do pagamento e a sua assinatura. O assunto vem pronto (ex.: Cobrança antecipada - Pedido 217543 - cliente - valor).',
+        'aviso do pagamento e a sua assinatura. O assunto vem pronto (ex.: Cobrança antecipada - Pedido 217543 - cliente - valor). O cliente, no assunto e no corpo, vai com o '
+        'nome completo (razão social da planilha), não o nome curto ou fantasia, para o financeiro não se confundir.',
         '<b>Copiar e-mail</b> copia o e-mail formatado: cole com Ctrl+V no corpo do e-mail (Outlook, Gmail) e ele vai com a tabela e as cores. '
         '<b>Abrir no e-mail</b> abre o programa de e-mail com o destinatário (campo Para, que fica guardado no navegador) e o assunto, e já '
         'deixa o corpo copiado, é só colar. <b>Copiar como texto</b> copia sem formatação (para WhatsApp); <b>Copiar assunto</b> copia só o assunto.',

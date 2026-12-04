@@ -2570,8 +2570,15 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .prf-tab tr[data-prf-linha] { cursor: pointer; }
 .prf-tab tr.prf-sel td { background: rgba(59, 130, 246, .09); }
 .prf-tab .prf-cx { font-weight: 700; font-size: 14px; color: var(--azul); }
-.prf-peds { font-size: 11.5px; }
+.prf-peds { font-size: 11.5px; min-width: 220px; white-space: normal; line-height: 1.7; }
 .prf-ped { display: inline-block; padding: 1px 7px; margin: 1px 2px; border-radius: 8px; background: var(--bg-elevado); white-space: nowrap; }
+.prf-nome { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
+.prf-nome input { width: 230px; }
+.prf-titulo { margin: 4px 0 10px; font-size: 24px; }
+.prf-cards .prf-destaque { border-color: var(--azul); }
+.prf-cards .prf-destaque b { font-size: 38px; color: var(--azul); line-height: 1.1; }
+.prf-resumo { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 10px; font-size: 12px; }
+.prf-rped { padding: 2px 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--bg-card); }
 .prf-sel-op { width: 230px; }
 .prf-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .prf-cards .mxa-aba { cursor: default; }

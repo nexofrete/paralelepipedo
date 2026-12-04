@@ -872,9 +872,14 @@ def parte_uso(g):
         '<b>Gerar relatório por referência</b>: uma linha por referência com a embalagem, a soma das unidades dos pedidos escolhidos, as '
         '<b>caixas fechadas</b> (unidades divididas pela embalagem) e as <b>unidades avulsas</b> que sobram, e em Pedidos quanto vai para '
         'cada um (ex.: 217737: 200 cx; 217746: 1 cx + 6 un). Os cartões somam pedidos, referências, caixas fechadas e unidades.',
+        '<b>Cliente / grupo</b>: escreva o nome do cliente ou do grupo no campo do alto; ele vira o título do relatório (na tela, na '
+        'impressão e no nome do arquivo do Excel). Quando todos os pedidos escolhidos são do mesmo cliente, o nome já vem preenchido.',
+        'Em destaque, com número grande: a quantidade de <b>Pedidos</b> e de <b>Volumes</b> (caixas fechadas). Ao lado, referências e '
+        'unidades, e abaixo um resumo de cada pedido com o cliente e as caixas dele.',
         'Ordene por referência, por mais caixas primeiro ou por produto, e procure uma referência ou produto.',
-        '<b>Imprimir / PDF</b>: folha A4 deitada para a separação, com uma caixinha em cada referência para marcar o que já foi separado. '
-        '<b>Excel</b>: duas planilhas, Por referência e Referência x pedido.',
+        '<b>Imprimir / PDF</b>: folha A4 deitada para a separação, com a logo do sistema e o nome do cliente ou grupo no alto, os quadros '
+        'de pedidos e volumes em letra grande, o resumo por pedido e uma caixinha em cada referência para marcar o que já foi separado. '
+        '<b>Excel</b>: três planilhas, Por referência, Referência x pedido e Por pedido.',
     ])
     s += h2('Antecipados (409)')
     s.append(P('Menu <b>Finanças › Faturamento › Antecipados</b> (ou Ctrl+K 409). Lista os pedidos com pagamento antecipado, para '

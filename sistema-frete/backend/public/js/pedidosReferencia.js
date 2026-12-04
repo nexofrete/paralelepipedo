@@ -22,6 +22,8 @@
   const filtro = { de: '', ate: '', busca: '', operacao: '', faturados: '' };
   const marcados = new Set();
   let dados = null; let rel = null; let ordem = 'codigo'; let buscaRef = '';
+  let nomeGrupo = ''; // cliente ou grupo: título do relatório (tela, impressão e nome do Excel)
+  const LOGO = 'img/nexofrete-horizontal-fundo-claro.svg';
 
   async function carregar() {
     dados = await api(`/pedidos?${new URLSearchParams(filtro)}`);
@@ -80,7 +82,7 @@
     $('prfTodos').addEventListener('click', () => { dados.pedidos.forEach((p) => marcados.add(String(p.pedido))); desenhar(); });
     $('prfLimpar').addEventListener('click', () => { marcados.clear(); desenhar(); });
     $('prfGerar').addEventListener('click', async () => {
-      try { rel = await api('/relatorio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pedidos: [...marcados] }) }); buscaRef = ''; desenharRelatorio(); } catch (err) { erro(err); }
+      try { rel = await api('/relatorio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pedidos: [...marcados] }) }); buscaRef = ''; nomeGrupo = sugestaoNome(); desenharRelatorio(); } catch (err) { erro(err); }
     });
     $('prfCarregar')?.addEventListener('click', () => $('prfArq').click());
     $('prfArq')?.addEventListener('change', async (e) => {
@@ -106,23 +108,44 @@
     return ls;
   }
   const pedidosTxt = (r) => r.pedidos.map((p) => `${p.pedido}: ${cxTxt(p)}`).join(' · ');
+  // Resumo por pedido (cliente, referências, unidades, caixas fechadas e avulsas somadas das referências do pedido).
+  function porPedido() {
+    const m = new Map(rel.pedidos.map((n) => [String(n), { pedido: String(n), cliente: '', refs: 0, unidades: 0, caixas: 0, avulsas: 0 }]));
+    for (const r of rel.referencias) {
+      for (const p of r.pedidos) {
+        const x = m.get(String(p.pedido)) || { pedido: String(p.pedido), cliente: '', refs: 0, unidades: 0, caixas: 0, avulsas: 0 };
+        x.cliente = x.cliente || p.cliente || ''; x.refs += 1; x.unidades += Number(p.qtd) || 0; x.caixas += Number(p.caixas) || 0; x.avulsas += Number(p.avulsas) || 0;
+        m.set(x.pedido, x);
+      }
+    }
+    return [...m.values()];
+  }
+  // Sugestão do nome: o cliente, quando todos os pedidos escolhidos são do mesmo.
+  function sugestaoNome() {
+    const cs = new Set(porPedido().map((p) => p.cliente).filter(Boolean));
+    return cs.size === 1 ? [...cs][0] : '';
+  }
+  const titulo = () => nomeGrupo || 'Pedidos por referência';
   function desenharRelatorio() {
-    const t = rel.totais; const ls = refsOrdenadas();
+    const t = rel.totais; const ls = refsOrdenadas(); const pp = porPedido();
     cont.innerHTML = `
       <div class="mxa-topo ant-topo">
         <button class="btn btn-secundario" id="prfVoltar">← Voltar aos pedidos</button>
+        <label class="prf-nome">Cliente / grupo <input id="prfNome" class="cte-entrada" maxlength="120" placeholder="Nome do cliente ou do grupo (sai no relatório)" value="${esc(nomeGrupo)}"></label>
         <input id="prfBuscaRef" class="cte-entrada" placeholder="🔎 Referência ou produto" value="${esc(buscaRef)}">
         <select id="prfOrdem" class="cte-entrada" style="width:auto;">${Object.entries(ORDENS).map(([k, v]) => `<option value="${k}" ${k === ordem ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <span style="flex:1"></span>
         <button class="btn btn-secundario" id="prfExcel">📊 Excel</button>
         <button class="btn btn-primario" id="prfImprimir">🖨 Imprimir / PDF</button>
       </div>
+      <h3 class="prf-titulo" id="prfTitulo">${esc(titulo())}</h3>
       <div class="mxa-abas prf-cards">
-        <div class="mxa-aba"><span>Pedidos</span><b>${num(rel.pedidos.length)}</b><small>${esc(rel.pedidos.slice(0, 8).join(', '))}${rel.pedidos.length > 8 ? '…' : ''}</small></div>
-        <div class="mxa-aba"><span>Referências</span><b>${num(t.referencias)}</b><small>${num(t.com_avulsas)} com unidades avulsas</small></div>
-        <div class="mxa-aba"><span>Caixas fechadas</span><b>${num(t.caixas)}</b><small>somadas por referência</small></div>
-        <div class="mxa-aba"><span>Unidades</span><b>${num(t.unidades, 3)}</b><small>&nbsp;</small></div>
+        <div class="mxa-aba prf-destaque"><span>Pedidos</span><b>${num(rel.pedidos.length)}</b><small>a separar juntos</small></div>
+        <div class="mxa-aba prf-destaque"><span>Volumes (caixas fechadas)</span><b>${num(t.caixas)}</b><small>${t.com_avulsas ? `+ unidades avulsas em ${num(t.com_avulsas)} referência(s)` : 'sem unidades avulsas'}</small></div>
+        <div class="mxa-aba"><span>Referências</span><b>${num(t.referencias)}</b><small>códigos de produto diferentes</small></div>
+        <div class="mxa-aba"><span>Unidades</span><b>${num(t.unidades, 3)}</b><small>somadas</small></div>
       </div>
+      <div class="prf-resumo">${pp.map((p) => `<span class="prf-rped" title="${esc(p.cliente)}"><b>${esc(p.pedido)}</b>${p.cliente ? ` ${esc(p.cliente)}` : ''} · ${num(p.caixas)} cx${p.avulsas ? ` + ${num(p.avulsas, 3)} un` : ''}</span>`).join('')}</div>
       ${rel.sem_itens.length ? `<div class="ant-leitura ruim">⚠ Sem itens na planilha carregada: ${esc(rel.sem_itens.join(', '))}.</div>` : ''}
       <div class="painel mxa-lista">
         <div class="mxa-dica">Cada referência com a soma das unidades dos pedidos escolhidos e as caixas: <b>caixas fechadas</b> (unidades ÷ embalagem) e as <b>unidades avulsas</b> que sobram. Em Pedidos, quanto vai para cada um.</div>
@@ -133,6 +156,7 @@
             || '<tr><td colspan="7" class="mx-vazio">Nenhuma referência.</td></tr>'}</tbody></table></div>
       </div>`;
     $('prfVoltar').addEventListener('click', () => { rel = null; desenhar(); });
+    $('prfNome').addEventListener('input', (e) => { nomeGrupo = e.target.value.trim(); $('prfTitulo').textContent = titulo(); });
     let tm = null;
     $('prfBuscaRef').addEventListener('input', (e) => { clearTimeout(tm); tm = setTimeout(() => { buscaRef = e.target.value.trim(); desenharRelatorio(); const b = $('prfBuscaRef'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }, 300); });
     $('prfOrdem').addEventListener('change', (e) => { ordem = e.target.value; desenharRelatorio(); });
@@ -143,30 +167,49 @@
         linhas: refs.map((r) => [r.codigo, r.produto || '', r.embalagem, r.unidades, r.caixas, r.avulsas, pedidosTxt(r)]) };
       const det = { nome: 'Referência x pedido', colunas: ['Referência', 'Produto', 'Embalagem', 'Pedido', 'Cliente', 'Unidades', 'Caixas fechadas', 'Unidades avulsas'],
         linhas: refs.flatMap((r) => r.pedidos.map((p) => [r.codigo, r.produto || '', r.embalagem, p.pedido, p.cliente || '', p.qtd, p.caixas, p.avulsas])) };
-      window.exportarExcel(`Pedidos por referência ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`, [porRef, det]).catch(erro);
+      const res = { nome: 'Por pedido', colunas: ['Pedido', 'Cliente', 'Referências', 'Unidades', 'Caixas fechadas', 'Unidades avulsas'],
+        linhas: porPedido().map((p) => [p.pedido, p.cliente, p.refs, p.unidades, p.caixas, p.avulsas]) };
+      const nomeArq = `${nomeGrupo ? `${nomeGrupo} - ` : ''}Pedidos por referência ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`.replace(/[\\/:*?"<>|]/g, ' ');
+      window.exportarExcel(nomeArq, [porRef, det, res]).catch(erro);
     });
     $('prfImprimir').addEventListener('click', imprimir);
   }
 
   // Folha para a separação: A4 deitada, uma linha por referência com a caixinha para marcar o que já foi separado.
   function imprimir() {
-    const t = rel.totais; const ls = refsOrdenadas();
+    const t = rel.totais; const ls = refsOrdenadas(); const pp = porPedido();
     const w = window.open('', '_blank');
     if (!w) { mostrarAlerta('O navegador bloqueou a janela de impressão. Libere os pop-ups para este endereço.', { tipo: 'erro' }); return; }
     const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Pedidos por referência</title><style>
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo())} - separação por referência</title><style>
       @page { size: A4 landscape; margin: 10mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; margin: 0; }
-      h1 { font-size: 16px; margin: 0 0 4px; } .sub { color: #444; margin-bottom: 8px; }
+      .cab { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px; }
+      .cab img { height: 38px; } .cab .tit { flex: 1; } .cab .rot { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: .5px; }
+      .cab h1 { font-size: 24px; margin: 2px 0 0; color: #111; } .cab .quando { text-align: right; color: #444; font-size: 10.5px; }
+      .tot { display: flex; gap: 10px; margin-bottom: 10px; }
+      .tot div { border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 6px 14px; min-width: 110px; }
+      .tot div span { display: block; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: .4px; }
+      .tot div b { display: block; font-size: 18px; line-height: 1.15; } .tot div small { color: #555; font-size: 9.5px; }
+      .tot div.big { border-color: #1e3a8a; background: #eff6ff; } .tot div.big b { font-size: 36px; color: #1e3a8a; }
+      .peds { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 10.5px; }
+      .peds span { border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 6px; }
       table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #999; padding: 3px 5px; vertical-align: top; }
-      th { background: #e5e7eb; text-align: left; } td.n { text-align: right; white-space: nowrap; } td.cx { font-weight: bold; font-size: 12px; }
+      th { background: #e5e7eb; text-align: left; } td.n { text-align: right; white-space: nowrap; } td.cx { font-weight: bold; font-size: 14px; }
       td.ok { width: 18px; } .box { display: inline-block; width: 12px; height: 12px; border: 1.5px solid #111; }
       tr { page-break-inside: avoid; } thead { display: table-header-group; }
-      .tot { margin: 6px 0 8px; font-size: 12px; } .tot b { margin-right: 14px; }
     </style></head><body>
-      <h1>Pedidos por referência — separação</h1>
-      <div class="sub">${esc(agora)} · ${esc(usuario?.nome || '')} · Pedidos (${rel.pedidos.length}): ${esc(rel.pedidos.join(', '))}</div>
-      <div class="tot"><b>${num(t.referencias)} referências</b><b>${num(t.caixas)} caixas fechadas</b><b>${num(t.unidades, 3)} unidades</b>${t.com_avulsas ? `<b>${num(t.com_avulsas)} com avulsas</b>` : ''}</div>
+      <div class="cab"><img src="${location.origin}/${LOGO}" alt="Nexofrete">
+        <div class="tit"><div class="rot">Separação por referência</div><h1>${esc(titulo())}</h1></div>
+        <div class="quando">${esc(agora)}<br>${esc(usuario?.nome || '')}</div></div>
+      <div class="tot">
+        <div class="big"><span>Pedidos</span><b>${num(rel.pedidos.length)}</b></div>
+        <div class="big"><span>Volumes (caixas fechadas)</span><b>${num(t.caixas)}</b>${t.com_avulsas ? `<small>+ avulsas em ${num(t.com_avulsas)} ref.</small>` : ''}</div>
+        <div><span>Referências</span><b>${num(t.referencias)}</b></div>
+        <div><span>Unidades</span><b>${num(t.unidades, 3)}</b></div>
+      </div>
+      <div class="peds">${pp.map((p) => `<span><b>${esc(p.pedido)}</b>${p.cliente ? ` ${esc(p.cliente)}` : ''} · ${num(p.caixas)} cx${p.avulsas ? ` + ${num(p.avulsas, 3)} un` : ''}</span>`).join('')}</div>
       <table><thead><tr><th>✓</th><th>Referência</th><th>Produto</th><th>Emb.</th><th>Unidades</th><th>Caixas</th><th>Avulsas</th><th>Pedidos</th></tr></thead><tbody>
       ${ls.map((r) => `<tr><td class="ok"><span class="box"></span></td><td><b>${esc(r.codigo)}</b></td><td>${esc(r.produto || '')}</td><td class="n">${num(r.embalagem, 3)}</td><td class="n">${num(r.unidades, 3)}</td>
         <td class="n cx">${r.caixas == null ? '—' : num(r.caixas)}</td><td class="n">${r.avulsas ? num(r.avulsas, 3) : ''}</td><td>${esc(pedidosTxt(r))}</td></tr>`).join('')}

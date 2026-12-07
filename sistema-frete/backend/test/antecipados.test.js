@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const XLSX = require('xlsx');
-const { lerPlanilha, tipo } = require('../src/antecipados');
+const { lerPlanilha, lerTudo, tipo } = require('../src/antecipados');
 
 const CAB = ['NR_PEDIDO', 'CNPJ', 'NM_CLIENTE', 'NM_CURTO', 'ESTATUS_PEDIDO', 'DT_PEDIDO', 'VL_IPI', 'VL_ST', 'VL_ST_INTERNA', 'TOTAL_PRODUTOS', 'TOTAL_PEDIDO', 'CdChamada', 'NmCurto', 'NmPreco', 'PRAZO'];
 const planilha = (linhas, cab = CAB) => {
@@ -20,10 +20,13 @@ test('antecipados: lê só os pedidos com PRAZO antecipado, com valores, vendedo
   const ls = lerPlanilha(b);
   assert.deepStrictEqual(ls.map((l) => l.numero_pedido), ['900001', '900003']);
   assert.deepStrictEqual(ls[0], {
-    numero_pedido: '900001', cnpj: '11222333000181', cliente: 'CLIENTE TESTE COMERCIO LTDA', nome_curto: 'CLIENTE TESTE', estatus: 'A', data_pedido: '2026-12-01',
+    antecipado: true, numero_pedido: '900001', cnpj: '11222333000181', cliente: 'CLIENTE TESTE COMERCIO LTDA', nome_curto: 'CLIENTE TESTE', estatus: 'A', data_pedido: '2026-12-01',
     vl_ipi: 85.84, vl_st: 50.96, vl_st_interna: 0, total_produtos: 786.8, total_pedido: 923.6, vendedor_codigo: '000123', vendedor: 'FULANA', tabela_preco: '2', prazo: 'ANTECIPADO',
   });
   assert.strictEqual(ls[1].estatus, 'C');
+  // Todos os pedidos (a planilha só dos antecipados grava também os a prazo, para a parte da nota cobrada antes).
+  const { todos } = lerTudo(b);
+  assert.deepStrictEqual(todos.map((l) => [l.numero_pedido, l.antecipado, l.prazo]), [['900001', true, 'ANTECIPADO'], ['900002', false, '30/60 DIAS'], ['900003', true, 'Antecipado']]);
 });
 
 test('antecipados: a Timeline com PRAZO também traz os antecipados, mas continua sendo importada como Timeline', () => {

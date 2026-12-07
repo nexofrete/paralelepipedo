@@ -948,6 +948,9 @@ CREATE TABLE IF NOT EXISTS pedidos_antecipados (
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_antecipados_data ON pedidos_antecipados (data_pedido);
 ALTER TABLE pedidos_config ADD COLUMN IF NOT EXISTS antecipados_leitura JSONB;
+-- Pedido a prazo com parte cobrada antes (cobranca 'a_prazo' = veio da planilha dos antecipados sem prazo ANTECIPADO): o valor a cobrar
+-- antecipado, quando não é o total do pedido.
+ALTER TABLE pedidos_antecipados ADD COLUMN IF NOT EXISTS valor_cobrar NUMERIC(14,2);
 -- Pedidos por referência (src/pedidosReferencia.js, tela 411): os itens de cada pedido da planilha "Pedido grupo por referência".
 CREATE TABLE IF NOT EXISTS pedidos_itens (
     id             SERIAL PRIMARY KEY,

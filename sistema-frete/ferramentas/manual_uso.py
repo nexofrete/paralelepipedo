@@ -888,11 +888,17 @@ def parte_uso(g):
                'passar ao setor financeiro cobrar do cliente antes de faturar.'))
     s += lista([
         '<b>De onde vêm</b>: da planilha do ERP com a coluna <b>PRAZO</b> (NR_PEDIDO, CNPJ, NM_CLIENTE, NM_CURTO, ESTATUS_PEDIDO, DT_PEDIDO, '
-        'VL_IPI, VL_ST, VL_ST_INTERNA, TOTAL_PRODUTOS, TOTAL_PEDIDO, CdChamada e NmCurto do vendedor, NmPreco da tabela de preço). Só entram '
-        'os pedidos cujo PRAZO diz ANTECIPADO. Carregue pelo botão <b>Carregar planilha</b> desta tela, pelo <b>Carregar planilhas</b> da tela '
+        'VL_IPI, VL_ST, VL_ST_INTERNA, TOTAL_PRODUTOS, TOTAL_PEDIDO, CdChamada e NmCurto do vendedor, NmPreco da tabela de preço). Da '
+        'planilha dos antecipados entram <b>todos os pedidos</b>: os com PRAZO ANTECIPADO ficam em <b>A cobrar</b> e os de outros prazos '
+        '(45 DIAS, 30/45/60 DIAS...) no cartão <b>A prazo (outros prazos)</b>. Da Timeline com a coluna PRAZO, só os ANTECIPADO. Carregue pelo botão <b>Carregar planilha</b> desta tela, pelo <b>Carregar planilhas</b> da tela '
         'Pedidos ou deixe a planilha na <b>Pasta das planilhas</b> (é reconhecida sozinha). A planilha só de antecipados não mexe nos pedidos '
         'da Timeline; se a própria Timeline trouxer a coluna PRAZO, ela é importada normalmente e os antecipados vêm junto.',
-        'Carregar a planilha de novo atualiza os valores e a situação no ERP, sem perder a situação da cobrança.',
+        'Carregar a planilha de novo atualiza os valores e a situação no ERP, sem perder a situação da cobrança. Um pedido que estava em A '
+        'prazo e passou a ANTECIPADO no ERP vai para A cobrar.',
+        '<b>Pedido a prazo com parte da nota cobrada antes</b>: no cartão A prazo (ou procurando o número), clique em <b>E-mail</b> e preencha '
+        '<b>Valor a cobrar antecipado</b> (ex.: 1.500,00). O e-mail traz o total do pedido e, em destaque, o VALOR A COBRAR ANTECIPADO, e o '
+        'assunto vai com esse valor. Vazio, vale o total do pedido. O valor fica guardado no pedido, aparece na lista embaixo do total e entra '
+        'no Excel; copiar o e-mail passa o pedido para Enviado ao financeiro. Os cartões somam o valor antecipado (no A prazo, o total).',
         '<b>Sem a coluna PRAZO não entra nada</b>: é por ela que o sistema sabe que o pedido é antecipado. Também valem os nomes CONDICAO_PAGAMENTO, '
         'COND_PAGAMENTO, FORMA_PAGAMENTO, NM_CONDICAO e parecidos, e o valor só precisa conter ANTEC (ANTECIPADO, PAGTO ANTECIPADO). Acima da '
         'lista, a tela mostra a última planilha lida com essa coluna (quantas linhas, quantos antecipados e os prazos que vieram) e avisa, '

@@ -28,6 +28,7 @@ router.post('/copiado', autenticar, permitir('pode_editar_registros'), rota(asyn
 // Situação da cobrança e observação de um pedido.
 router.put('/:pedido', autenticar, permitir('pode_editar_registros'), rota(async (req) => {
   const r = await a.salvar(req.params.pedido, req.body || {}, req.usuario);
+  if ('valor_cobrar' in (req.body || {})) registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'antecipados', detalhes: `Antecipados: pedido ${req.params.pedido} valor a cobrar antecipado = ${req.body.valor_cobrar ?? 'o total'}` });
   if ('cobranca' in (req.body || {})) registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'antecipados', detalhes: `Antecipados: pedido ${req.params.pedido} cobrança = ${req.body.cobranca}` });
   return r;
 }));

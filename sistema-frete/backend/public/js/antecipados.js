@@ -21,8 +21,12 @@
   const api = async (c, op = {}) => { const r = await apiFetch(`/api/antecipados${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro nos antecipados.'); return j; };
   const enviar = (met, c, b) => api(c, { method: met, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
 
-  const COBR = { a_cobrar: 'A cobrar', enviado: 'Enviado ao financeiro', pago: 'Pago', nao_cobrar: 'Não cobrar' };
-  const CHIPS = [['a_cobrar', 'A cobrar'], ['enviado', 'Enviado ao financeiro'], ['pago', 'Pago'], ['nao_cobrar', 'Não cobrar'], ['faturados', 'Já faturados'], ['cancelados', 'Cancelados no ERP'], ['', 'Todos']];
+  const COBR = { a_cobrar: 'A cobrar', enviado: 'Enviado ao financeiro', pago: 'Pago', a_prazo: 'A prazo', nao_cobrar: 'Não cobrar' };
+  const CHIPS = [['a_cobrar', 'A cobrar'], ['enviado', 'Enviado ao financeiro'], ['pago', 'Pago'], ['a_prazo', 'A prazo (outros prazos)'], ['nao_cobrar', 'Não cobrar'], ['faturados', 'Já faturados'], ['cancelados', 'Cancelados no ERP'], ['', 'Todos']];
+  // O que se cobra antes: o valor antecipado informado (parte da nota, nos pedidos a prazo) ou o total do pedido.
+  const parcial = (p) => p.valor_cobrar != null && p.valor_cobrar !== p.total_pedido;
+  const aCobrar = (p) => p.valor_cobrar ?? p.total_pedido;
+  const numBr = (t) => { const s = String(t || '').replace(/[^\d,.-]/g, ''); if (!s) return null; const n = Number(s.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : NaN; };
   const filtro = { cobranca: 'a_cobrar', busca: '', de: '', ate: '' };
   const marcados = new Set();
   let dados = null;
@@ -41,10 +45,11 @@
   // No e-mail vai só o nome completo do cliente (razão social, NM_CLIENTE da planilha), sem o nome curto/fantasia, para não confundir o financeiro.
   const nomeCli = (p) => p.cliente || p.nome_curto || '—';
   const vend = (p) => (p.vendedor || p.vendedor_codigo ? `${p.vendedor || ''}${p.vendedor_codigo ? ` (${p.vendedor_codigo})` : ''}` : '—');
-  const totalDe = (ps) => ps.reduce((t, p) => t + (p.total_pedido || 0), 0);
-  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].cliente || ps[0].nome_curto || ''}${ps[0].total_pedido != null ? ` - ${rs(ps[0].total_pedido)}` : ''}`
+  const totalDe = (ps) => ps.reduce((t, p) => t + (aCobrar(p) || 0), 0);
+  const assunto = (ps) => (ps.length === 1 ? `Cobrança antecipada - Pedido ${ps[0].pedido} - ${ps[0].cliente || ps[0].nome_curto || ''}${aCobrar(ps[0]) != null ? ` - ${rs(aCobrar(ps[0]))}` : ''}`
     : `Cobrança antecipada - ${ps.length} pedidos - ${rs(totalDe(ps))}`);
-  const saudacao = (ps) => (ps.length === 1 ? 'Segue o pedido com pagamento antecipado para cobrança do cliente.' : `Seguem os ${ps.length} pedidos com pagamento antecipado para cobrança dos clientes.`);
+  const saudacao = (ps) => (ps.length === 1 ? (parcial(ps[0]) ? `Segue o pedido com parte do pagamento antecipado (${rs(ps[0].valor_cobrar)}) para cobrança do cliente.` : 'Segue o pedido com pagamento antecipado para cobrança do cliente.')
+    : `Seguem os ${ps.length} pedidos com pagamento antecipado para cobrança dos clientes.`);
   const PEDIDO_FIM = 'Por favor, enviem ao cliente os dados para pagamento e nos avisem assim que o pagamento for confirmado, para liberarmos o faturamento.';
   const assinatura = () => (usuario?.nome ? `Atenciosamente,\n${usuario.nome}` : 'Atenciosamente,');
 
@@ -58,7 +63,7 @@
     { rot: 'ST interna', n: true, tem: (p) => !!p.vl_st_interna, v: (p) => rs(p.vl_st_interna) },
   ];
   const totalTxt = (p) => (p.total_pedido == null ? SEM_TOTAL : rs(p.total_pedido));
-  const condicao = (p) => `${p.prazo || 'ANTECIPADO'}${p.tabela_preco ? ` (tabela de preço ${p.tabela_preco})` : ''}`;
+  const condicao = (p) => `${p.prazo || (p.cobranca === 'a_prazo' ? '—' : 'ANTECIPADO')}${p.tabela_preco ? ` (tabela de preço ${p.tabela_preco})` : ''}`;
   const semTotal = (ps) => ps.filter((p) => p.total_pedido == null).length;
 
   function emailHtml(ps) {
@@ -75,19 +80,20 @@
         ${lin('Pedido', `<b>${e(p.pedido)}</b>`)}${lin('Data do pedido', dataBr(p.data_pedido))}${lin('Cliente', e(nomeCli(p)))}${p.cnpj ? lin('CNPJ', cnpjFmt(p.cnpj)) : ''}
         ${OPC.filter((c) => c.rot === 'Vendedor' && c.tem(p)).map((c) => lin(c.rot, c.v(p))).join('')}${lin('Condição de pagamento', e(condicao(p)))}
         ${OPC.filter((c) => c.n && c.tem(p)).map((c) => lin(c.rot, c.v(p))).join('')}
-        ${lin('TOTAL DO PEDIDO', p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;font-size:13px;">${SEM_TOTAL}</span>` : rs(p.total_pedido), true)}${p.obs ? lin('Observação', e(p.obs)) : ''}</table>`;
+        ${lin('TOTAL DO PEDIDO', p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;font-size:13px;">${SEM_TOTAL}</span>` : rs(p.total_pedido), !parcial(p))}
+        ${parcial(p) ? lin('VALOR A COBRAR ANTECIPADO', rs(p.valor_cobrar), true) : ''}${p.obs ? lin('Observação', e(p.obs)) : ''}</table>`;
     } else {
       const cols = OPC.filter((c) => ps.some((p) => c.tem(p)));
-      const temObs = ps.some((p) => p.obs); const temCnpj = ps.some((p) => p.cnpj);
-      const nCols = 3 + (temCnpj ? 1 : 0) + cols.length;
+      const temObs = ps.some((p) => p.obs); const temCnpj = ps.some((p) => p.cnpj); const temParc = ps.some(parcial);
+      const nCols = 3 + (temCnpj ? 1 : 0) + cols.length + (temParc ? 1 : 0);
       const st = semTotal(ps);
       tabela = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}">
         <tr><th style="${th}">Pedido</th><th style="${th}">Data</th><th style="${th}">Cliente</th>${temCnpj ? `<th style="${th}">CNPJ</th>` : ''}${cols.map((c) => `<th style="${th}${c.n ? 'text-align:right;' : ''}">${c.curto || c.rot}</th>`).join('')}
-          <th style="${th}text-align:right;">Total do pedido</th>${temObs ? `<th style="${th}">Observação</th>` : ''}</tr>
+          <th style="${th}text-align:right;">Total do pedido</th>${temParc ? `<th style="${th}text-align:right;">A cobrar antecipado</th>` : ''}${temObs ? `<th style="${th}">Observação</th>` : ''}</tr>
         ${ps.map((p, i) => `<tr style="${i % 2 ? 'background:#f8fafc;' : ''}"><td style="${td}"><b>${e(p.pedido)}</b></td><td style="${td}white-space:nowrap;">${dataBr(p.data_pedido)}</td><td style="${td}">${e(nomeCli(p))}</td>
           ${temCnpj ? `<td style="${td}white-space:nowrap;">${p.cnpj ? cnpjFmt(p.cnpj) : ''}</td>` : ''}${cols.map((c) => `<td style="${c.n ? tdn : td}">${c.tem(p) ? c.v(p) : ''}</td>`).join('')}
-          <td style="${tdn}font-weight:bold;">${p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;">${SEM_TOTAL}</span>` : rs(p.total_pedido)}</td>${temObs ? `<td style="${td}">${e(p.obs || '')}</td>` : ''}</tr>`).join('')}
-        <tr><td colspan="${nCols}" style="${td}background:#e0e7ff;font-weight:bold;text-align:right;">TOTAL GERAL (${ps.length} pedidos${st ? `; ${st} sem valor` : ''})</td><td style="${tdn}background:#e0e7ff;font-weight:bold;font-size:15px;color:#1e3a8a;">${rs(totalDe(ps))}</td>${temObs ? `<td style="${td}background:#e0e7ff;"></td>` : ''}</tr></table>`;
+          <td style="${tdn}${temParc ? '' : 'font-weight:bold;'}">${p.total_pedido == null ? `<span style="color:#b45309;font-weight:normal;">${SEM_TOTAL}</span>` : rs(p.total_pedido)}</td>${temParc ? `<td style="${tdn}font-weight:bold;">${rs(aCobrar(p))}</td>` : ''}${temObs ? `<td style="${td}">${e(p.obs || '')}</td>` : ''}</tr>`).join('')}
+        <tr><td colspan="${nCols}" style="${td}background:#e0e7ff;font-weight:bold;text-align:right;">${temParc ? 'TOTAL A COBRAR' : 'TOTAL GERAL'} (${ps.length} pedidos${st ? `; ${st} sem valor` : ''})</td><td style="${tdn}background:#e0e7ff;font-weight:bold;font-size:15px;color:#1e3a8a;">${rs(totalDe(ps))}</td>${temObs ? `<td style="${td}background:#e0e7ff;"></td>` : ''}</tr></table>`;
     }
     return `<div style="${F}"><p style="margin:0 0 10px;">Olá, equipe do financeiro,</p><p style="margin:0 0 12px;">${e(saudacao(ps))}</p>${tabela}
       <p style="margin:14px 0 10px;">${e(PEDIDO_FIM)}</p><p style="margin:0;">${e(assinatura()).replace('\n', '<br>')}</p></div>`;
@@ -95,9 +101,9 @@
   function emailTexto(ps) {
     const um = (p) => [`Pedido: ${p.pedido} - ${dataBr(p.data_pedido)}`, `Cliente: ${nomeCli(p)}`, p.cnpj ? `CNPJ: ${cnpjFmt(p.cnpj)}` : null,
       p.vendedor || p.vendedor_codigo ? `Vendedor: ${vend(p)}` : null, `Condição de pagamento: ${condicao(p)}`,
-      ...OPC.filter((c) => c.n && c.tem(p)).map((c) => `${c.rot}: ${c.v(p)}`), `TOTAL DO PEDIDO: ${totalTxt(p)}`, p.obs ? `Observação: ${p.obs}` : null].filter(Boolean).join('\n');
+      ...OPC.filter((c) => c.n && c.tem(p)).map((c) => `${c.rot}: ${c.v(p)}`), `TOTAL DO PEDIDO: ${totalTxt(p)}`, parcial(p) ? `VALOR A COBRAR ANTECIPADO: ${rs(p.valor_cobrar)}` : null, p.obs ? `Observação: ${p.obs}` : null].filter(Boolean).join('\n');
     const st = semTotal(ps);
-    return `Olá, equipe do financeiro,\n\n${saudacao(ps)}\n\n${ps.map(um).join('\n\n----------\n\n')}${ps.length > 1 ? `\n\nTOTAL GERAL (${ps.length} pedidos${st ? `; ${st} sem valor` : ''}): ${rs(totalDe(ps))}` : ''}\n\n${PEDIDO_FIM}\n\n${assinatura()}`;
+    return `Olá, equipe do financeiro,\n\n${saudacao(ps)}\n\n${ps.map(um).join('\n\n----------\n\n')}${ps.length > 1 ? `\n\n${ps.some(parcial) ? 'TOTAL A COBRAR' : 'TOTAL GERAL'} (${ps.length} pedidos${st ? `; ${st} sem valor` : ''}): ${rs(totalDe(ps))}` : ''}\n\n${PEDIDO_FIM}\n\n${assinatura()}`;
   }
   // Copia formatado (HTML) e, para quem não aceita, o texto simples. Funciona também sem HTTPS (servidor na rede local).
   async function copiarFormatado(html, texto) {
@@ -120,7 +126,7 @@
   }
   const avisar = (b, txt = '✓ Copiado') => { if (!b) return; const t = b.textContent; b.textContent = txt; b.classList.add('ant-ok'); setTimeout(() => { b.textContent = t; b.classList.remove('ant-ok'); }, 2500); };
   // Registra que foi para o financeiro (os "A cobrar" passam a "Enviado ao financeiro").
-  let registrados = false;
+  let registrados = false; let recarregarAoFechar = false;
   async function registrar(ps) {
     if (registrados || !podeEditar()) return;
     registrados = true;
@@ -137,7 +143,7 @@
       m.innerHTML = '<div class="painel modal-card" style="width:100%; max-width:1180px; max-height:94vh; overflow-y:auto; padding:20px 24px;" id="antEmailCard"></div>';
       document.body.appendChild(m);
       m.addEventListener('click', (e) => {
-        if (e.target === m || e.target.closest('[data-ant-fechar]')) { m.classList.add('oculto'); if (registrados) carregar().catch(erro); }
+        if (e.target === m || e.target.closest('[data-ant-fechar]')) { m.classList.add('oculto'); if (registrados || recarregarAoFechar) { recarregarAoFechar = false; carregar().catch(erro); } }
       });
     }
     m.classList.remove('oculto');
@@ -148,6 +154,8 @@
         <label>Para <input id="antPara" class="cte-entrada" placeholder="e-mail do financeiro (fica guardado)" value="${esc(ls('para') || '')}"></label>
         <label>Assunto <span style="display:flex; gap:6px;"><input id="antAssunto" class="cte-entrada" value="${esc(ass)}"><button class="mxa-btn" id="antCopAssunto">Copiar assunto</button></span></label>
       </div>
+      ${ps.length === 1 && podeEditar() ? `<div class="ant-valor"><label>Valor a cobrar antecipado <input id="antValor" class="cte-entrada" inputmode="decimal" placeholder="${esc(ps[0].total_pedido != null ? `o total: ${rs(ps[0].total_pedido)}` : 'valor')}" value="${ps[0].valor_cobrar != null ? esc(Number(ps[0].valor_cobrar).toLocaleString('pt-BR', { minimumFractionDigits: 2 })) : ''}"></label>
+        <small>Pedido a prazo com parte da nota cobrada antes (${esc(ps[0].prazo || 'sem prazo na planilha')}): informe só a parte antecipada. Vazio = o total do pedido. Fica guardado no pedido.</small></div>` : ''}
       <div class="ant-email-previa">${html}</div>
       <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap;">
         <button class="btn btn-secundario" id="antCopTexto" title="Sem formatação (para WhatsApp)">Copiar como texto</button>
@@ -155,6 +163,11 @@
         <button class="btn btn-primario" id="antCopEmail">📋 Copiar e-mail</button>
       </div>`;
     $('antPara').addEventListener('change', (e) => ls('para', e.target.value.trim()));
+    $('antValor')?.addEventListener('change', async (e) => {
+      const p = ps[0]; const v = numBr(e.target.value);
+      if (Number.isNaN(v) || (v != null && v <= 0)) { erro(new Error('Valor inválido. Use, por exemplo, 1.500,00.')); return; }
+      try { await enviar('PUT', `/${encodeURIComponent(p.pedido)}`, { valor_cobrar: v }); p.valor_cobrar = v; registrados = false; copiar(ps); recarregarAoFechar = true; } catch (err) { erro(err); }
+    });
     $('antCopAssunto').addEventListener('click', (e) => copiarSimples($('antAssunto').value).then(() => avisar(e.currentTarget)).catch(erro));
     $('antCopEmail').addEventListener('click', (e) => { const b = e.currentTarget; copiarFormatado(html, texto).then(() => { avisar(b, '✓ E-mail copiado: cole com Ctrl+V'); return registrar(ps); }).catch(erro); });
     $('antCopTexto').addEventListener('click', (e) => { const b = e.currentTarget; copiarSimples(`${$('antAssunto').value}\n\n${texto}`).then(() => { avisar(b); return registrar(ps); }).catch(erro); });
@@ -213,23 +226,23 @@
         <td><b>${esc(p.pedido)}</b><br><small>${dataBr(p.data_pedido)}</small></td>
         <td class="ant-cli" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}${p.nome_curto && !String(p.cliente || '').toUpperCase().includes(String(p.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto">${esc(p.nome_curto)}</small>` : ''}</td>
         <td style="white-space:nowrap;">${cnpjFmt(p.cnpj)}</td><td title="${esc(p.vendedor_codigo ? `Código do vendedor: ${p.vendedor_codigo}` : '')}">${esc(p.vendedor || '—')}</td>
-        <td class="n">${rs(p.total_produtos)}</td><td class="n ant-imp" title="${esc(`IPI ${rs(p.vl_ipi || 0)} · ST ${rs(p.vl_st || 0)} · ST interna ${rs(p.vl_st_interna || 0)}`)}">${impostos(p)}</td><td class="n"><b>${rs(p.total_pedido)}</b></td>
+        <td class="n">${rs(p.total_produtos)}</td><td class="n ant-imp" title="${esc(`IPI ${rs(p.vl_ipi || 0)} · ST ${rs(p.vl_st || 0)} · ST interna ${rs(p.vl_st_interna || 0)}`)}">${impostos(p)}</td><td class="n"><b>${rs(p.total_pedido)}</b>${parcial(p) ? `<br><small class="ant-parc" title="Valor a cobrar antecipado (parte da nota)">antecipado ${rs(p.valor_cobrar)}</small>` : ''}${p.prazo && !/ANTEC/i.test(p.prazo) ? `<br><small class="ant-prazo">${esc(p.prazo)}</small>` : ''}</td>
         <td>${cobSel(p)}<br>${situacao(p)}${p.copiado_em ? ` <small class="ant-copiou" title="${esc(`Copiado por ${p.copiado_por || ''} em ${dh(p.copiado_em)}`)}">📋 ${dh(p.copiado_em)}</small>` : ''}</td>
         </tr>`).join('');
-    const totSel = d.pedidos.filter((p) => marcados.has(String(p.pedido))).reduce((t, p) => t + (p.total_pedido || 0), 0);
+    const totSel = d.pedidos.filter((p) => marcados.has(String(p.pedido))).reduce((t, p) => t + (aCobrar(p) || 0), 0);
     cont.innerHTML = `
       <div class="mxa-topo ant-topo">
         <input id="antBusca" class="cte-entrada" placeholder="🔎 Pedido, cliente, CNPJ ou vendedor" value="${esc(filtro.busca)}">
         <label class="ant-per">De <input type="date" id="antDe" class="cte-entrada" value="${esc(filtro.de)}"></label>
         <label class="ant-per">até <input type="date" id="antAte" class="cte-entrada" value="${esc(filtro.ate)}"></label>
         <span style="flex:1"></span>
-        ${pode ? '<button class="btn btn-secundario" id="antCarregar" title="Planilha do ERP com a coluna PRAZO (só os ANTECIPADO entram)">📥 Carregar planilha</button><input type="file" id="antArq" accept=".xlsx,.xls,.csv" class="oculto">' : ''}
+        ${pode ? '<button class="btn btn-secundario" id="antCarregar" title="Planilha do ERP com a coluna PRAZO (a dos antecipados traz todos os pedidos; a Timeline, só os ANTECIPADO)">📥 Carregar planilha</button><input type="file" id="antArq" accept=".xlsx,.xls,.csv" class="oculto">' : ''}
         <button class="btn btn-secundario" id="antExcel">📊 Excel</button>
       </div>
-      <div class="mxa-abas ant-chips">${CHIPS.map(([k, n]) => { const x = k === 'cancelados' ? { pedidos: r.cancelados } : k ? r[k] : { pedidos: d.pedidos.length };
+      <div class="mxa-abas ant-chips">${CHIPS.map(([k, n]) => { const x = k === 'cancelados' ? { pedidos: r.cancelados } : k ? r[k] : { pedidos: r.todos ?? d.pedidos.length };
         return `<button class="mxa-aba ${filtro.cobranca === k ? 'ativa' : ''}" data-ant-chip="${k}"><span>${n}</span><b>${num(x?.pedidos)}</b><small>${x?.total != null ? rs(x.total) : '&nbsp;'}</small></button>`; }).join('')}</div>
       <div class="painel mxa-lista">
-        <div class="mxa-dica">Pedidos com prazo ANTECIPADO (planilha do ERP). "✉ E-mail" monta o e-mail de cobrança para o financeiro e passa o pedido de "A cobrar" para "Enviado ao financeiro"; quando o cliente pagar, marque "Pago".</div>
+        <div class="mxa-dica">Pedidos da planilha dos antecipados do ERP: os com prazo ANTECIPADO ficam em "A cobrar" e os de outros prazos em "A prazo" (para os que têm parte da nota cobrada antes: no "✉ E-mail", informe o valor antecipado). "✉ E-mail" monta o e-mail de cobrança para o financeiro e passa o pedido para "Enviado ao financeiro"; quando o cliente pagar, marque "Pago".</div>
         ${leituraAviso()}
         <div class="mxa-acoes"><button class="mxa-btn" id="antTodos">Marcar todos</button><button class="mxa-btn" id="antLimpar">Desmarcar</button>
           <button class="btn btn-primario mx-btn" id="antCopiarSel" ${marcados.size ? '' : 'disabled'}>✉ E-mail dos selecionados (${marcados.size}${marcados.size ? ` · ${rs(totSel)}` : ''})</button>
@@ -275,14 +288,14 @@
         const fd = new FormData(); fd.append('arquivo', f);
         const j = await api('/planilha', { method: 'POST', body: fd });
         await carregar();
-        $('antMsg').textContent = j.antecipados ? `✓ ${num(j.antecipados)} pedido(s) antecipado(s) na planilha, ${num(j.novos)} novo(s).` : 'Nenhum pedido com PRAZO antecipado na planilha.';
+        $('antMsg').textContent = j.antecipados || j.a_prazo ? `✓ ${num(j.antecipados)} pedido(s) antecipado(s)${j.a_prazo ? ` e ${num(j.a_prazo)} a prazo` : ''} na planilha, ${num(j.novos)} novo(s).` : 'Nenhum pedido com PRAZO antecipado na planilha.';
       } catch (err) { msg.textContent = ''; erro(err); }
     });
     $('antExcel').addEventListener('click', () => {
       if (typeof window.exportarExcel !== 'function') { mostrarAlerta('Exportação indisponível.', { tipo: 'erro' }); return; }
-      const colunas = ['Pedido', 'Data', 'Cliente', 'Nome curto', 'CNPJ', 'Vendedor', 'Cód. vendedor', 'Tabela de preço', 'Prazo', 'Total produtos', 'IPI', 'ST', 'ST interna', 'Total pedido', 'Situação', 'Cobrança', 'Obs.'];
+      const colunas = ['Pedido', 'Data', 'Cliente', 'Nome curto', 'CNPJ', 'Vendedor', 'Cód. vendedor', 'Tabela de preço', 'Prazo', 'Total produtos', 'IPI', 'ST', 'ST interna', 'Total pedido', 'Valor a cobrar antecipado', 'Situação', 'Cobrança', 'Obs.'];
       const linhas = d.pedidos.map((p) => [p.pedido, dataBr(p.data_pedido), p.cliente || '', p.nome_curto || '', cnpjFmt(p.cnpj), p.vendedor || '', p.vendedor_codigo || '', p.tabela_preco || '', p.prazo || '',
-        p.total_produtos, p.vl_ipi, p.vl_st, p.vl_st_interna, p.total_pedido, p.cancelado ? 'Cancelado no ERP' : p.nf ? `NF ${p.nf}` : p.status_wms || '', COBR[p.cobranca] || p.cobranca, p.obs || '']);
+        p.total_produtos, p.vl_ipi, p.vl_st, p.vl_st_interna, p.total_pedido, aCobrar(p), p.cancelado ? 'Cancelado no ERP' : p.nf ? `NF ${p.nf}` : p.status_wms || '', COBR[p.cobranca] || p.cobranca, p.obs || '']);
       window.exportarExcel(`Antecipados ${filtro.de} a ${filtro.ate}`, [{ nome: 'Antecipados', colunas, linhas }]).catch(erro);
     });
   }

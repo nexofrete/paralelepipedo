@@ -2,14 +2,15 @@
 // Os dados vêm da planilha do ERP com o PRAZO (a própria Timeline de pedidos, se tiver as colunas, ou o relatório de antecipados:
 // NR_PEDIDO, CNPJ, NM_CLIENTE, NM_CURTO, ESTATUS_PEDIDO, DT_PEDIDO, VL_IPI, VL_ST, VL_ST_INTERNA, TOTAL_PRODUTOS, TOTAL_PEDIDO,
 // CdChamada e NmCurto = o vendedor, NmPreco = a tabela de preço, PRAZO), pelo Carregar planilhas ou pela Pasta das planilhas.
-// Só entram os pedidos com PRAZO contendo "ANTECIP". A cobrança de cada um: a_cobrar → enviado (ao financeiro) → pago, ou
-// nao_cobrar; "Copiar" monta o texto para o financeiro e marca como enviado.
+// Da planilha só de antecipados (sem DT_PEDIDO_LIBERADO) entram todos os pedidos: os com PRAZO contendo "ANTECIP" em a_cobrar e os
+// a prazo em a_prazo (parte da nota pode ser cobrada antes: valor_cobrar). Da Timeline com PRAZO, só os antecipados.
+// A cobrança de cada um: a_cobrar → enviado (ao financeiro) → pago, ou nao_cobrar; o e-mail para o financeiro marca como enviado.
 const pool = require('./db');
 
 const falha = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const texto = (v) => { if (v == null) return null; if (v instanceof Date) return null; const t = String(v).trim(); return t || null; };
-const COBRANCAS = ['a_cobrar', 'enviado', 'pago', 'nao_cobrar'];
+const COBRANCAS = ['a_cobrar', 'enviado', 'pago', 'nao_cobrar', 'a_prazo'];
 
 // Colunas (pelo nome sem acento): campo → nomes aceitos.
 const COLUNAS = {
@@ -46,6 +47,7 @@ const dia = (v) => {
   const d = require('./pedidosWms').dataHora(v); return d ? d.slice(0, 10) : null;
 };
 function lerPlanilha(buffer) { return lerTudo(buffer).antecipados; }
+// todos: os pedidos da planilha com o prazo que tiverem (antecipado = true/false); antecipados: só os ANTECIPADO.
 function lerTudo(buffer) {
   const { cab, linhas } = tabela(buffer);
   const col = {};
@@ -58,30 +60,38 @@ function lerTudo(buffer) {
     const v = (c) => (col[c] ? l[col[c]] : null);
     const pedido = String(texto(v('numero_pedido')) || '').replace(/\.0+$/, '');
     if (pedido && /^\d/.test(pedido)) prazos.set(pedido, texto(v('prazo')) || '');
-    if (!pedido || !EH_ANTECIPADO.test(String(v('prazo') || ''))) continue;
+    if (!pedido || !/^\d/.test(pedido)) continue;
     out.set(pedido, {
+      antecipado: EH_ANTECIPADO.test(String(v('prazo') || '')),
       numero_pedido: pedido, cnpj: String(texto(v('cnpj')) || '').replace(/\D/g, '') || null, cliente: texto(v('cliente')), nome_curto: texto(v('nome_curto')),
       estatus: (texto(v('estatus')) || '').toUpperCase() || null, data_pedido: dia(v('data_pedido')),
       vl_ipi: num(v('vl_ipi')), vl_st: num(v('vl_st')), vl_st_interna: num(v('vl_st_interna')), total_produtos: num(v('total_produtos')), total_pedido: num(v('total_pedido')),
       vendedor_codigo: texto(v('vendedor_codigo')), vendedor: texto(v('vendedor')), tabela_preco: texto(v('tabela_preco')), prazo: texto(v('prazo')),
     });
   }
-  return { antecipados: [...out.values()], prazos };
+  const todos = [...out.values()];
+  return { antecipados: todos.filter((x) => x.antecipado), todos, prazos };
 }
 // Grava (o mais novo de cada pedido vale); devolve quantos novos e quantos atualizados.
 async function importar(buffer) {
-  const { antecipados: ls, prazos } = lerTudo(buffer);
+  const { antecipados, todos, prazos } = lerTudo(buffer);
+  // Planilha só dos antecipados (o relatório do ERP com todos os prazos): entram todos; a Timeline com PRAZO: só os antecipados.
+  const ls = tipo(buffer).so ? todos : antecipados;
   // O prazo de todos os pedidos da planilha (só grava o que mudou).
   if (prazos.size) {
     await pool.query(`INSERT INTO pedidos_prazo (numero_pedido, prazo) SELECT * FROM UNNEST($1::text[], $2::text[])
       ON CONFLICT (numero_pedido) DO UPDATE SET prazo = EXCLUDED.prazo, visto_em = NOW() WHERE pedidos_prazo.prazo IS DISTINCT FROM EXCLUDED.prazo`, [[...prazos.keys()], [...prazos.values()]]);
   }
-  if (!ls.length) return { antecipados: 0, novos: 0 };
-  const { rows } = await pool.query(`INSERT INTO pedidos_antecipados (numero_pedido, dados, estatus, data_pedido)
-      SELECT x->>'numero_pedido', x, x->>'estatus', NULLIF(x->>'data_pedido', '')::date FROM jsonb_array_elements($1::jsonb) x
-    ON CONFLICT (numero_pedido) DO UPDATE SET dados = pedidos_antecipados.dados || jsonb_strip_nulls(EXCLUDED.dados), estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW()
+  const aPrazo = ls.length - antecipados.length;
+  if (!ls.length) return { antecipados: 0, a_prazo: 0, novos: 0 };
+  // Novo: ANTECIPADO entra a cobrar, a prazo entra em a_prazo. Um a_prazo que passou a ANTECIPADO no ERP vai para a cobrar.
+  const { rows } = await pool.query(`INSERT INTO pedidos_antecipados (numero_pedido, dados, estatus, data_pedido, cobranca)
+      SELECT x->>'numero_pedido', x - 'antecipado', x->>'estatus', NULLIF(x->>'data_pedido', '')::date, CASE WHEN (x->>'antecipado')::boolean THEN 'a_cobrar' ELSE 'a_prazo' END
+      FROM jsonb_array_elements($1::jsonb) x
+    ON CONFLICT (numero_pedido) DO UPDATE SET dados = pedidos_antecipados.dados || jsonb_strip_nulls(EXCLUDED.dados), estatus = EXCLUDED.estatus, data_pedido = COALESCE(EXCLUDED.data_pedido, pedidos_antecipados.data_pedido), atualizado_em = NOW(),
+      cobranca = CASE WHEN pedidos_antecipados.cobranca = 'a_prazo' AND EXCLUDED.cobranca = 'a_cobrar' THEN 'a_cobrar' ELSE pedidos_antecipados.cobranca END
     RETURNING (xmax = 0) AS novo`, [JSON.stringify(ls)]);
-  return { antecipados: ls.length, novos: rows.filter((r) => r.novo).length };
+  return { antecipados: antecipados.length, a_prazo: aPrazo, novos: rows.filter((r) => r.novo).length };
 }
 
 // O que a última planilha do ERP trouxe (para a tela explicar quando a lista está vazia): nome, quando, se tinha a coluna do
@@ -111,7 +121,7 @@ async function lista(q = {}) {
   const de = okData(q.de) || (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (busca ? 365 : 60)); return d.toISOString().slice(0, 10); })();
   const ate = okData(q.ate) || hoje;
   const soPedido = /^\d{3,}$/.test(busca);
-  const { rows } = await pool.query(`SELECT a.numero_pedido AS pedido, a.dados, a.estatus, to_char(a.data_pedido, 'YYYY-MM-DD') AS data_pedido, a.cobranca, a.obs,
+  const { rows } = await pool.query(`SELECT a.numero_pedido AS pedido, a.dados, a.estatus, to_char(a.data_pedido, 'YYYY-MM-DD') AS data_pedido, a.cobranca, a.obs, a.valor_cobrar::float AS valor_cobrar,
       to_char(a.cobranca_em, 'YYYY-MM-DD HH24:MI') AS cobranca_em, a.cobranca_por, to_char(a.copiado_em, 'YYYY-MM-DD HH24:MI') AS copiado_em, a.copiado_por,
       w.status AS status_wms, NULLIF(COALESCE((SELECT NULLIF(e.dados->>'valor_faturado', '')::numeric FROM erp_pendentes e WHERE e.numero_pedido = a.numero_pedido),
         (SELECT f.valor_faturado FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL ORDER BY f.id DESC LIMIT 1)), 0)::float AS valor_timeline, COALESCE((SELECT LTRIM(f.numero_nf, '0') FROM fretes f WHERE f.numero_pedido = a.numero_pedido AND f.frete_principal_id IS NULL AND f.numero_nf IS NOT NULL ORDER BY f.id DESC LIMIT 1),
@@ -120,15 +130,18 @@ async function lista(q = {}) {
     WHERE ${soPedido ? 'a.numero_pedido = $1' : 'COALESCE(a.data_pedido, a.criado_em::date) BETWEEN $1::date AND $2::date'} ORDER BY a.data_pedido DESC NULLS LAST, a.numero_pedido DESC LIMIT 3000`,
   soPedido ? [busca] : [de, ate]);
   const b = semAcento(busca);
-  let ls = rows.map((r) => ({ ...r.dados, pedido: r.pedido, estatus: r.estatus, data_pedido: r.data_pedido, cobranca: r.cobranca, obs: r.obs, cobranca_em: r.cobranca_em, cobranca_por: r.cobranca_por,
+  let ls = rows.map((r) => ({ ...r.dados, pedido: r.pedido, estatus: r.estatus, data_pedido: r.data_pedido, cobranca: r.cobranca, obs: r.obs, valor_cobrar: r.valor_cobrar, cobranca_em: r.cobranca_em, cobranca_por: r.cobranca_por,
     copiado_em: r.copiado_em, copiado_por: r.copiado_por, status_wms: r.status_wms, nf: r.nf, cancelado: r.estatus === 'C',
     ...(r.dados.total_pedido == null && r.valor_timeline ? { total_pedido: r.valor_timeline, total_da_timeline: true } : {}) }))
     .filter((r) => !b || String(r.pedido) === busca || [r.cliente, r.nome_curto, r.vendedor, r.cnpj].some((x) => semAcento(x).includes(b)) || (b.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))));
   // Já faturado (tem NF) e ainda a cobrar ou enviado: sai de "A cobrar"/"Enviado" e vai para "Já faturados" (a cobrança já passou).
   const grupo = (r) => (r.cancelado ? 'cancelados' : r.nf && ['a_cobrar', 'enviado'].includes(r.cobranca) ? 'faturados' : r.cobranca);
-  const soma = (x) => ({ pedidos: x.length, total: Math.round(x.reduce((t, r) => t + (r.total_pedido || 0), 0) * 100) / 100 });
-  const resumo = Object.fromEntries([...COBRANCAS, 'faturados'].map((c) => [c, soma(ls.filter((r) => grupo(r) === c))]));
+  // Soma o que é cobrado: o valor antecipado (parte da nota), se foi informado, senão o total do pedido.
+  // (Nos a prazo, o total dos pedidos.)
+  const soma = (x, c) => ({ pedidos: x.length, total: Math.round(x.reduce((t, r) => t + ((c === 'a_prazo' ? null : r.valor_cobrar) ?? r.total_pedido ?? 0), 0) * 100) / 100 });
+  const resumo = Object.fromEntries([...COBRANCAS, 'faturados'].map((c) => [c, soma(ls.filter((r) => grupo(r) === c), c)]));
   resumo.cancelados = ls.filter((r) => r.cancelado).length;
+  resumo.todos = ls.length;
   // O número do pedido procurado aparece em qualquer cartão.
   if (!soPedido && [...COBRANCAS, 'faturados', 'cancelados'].includes(q.cobranca)) ls = ls.filter((r) => grupo(r) === q.cobranca);
   // Procurou um número de pedido que não está aqui: explica por quê (o prazo dele na Timeline, ou se nem veio na planilha).
@@ -154,6 +167,11 @@ async function salvar(pedido, b, usuario) {
     vals.push(b.cobranca); sets.push(`cobranca = $${vals.length}`, 'cobranca_em = NOW()'); vals.push(usuario?.nome || null); sets.push(`cobranca_por = $${vals.length}`);
   }
   if ('obs' in b) { vals.push(String(b.obs || '').trim().slice(0, 300) || null); sets.push(`obs = $${vals.length}`); }
+  if ('valor_cobrar' in b) {
+    const v = b.valor_cobrar === '' || b.valor_cobrar == null ? null : Math.round(Number(b.valor_cobrar) * 100) / 100;
+    if (v != null && !(v > 0 && v < 1e11)) throw falha('Valor a cobrar inválido.');
+    vals.push(v); sets.push(`valor_cobrar = $${vals.length}`);
+  }
   if (!sets.length) return { ok: true };
   const { rowCount } = await pool.query(`UPDATE pedidos_antecipados SET ${sets.join(', ')} WHERE numero_pedido = $1`, vals);
   if (!rowCount) throw falha('Pedido não encontrado.', 404);
@@ -164,10 +182,10 @@ async function copiado(pedidos, usuario) {
   const ns = [...new Set((pedidos || []).map(String))].slice(0, 500);
   if (!ns.length) throw falha('Escolha os pedidos.');
   await pool.query(`UPDATE pedidos_antecipados SET copiado_em = NOW(), copiado_por = $2,
-      cobranca = CASE WHEN cobranca = 'a_cobrar' THEN 'enviado' ELSE cobranca END,
-      cobranca_em = CASE WHEN cobranca = 'a_cobrar' THEN NOW() ELSE cobranca_em END, cobranca_por = CASE WHEN cobranca = 'a_cobrar' THEN $2 ELSE cobranca_por END
+      cobranca = CASE WHEN cobranca IN ('a_cobrar', 'a_prazo') THEN 'enviado' ELSE cobranca END,
+      cobranca_em = CASE WHEN cobranca IN ('a_cobrar', 'a_prazo') THEN NOW() ELSE cobranca_em END, cobranca_por = CASE WHEN cobranca IN ('a_cobrar', 'a_prazo') THEN $2 ELSE cobranca_por END
     WHERE numero_pedido = ANY($1::text[])`, [ns, usuario?.nome || null]);
   return { pedidos: ns.length };
 }
 
-module.exports = { lerPlanilha, importar, registrarLeitura, lista, salvar, copiado, tipo, COBRANCAS };
+module.exports = { lerPlanilha, lerTudo, importar, registrarLeitura, lista, salvar, copiado, tipo, COBRANCAS };

@@ -712,7 +712,8 @@ async function gravarSeparacao(exp, sep) {
   return rowCount;
 }
 
-async function completarOs(sessao, c, expedicao) {
+// semApontamento: não procura o separador na tela de apontamento (a busca em lote faz uma busca só pelo período, no fim).
+async function completarOs(sessao, c, expedicao, { semApontamento = false } = {}) {
   if (!expedicao) return null;
   const r = await sessao.pedir(urlOs(c, expedicao), { timeout: 30000 });
   if (temSenha(r.corpo)) return { sessao_caiu: true };
@@ -724,7 +725,7 @@ async function completarOs(sessao, c, expedicao) {
     WHERE expedicao_numero = $1`, [String(expedicao), os?.usuario || null, os?.impresso_em || null, os?.separador || null, os?.sep_inicio || null, os?.sep_fim || null,
     os?.conferente || null, os?.conf_inicio || null, os?.conf_fim || null]);
   // Separador pela tela de apontamento de separação (vale mais que o que a OS tiver).
-  try {
+  if (!semApontamento) try {
     const ap = await buscarApontamentos(sessao, c, { expedicao });
     if (!ap.sessao_caiu) await gravarSeparacao(expedicao, separacaoDaExpedicao(ap.linhas, expedicao));
   } catch (e) { /* tela de apontamento fora: fica o da OS */ }
@@ -817,7 +818,7 @@ async function buscarCarga(sessao, c, carga, osFeitas = null) {
   const exp = ps.find((x) => x.numero_pedido === String(carga))?.expedicao_numero;
   if (exp && !osFeitas?.has(exp)) {
     const { rows: [w] } = await pool.query('SELECT usuario, separacao_fim, conferencia_fim FROM pedidos_wms WHERE numero_pedido = $1', [String(carga)]);
-    if (!w?.usuario || !w?.separacao_fim || !w?.conferencia_fim) { osFeitas?.add(exp); await completarOs(sessao, c, exp).catch(() => null); }
+    if (!w?.usuario || !w?.separacao_fim || !w?.conferencia_fim) { osFeitas?.add(exp); await completarOs(sessao, c, exp, { semApontamento: !!osFeitas }).catch(() => null); }
   }
   await pool.query(`INSERT INTO wms_cargas_consultadas (numero_pedido, consultado_em, achado) VALUES ($1, NOW(), $2)
     ON CONFLICT (numero_pedido) DO UPDATE SET consultado_em = NOW(), achado = $2`, [String(carga), achou]);
@@ -953,12 +954,30 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
       let { sessao } = await entrar(c);
       // 1º uma busca só pelo período (últimos 31 dias): traz de uma vez as expedições de muitos pedidos da lista; só os que ela
       // não trouxer são procurados um por um, pela carga. A OS de cada expedição é lida uma vez só.
-      const osFeitas = new Set();
+      const osFeitas = new Set(); let periodo = null;
       try {
         const hoje = new Date(Date.now() - 3 * 3600000); const de = new Date(hoje.getTime() - 30 * 86400000);
+        periodo = { de, ate: hoje };
         const pg = await sessao.pedir(urlBusca(c, de, hoje), { timeout: 60000 });
         if (!temSenha(pg.corpo)) {
-          const ps = paraPedidos(lerGrid(pg.corpo).linhas);
+          const g = lerGrid(pg.corpo);
+          let ps = paraPedidos(g.linhas);
+          // O WMS mostra só a 1ª página quando o período tem muitas expedições ("Total de N" maior que as linhas que vieram):
+          // aí busca dia a dia (cada dia cabe numa página), que ainda é muito mais rápido que um pedido por vez.
+          // (Só compensa quando faltam mais pedidos que os 31 dias: senão, um por vez é mais rápido.)
+          const naListaP = new Set(lista); const faltam = lista.length - ps.filter((x) => naListaP.has(x.numero_pedido)).length;
+          if (g.total != null && g.total > g.linhas.length && faltam > 31) {
+            const vistos = new Map(ps.map((x) => [x.numero_pedido, x]));
+            for (let i = 0; i <= 30; i += 1) {
+              const d = new Date(hoje.getTime() - i * 86400000);
+              busca.etapa = `busca por período: dia ${i + 1} de 31`;
+              await esperar(300);
+              const pd = await sessao.pedir(urlBusca(c, d, d), { timeout: 60000 });
+              if (temSenha(pd.corpo)) break;
+              paraPedidos(lerGrid(pd.corpo).linhas).forEach((x) => vistos.set(x.numero_pedido, x));
+            }
+            ps = [...vistos.values()];
+          }
           if (ps.length) await require('./pedidosWms').gravar(ps, 'wms');
           const naLista = new Set(lista); const vieram = new Map(ps.filter((x) => naLista.has(x.numero_pedido)).map((x) => [x.numero_pedido, x]));
           if (vieram.size) {
@@ -973,7 +992,7 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
               busca.os_feitas += 1;
               if (osFeitas.has(exp)) continue; osFeitas.add(exp);
               await esperar(400);
-              const o = await completarOs(sessao, c, exp).catch(() => null);
+              const o = await completarOs(sessao, c, exp, { semApontamento: true }).catch(() => null);
               if (o?.sessao_caiu) { ({ sessao } = await entrar(c)); }
             }
             lista = lista.filter((x) => !vieram.has(x));
@@ -991,6 +1010,14 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
         let r = await buscarCarga(sessao, c, carga, osFeitas);
         if (r.sessao_caiu) { ({ sessao } = await entrar(c)); r = await buscarCarga(sessao, c, carga, osFeitas); if (r.sessao_caiu) { busca.parou = 'o WMS derrubou a sessão'; break; } }
         busca.feitas += 1; busca.loop_feitas += 1; if (r.achou) busca.achadas += 1;
+      }
+      // Separadores: uma busca só na tela de apontamento de separação, pelo período (em vez de uma por expedição).
+      if (!busca.parou && osFeitas.size && periodo) {
+        busca.etapa = 'separadores';
+        try {
+          const ap = await buscarApontamentos(sessao, c, { de: periodo.de, ate: periodo.ate });
+          if (!ap.sessao_caiu) for (const exp of new Set(ap.linhas.flatMap((l) => l.expedicoes))) await gravarSeparacao(exp, separacaoDaExpedicao(ap.linhas, exp));
+        } catch (e) { /* tela de apontamento fora: fica o separador da OS */ }
       }
     } catch (e) { busca.parou = e.message; } finally {
       busca.rodando = false; busca.fim = new Date().toISOString(); if (comecou) consultando = false;

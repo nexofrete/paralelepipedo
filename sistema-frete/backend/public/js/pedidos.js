@@ -30,7 +30,7 @@
     const el = document.getElementById('pdWmsBarra'); if (!el) return;
     const pct = b.total ? Math.min(100, Math.round((b.feitas / b.total) * 100)) : 0;
     const acabou = !b.rodando;
-    const etapa = acabou ? (b.parou ? `parou: ${b.parou}` : 'concluída') : b.etapa === 'esperando a consulta automática' ? 'esperando a consulta do WMS que já estava rodando terminar (começa sozinha)' : b.etapa === 'busca por período' ? 'buscando o período no WMS (traz muitos de uma vez)' : b.etapa === 'OS das expedições' ? `lendo as OS das expedições (${num(b.os_feitas || 0)} de ${num(b.os_total || 0)})` : 'procurando um por vez os que faltam';
+    const etapa = acabou ? (b.parou ? `parou: ${b.parou}` : 'concluída') : b.etapa === 'esperando a consulta automática' ? 'esperando a consulta do WMS que já estava rodando terminar (começa sozinha)' : b.etapa === 'separadores' ? 'buscando os separadores (uma busca só)' : String(b.etapa || '').startsWith('busca por período') ? `buscando o período no WMS (traz muitos de uma vez)${b.etapa.includes('dia') ? `: ${b.etapa.split(': ')[1]}` : ''}` : b.etapa === 'OS das expedições' ? `lendo as OS das expedições (${num(b.os_feitas || 0)} de ${num(b.os_total || 0)})` : 'procurando um por vez os que faltam';
     const falta = !acabou && b.restante_s != null ? ` · falta cerca de ${b.restante_s < 90 ? `${b.restante_s} s` : `${Math.round(b.restante_s / 60)} min`}` : '';
     el.classList.remove('oculto');
     el.classList.toggle('fim', acabou); el.classList.toggle('erro', acabou && !!b.parou && b.parou !== 'integração pausada');

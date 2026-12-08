@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Atualizar do WMS ainda mais rápido quando a lista é grande: se o WMS mostrar só a 1ª página da busca por período, ela é feita dia a dia (pega quase todos os pedidos sem procurar um por um), e o separador é buscado uma vez só para o período, não em cada expedição."},
         {"area": "Pedidos", "texto": "Atualizar do WMS não dá mais o erro \"Já tem uma consulta ao WMS em andamento\": se a consulta automática estiver rodando, a barra mostra isso e a atualização espera ela terminar e começa sozinha. Uma consulta presa há mais de 20 minutos é liberada."},
         {"area": "Pedidos", "texto": "Barra de andamento da atualização do WMS na tela Pedidos: mostra quantos pedidos já foram atualizados (com a porcentagem), quantos o WMS achou, a etapa e o tempo que falta; no fim, fica verde com o resultado e a lista se atualiza sozinha."},
         {"area": "Pedidos", "texto": "Atualizar do WMS e Buscar todos bem mais rápidos: primeiro uma busca pelo período traz de uma vez os pedidos das expedições do WMS e só os que faltarem são procurados um por um; a OS de cada expedição é lida uma vez só; pedidos já finalizados no WMS com tudo preenchido, ou procurados há menos de 15 minutos, ficam de fora. A linha do WMS mostra a etapa e o tempo que falta."},

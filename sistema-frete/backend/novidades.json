@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Barra de andamento da atualização do WMS na tela Pedidos: mostra quantos pedidos já foram atualizados (com a porcentagem), quantos o WMS achou, a etapa e o tempo que falta; no fim, fica verde com o resultado e a lista se atualiza sozinha."},
         {"area": "Pedidos", "texto": "Atualizar do WMS e Buscar todos bem mais rápidos: primeiro uma busca pelo período traz de uma vez os pedidos das expedições do WMS e só os que faltarem são procurados um por um; a OS de cada expedição é lida uma vez só; pedidos já finalizados no WMS com tudo preenchido, ou procurados há menos de 15 minutos, ficam de fora. A linha do WMS mostra a etapa e o tempo que falta."},
         {"area": "Pedidos", "texto": "Antecipados: a planilha dos antecipados traz todos os pedidos; os de outros prazos (45 dias, 30/45/60 dias...) ficam no novo cartão A prazo. Para o pedido a prazo com parte da nota cobrada antes, o e-mail para o financeiro tem o campo Valor a cobrar antecipado, que sai em destaque no e-mail e no assunto e fica guardado no pedido. O cartão Todos passou a contar todos os pedidos do período."},
         {"area": "Pedidos", "texto": "Busca da tela Pedidos bem mais rápida: o número do pedido é procurado direto no banco (de segundos para menos de um segundo) e acha também pedidos antigos que ficavam de fora da lista; vale sempre a última busca digitada (uma resposta antiga não sobrescreve mais a nova) e o campo pisca enquanto procura."},

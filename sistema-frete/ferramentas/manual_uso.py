@@ -710,7 +710,9 @@ def parte_uso(g):
         'primeiro faz <b>uma busca pelo período</b> (últimos 31 dias), que traz de uma vez os pedidos que estão nas expedições do WMS; só os '
         'que ela não trouxer são procurados um por vez, pela carga. A OS de cada expedição é lida uma vez só (vários pedidos na mesma '
         'expedição), e ficam de fora os pedidos já finalizados no WMS com tudo preenchido (quem imprimiu, fim da separação e da conferência) '
-        'e os procurados há menos de 15 minutos. A situação segue o status do WMS '
+        'e os procurados há menos de 15 minutos. Enquanto atualiza, uma <b>barra de andamento</b> aparece embaixo da linha do WMS: quantos '
+        'pedidos de quantos (e a porcentagem), quantos o WMS achou, a etapa (busca pelo período, leitura das OS com quantas de quantas, '
+        'um por vez) e o tempo que falta. No fim, ela fica verde com o resultado e a lista é atualizada sozinha. A situação segue o status do WMS '
         'antes da nota: INTEGRADO fica em Aguardando nota; EM SEPARAÇÃO em <b>Em separação</b>; EM CONFERÊNCIA, 1ª e 2ª CONFERÊNCIA em '
         '<b>Em conferência</b>; CONFERIDO, EM FINALIZAÇÃO, PARCIALMENTE FINALIZADO e FINALIZADO em <b>Separado</b>; CANCELADA em Cancelado.',
         'O arquivo do botão Exportar da tela Expedição Mercadorias também pode ser importado em Planilha do WMS (a coluna Cargas vira o pedido).',

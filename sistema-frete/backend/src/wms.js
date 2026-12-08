@@ -942,8 +942,9 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
             // A OS das expedições desses pedidos ainda sem quem imprimiu / fim da separação ou conferência (uma vez cada).
             const { rows: falta } = await pool.query(`SELECT DISTINCT expedicao_numero FROM pedidos_wms WHERE numero_pedido = ANY($1::text[]) AND expedicao_numero IS NOT NULL
               AND (usuario IS NULL OR separacao_fim IS NULL OR conferencia_fim IS NULL)`, [[...vieram.keys()]]);
-            busca.etapa = 'OS das expedições';
+            busca.etapa = 'OS das expedições'; busca.os_total = falta.length; busca.os_feitas = 0;
             for (const { expedicao_numero: exp } of falta) {
+              busca.os_feitas += 1;
               if (osFeitas.has(exp)) continue; osFeitas.add(exp);
               await esperar(400);
               const o = await completarOs(sessao, c, exp).catch(() => null);

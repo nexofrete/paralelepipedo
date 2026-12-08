@@ -803,7 +803,8 @@ async function cargasParaConsultar(jaVieram, limite) {
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Uma carga (= pedido) no WMS: busca, grava o que veio e anota que foi procurada.
-async function buscarCarga(sessao, c, carga) {
+// osFeitas (opcional): expedições cuja OS já foi lida nesta rodada (vários pedidos na mesma expedição: lê a OS uma vez só).
+async function buscarCarga(sessao, c, carga, osFeitas = null) {
   const r = await sessao.pedir(urlBusca(c, null, null, carga), { timeout: 30000 });
   if (temSenha(r.corpo)) return { sessao_caiu: true, achou: false, pedidos: 0 };
   const g = lerGrid(r.corpo);
@@ -814,9 +815,9 @@ async function buscarCarga(sessao, c, carga) {
   const achou = ps.some((x) => x.numero_pedido === String(carga));
   // Quem imprimiu as etiquetas e quando: na OS da expedição (se ainda não tem).
   const exp = ps.find((x) => x.numero_pedido === String(carga))?.expedicao_numero;
-  if (exp) {
+  if (exp && !osFeitas?.has(exp)) {
     const { rows: [w] } = await pool.query('SELECT usuario, separacao_fim, conferencia_fim FROM pedidos_wms WHERE numero_pedido = $1', [String(carga)]);
-    if (!w?.usuario || !w?.separacao_fim || !w?.conferencia_fim) await completarOs(sessao, c, exp).catch(() => null);
+    if (!w?.usuario || !w?.separacao_fim || !w?.conferencia_fim) { osFeitas?.add(exp); await completarOs(sessao, c, exp).catch(() => null); }
   }
   await pool.query(`INSERT INTO wms_cargas_consultadas (numero_pedido, consultado_em, achado) VALUES ($1, NOW(), $2)
     ON CONFLICT (numero_pedido) DO UPDATE SET consultado_em = NOW(), achado = $2`, [String(carga), achou]);
@@ -906,39 +907,82 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
   const { rows: [c] } = await pool.query('SELECT * FROM wms_config WHERE id = 1');
   if (!c) throw falha('Cadastre a ligação com o WMS.');
   if (!c.ativo) throw falha('A integração com o WMS está pausada.', 409);
-  const lista = pedidos ? [...new Set(pedidos.map((x) => String(x).trim()).filter((x) => /^\d+$/.test(x)))].slice(0, 3000) : await cargasParaConsultar(new Set(), 3000);
+  let lista = pedidos ? [...new Set(pedidos.map((x) => String(x).trim()).filter((x) => /^\d+$/.test(x)))].slice(0, 3000) : await cargasParaConsultar(new Set(), 3000);
   if (!lista.length) throw falha(pedidos ? 'Nenhum pedido da lista tem número que o WMS conheça (a Carga do WMS é o número do pedido).' : 'Nenhum pedido para procurar.');
+  // Pedidos da lista que não têm mais o que mudar: finalizados/cancelados no WMS com quem imprimiu, fim da separação e da
+  // conferência, ou procurados há menos de 15 minutos. Não são procurados de novo.
+  let pulados = 0;
+  if (pedidos) {
+    const { rows } = await pool.query(`SELECT w.numero_pedido FROM pedidos_wms w WHERE w.numero_pedido = ANY($1::text[])
+        AND ((w.status ~* '^CANCELAD') OR (w.status ~* '^FINALIZ' AND w.usuario IS NOT NULL AND w.separacao_fim IS NOT NULL AND w.conferencia_fim IS NOT NULL))
+      UNION SELECT k.numero_pedido FROM wms_cargas_consultadas k WHERE k.numero_pedido = ANY($1::text[]) AND k.consultado_em > NOW() - INTERVAL '15 minutes'`, [lista]);
+    const fora = new Set(rows.map((r) => r.numero_pedido)); pulados = lista.filter((x) => fora.has(x)).length; lista = lista.filter((x) => !fora.has(x));
+    if (!lista.length) throw falha(`Os ${pulados} pedido(s) da lista já estão atualizados (finalizados no WMS ou procurados há menos de 15 minutos).`);
+  }
   const titulo = pedidos ? 'Atualização dos pedidos da lista' : 'Busca completa';
-  busca = { rodando: true, total: lista.length, feitas: 0, achadas: 0, inicio: new Date().toISOString(), origem, parou: null, titulo };
+  busca = { rodando: true, total: lista.length, feitas: 0, achadas: 0, pulados, inicio: new Date().toISOString(), origem, parou: null, titulo, etapa: 'busca por período' };
   consultando = true;
   (async () => {
     try {
       let { sessao } = await entrar(c);
+      // 1º uma busca só pelo período (últimos 31 dias): traz de uma vez as expedições de muitos pedidos da lista; só os que ela
+      // não trouxer são procurados um por um, pela carga. A OS de cada expedição é lida uma vez só.
+      const osFeitas = new Set();
+      try {
+        const hoje = new Date(Date.now() - 3 * 3600000); const de = new Date(hoje.getTime() - 30 * 86400000);
+        const pg = await sessao.pedir(urlBusca(c, de, hoje), { timeout: 60000 });
+        if (!temSenha(pg.corpo)) {
+          const ps = paraPedidos(lerGrid(pg.corpo).linhas);
+          if (ps.length) await require('./pedidosWms').gravar(ps, 'wms');
+          const naLista = new Set(lista); const vieram = new Map(ps.filter((x) => naLista.has(x.numero_pedido)).map((x) => [x.numero_pedido, x]));
+          if (vieram.size) {
+            await pool.query(`INSERT INTO wms_cargas_consultadas (numero_pedido, consultado_em, achado) SELECT x, NOW(), TRUE FROM UNNEST($1::text[]) x
+              ON CONFLICT (numero_pedido) DO UPDATE SET consultado_em = NOW(), achado = TRUE`, [[...vieram.keys()]]);
+            busca.feitas += vieram.size; busca.achadas += vieram.size; busca.periodo = vieram.size;
+            // A OS das expedições desses pedidos ainda sem quem imprimiu / fim da separação ou conferência (uma vez cada).
+            const { rows: falta } = await pool.query(`SELECT DISTINCT expedicao_numero FROM pedidos_wms WHERE numero_pedido = ANY($1::text[]) AND expedicao_numero IS NOT NULL
+              AND (usuario IS NULL OR separacao_fim IS NULL OR conferencia_fim IS NULL)`, [[...vieram.keys()]]);
+            busca.etapa = 'OS das expedições';
+            for (const { expedicao_numero: exp } of falta) {
+              if (osFeitas.has(exp)) continue; osFeitas.add(exp);
+              await esperar(400);
+              const o = await completarOs(sessao, c, exp).catch(() => null);
+              if (o?.sessao_caiu) { ({ sessao } = await entrar(c)); }
+            }
+            lista = lista.filter((x) => !vieram.has(x));
+          }
+        }
+      } catch (e) { busca.erro_periodo = e.message; }
+      busca.etapa = 'pela carga';
+      busca.loop_inicio = Date.now(); busca.loop_feitas = 0; busca.loop_total = lista.length;
       for (const carga of lista) {
-        if (busca.feitas % 10 === 0) {
+        if (busca.loop_feitas % 10 === 0) {
           const { rows: [a] } = await pool.query('SELECT ativo FROM wms_config WHERE id = 1');
           if (!a?.ativo) { busca.parou = 'integração pausada'; break; }
         }
-        await esperar(1000);
-        let r = await buscarCarga(sessao, c, carga);
-        if (r.sessao_caiu) { ({ sessao } = await entrar(c)); r = await buscarCarga(sessao, c, carga); if (r.sessao_caiu) { busca.parou = 'o WMS derrubou a sessão'; break; } }
-        busca.feitas += 1; if (r.achou) busca.achadas += 1;
+        await esperar(400);
+        let r = await buscarCarga(sessao, c, carga, osFeitas);
+        if (r.sessao_caiu) { ({ sessao } = await entrar(c)); r = await buscarCarga(sessao, c, carga, osFeitas); if (r.sessao_caiu) { busca.parou = 'o WMS derrubou a sessão'; break; } }
+        busca.feitas += 1; busca.loop_feitas += 1; if (r.achou) busca.achadas += 1;
       }
     } catch (e) { busca.parou = e.message; } finally {
       busca.rodando = false; busca.fim = new Date().toISOString(); consultando = false;
-      const msg = `${busca.titulo}: ${busca.feitas} de ${busca.total} pedido(s) procurados, ${busca.achadas} achado(s) no WMS${busca.parou ? ` (parou: ${busca.parou})` : ''} (${origem})`;
+      const msg = `${busca.titulo}: ${busca.feitas} de ${busca.total} pedido(s) procurados, ${busca.achadas} achado(s) no WMS${busca.periodo ? ` (${busca.periodo} de uma vez pela busca por período)` : ''}${busca.pulados ? `, ${busca.pulados} já atualizado(s) pulados` : ''}${busca.parou ? ` (parou: ${busca.parou})` : ''} em ${Math.round((Date.now() - Date.parse(busca.inicio)) / 6000) / 10} min (${origem})`;
       await pool.query('UPDATE wms_config SET ultima_consulta_em = NOW(), ultima_consulta_ok = $1, ultima_consulta_msg = $2, ultima_consulta_qtd = $3 WHERE id = 1',
         [!busca.parou || busca.parou === 'integração pausada', msg, busca.achadas]).catch(() => null);
     }
   })();
-  return { ok: true, total: lista.length, msg: `Buscando ${lista.length} pedido(s) no WMS, um por vez (cerca de ${Math.max(1, Math.round(lista.length * 1.3 / 60))} min).` };
+  return { ok: true, total: lista.length, msg: `Buscando ${lista.length} pedido(s) no WMS${pulados ? ` (${pulados} já atualizados ficaram de fora)` : ''}: primeiro uma busca pelo período, que traz muitos de uma vez, e depois os que faltarem, um por vez.` };
 }
 
 // Situação da ligação (para a tela Pedidos: "WMS atualizado às...").
 async function situacao() {
   const { rows: [c] } = await pool.query(`SELECT ativo, intervalo_min, hora_inicio, hora_fim, ultima_consulta_ok, ultima_consulta_msg, ultima_consulta_qtd,
       to_char(ultima_consulta_em, 'YYYY-MM-DD HH24:MI') AS ultima_consulta_em, (url IS NOT NULL AND senha IS NOT NULL) AS configurado FROM wms_config WHERE id = 1`).catch(() => ({ rows: [] }));
-  return { ...(c || { configurado: false, ativo: false }), busca: busca ? { ...busca } : null };
+  // Tempo que falta (pela média de cada busca pela carga nesta rodada).
+  const b = busca ? { ...busca } : null;
+  if (b?.rodando && b.loop_feitas >= 3) b.restante_s = Math.round(((Date.now() - b.loop_inicio) / b.loop_feitas) * (b.loop_total - b.loop_feitas) / 1000);
+  return { ...(c || { configurado: false, ativo: false }), busca: b };
 }
 
 // Agendamento: confere a cada 5 minutos se está ligado, dentro do horário e se já passou o intervalo.

@@ -695,8 +695,9 @@ def parte_uso(g):
         'o Testar OS mostra a conferência lida.',
         '<b>🔎 buscar</b> (na coluna Situação Wms de cada pedido ainda sem dados do WMS): procura só aquele pedido no WMS, na hora. Se o WMS '
         'não tiver a carga, aparece "não está no WMS".',
-        '<b>⋯ Mais › Buscar todos sem dados no WMS</b>: procura no WMS, um por vez (1 segundo entre cada um), todos os '
-        'pedidos dos últimos 60 dias sem dados ou não finalizados, em segundo plano. A linha do WMS mostra o andamento ("Buscando pedidos no '
+        '<b>⋯ Mais › Buscar todos sem dados no WMS</b>: procura no WMS todos os '
+        'pedidos dos últimos 60 dias sem dados ou não finalizados, em segundo plano (como no Atualizar do WMS, abaixo: primeiro pelo '
+        'período, depois um por vez os que faltarem). A linha do WMS mostra o andamento ("Buscando pedidos no '
         'WMS: 120 de 900") e a lista é atualizada no fim. Pausar integração interrompe; uma segunda busca ao mesmo tempo não é aceita.',
         '<b>⋯ Mais › Pausar integração com o WMS</b> (quem edita registros). Depois de confirmar, o Nexofrete para na '
         'hora de consultar o WMS: nem a consulta automática nem o botão Atualizar do WMS falam com ele, e a linha mostra "integração pausada". '
@@ -704,8 +705,12 @@ def parte_uso(g):
         'Ligação com o WMS continua funcionando com a integração pausada.',
         'Na tela Pedidos: a linha "WMS: integração ligada... última: ..." mostra a última consulta (com o erro, se falhou), e o botão '
         '<b>Atualizar do WMS</b> (quem edita registros) procura no WMS <b>só os pedidos que estão na lista</b>, com os filtros da tela '
-        '(período De/Até, situação e o buscador): status, quem imprimiu e o separador de cada um, um por vez, em segundo plano, com o '
-        'andamento na linha do WMS. Antes, mostra quantos pedidos são e quanto tempo leva. A situação segue o status do WMS '
+        '(período De/Até, situação e o buscador): status, quem imprimiu e o separador de cada um, em segundo plano, com o '
+        'andamento e o tempo que falta na linha do WMS. Antes, mostra quantos pedidos são e quanto tempo leva. Para ser rápida: '
+        'primeiro faz <b>uma busca pelo período</b> (últimos 31 dias), que traz de uma vez os pedidos que estão nas expedições do WMS; só os '
+        'que ela não trouxer são procurados um por vez, pela carga. A OS de cada expedição é lida uma vez só (vários pedidos na mesma '
+        'expedição), e ficam de fora os pedidos já finalizados no WMS com tudo preenchido (quem imprimiu, fim da separação e da conferência) '
+        'e os procurados há menos de 15 minutos. A situação segue o status do WMS '
         'antes da nota: INTEGRADO fica em Aguardando nota; EM SEPARAÇÃO em <b>Em separação</b>; EM CONFERÊNCIA, 1ª e 2ª CONFERÊNCIA em '
         '<b>Em conferência</b>; CONFERIDO, EM FINALIZAÇÃO, PARCIALMENTE FINALIZADO e FINALIZADO em <b>Separado</b>; CANCELADA em Cancelado.',
         'O arquivo do botão Exportar da tela Expedição Mercadorias também pode ser importado em Planilha do WMS (a coluna Cargas vira o pedido).',

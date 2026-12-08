@@ -25,6 +25,9 @@
     const n = ++seqLista; pedidosPendentes += 1;
     try { const d = await api(url); return n === seqLista ? d : null; } finally { pedidosPendentes -= 1; }
   };
+  // Andamento da busca no WMS: quantos, achados, a etapa e o tempo que falta.
+  const progWms = (b) => `⏳ Buscando pedidos no WMS${b.etapa && b.etapa !== 'pela carga' ? ` (${b.etapa})` : ''}: ${num(b.feitas)} de ${num(b.total)} (${num(b.achadas)} achados${b.periodo ? `, ${num(b.periodo)} de uma vez pelo período` : ''})`
+    + `${b.restante_s != null ? ` · falta cerca de ${b.restante_s < 90 ? `${b.restante_s} s` : `${Math.round(b.restante_s / 60)} min`}` : ''}`;
   let aba = 'pedidos'; const estado = { pedidos: { situacao: '', busca: '', de: '', ate: '', semLib: false }, prenotas: { situacao: '', busca: '' } };
 
   document.querySelectorAll('[data-pd-aba]').forEach((a) => a.addEventListener('click', () => { aba = a.dataset.pdAba; document.querySelectorAll('[data-pd-aba]').forEach((x) => x.classList.toggle('ativo', x === a)); carregar().catch(erro); }));
@@ -332,7 +335,7 @@
       if (!w?.configurado) { el.innerHTML = `WMS: não configurado${usuario?.perfil === 'admin' ? ' (⋯ Mais › Ligação com o WMS)' : ''}`; return; }
       el.innerHTML = `WMS: ${w.ativo ? '<span style="color:var(--verde);">● ligado</span>' : '<span style="color:var(--vermelho);">● pausado</span>'}`
         + (w.ultima_consulta_em ? ` · última consulta ${dh(w.ultima_consulta_em)} ${w.ultima_consulta_ok ? '<span style="color:var(--verde);">✓</span>' : `<span style="color:var(--vermelho);" title="${esc(w.ultima_consulta_msg || '')}">✗ falhou</span>`}` : '')
-        + (w.busca?.rodando ? ` · <span id="pdWmsProg" style="color:var(--azul);">⏳ Buscando pedidos no WMS: ${num(w.busca.feitas)} de ${num(w.busca.total)} (${num(w.busca.achadas)} achados)</span>` : '');
+        + (w.busca?.rodando ? ` · <span id="pdWmsProg" style="color:var(--azul);">${esc(progWms(w.busca))}</span>` : '');
       el.title = w.ativo ? `Consulta automática a cada ${w.intervalo_min} min, das ${w.hora_inicio}h às ${w.hora_fim}h` : 'O Nexofrete não consulta o WMS enquanto estiver pausado';
       const bp = $('pdWmsPausar');
       if (bp) { bp.classList.remove('oculto'); bp.textContent = w.ativo ? 'Pausar integração com o WMS' : '▶ Retomar integração com o WMS'; bp.classList.toggle('perigo', !!w.ativo); }
@@ -342,11 +345,11 @@
       const acompanhar = () => { clearTimeout(window.__pdWmsBusca); window.__pdWmsBusca = setTimeout(async () => {
         const prog = document.getElementById('pdWmsProg'); if (!prog) return;
         const x = await apiFetch('/api/wms/situacao').then((y) => y.json()).catch(() => null);
-        if (x?.busca?.rodando) { prog.textContent = `⏳ Buscando pedidos no WMS: ${num(x.busca.feitas)} de ${num(x.busca.total)} (${num(x.busca.achadas)} achados)`; acompanhar(); } else desenharPedidos().catch(() => null);
+        if (x?.busca?.rodando) { prog.textContent = progWms(x.busca); acompanhar(); } else desenharPedidos().catch(() => null);
       }, 5000); };
       if (w.busca?.rodando) acompanhar();
       $('pdWmsTodos')?.addEventListener('click', async () => {
-        if (!await confirmar('O Nexofrete vai procurar no WMS, um por vez (1 segundo entre cada um), todos os pedidos dos últimos 60 dias que estão sem dados ou não finalizados. Pode levar alguns minutos; o andamento aparece aqui e Pausar integração interrompe.', { titulo: 'Buscar todos os pedidos sem dados?', textoOk: 'Buscar' })) return;
+        if (!await confirmar('O Nexofrete vai procurar no WMS todos os pedidos dos últimos 60 dias que estão sem dados ou não finalizados: primeiro uma busca pelo período, que traz muitos de uma vez, e depois os que faltarem, um por vez. Pode levar alguns minutos; o andamento aparece aqui e Pausar integração interrompe.', { titulo: 'Buscar todos os pedidos sem dados?', textoOk: 'Buscar' })) return;
         try {
           const r2 = await apiFetch('/api/wms/buscar-todos', { method: 'POST' });
           const j = await r2.json().catch(() => ({}));
@@ -372,8 +375,8 @@
       const b = e.currentTarget;   // guardado antes de esperar a confirmação (depois o evento já não aponta para o botão)
       const nums = [...new Set(ultimaLista.map((p) => String(p.pedido || '')).filter((x) => /^\d+$/.test(x)))];
       if (!nums.length) { mostrarAlerta('Nenhum pedido na lista para atualizar.', { tipo: 'aviso' }); return; }
-      const min = Math.max(1, Math.round(nums.length * 1.5 / 60));
-      if (!await confirmar(`Procurar no WMS os ${nums.length.toLocaleString('pt-BR')} pedido(s) da lista (${dia(d.de)} a ${dia(d.ate)}${st.situacao ? `, ${st.situacao}` : ''}${st.busca ? `, "${st.busca}"` : ''}), um por vez: status, quem imprimiu e o separador. Leva cerca de ${min} min; o andamento aparece na linha do WMS.`,
+      const min = Math.max(1, Math.round(nums.length * 0.8 / 60));
+      if (!await confirmar(`Procurar no WMS os ${nums.length.toLocaleString('pt-BR')} pedido(s) da lista (${dia(d.de)} a ${dia(d.ate)}${st.situacao ? `, ${st.situacao}` : ''}${st.busca ? `, "${st.busca}"` : ''}): status, quem imprimiu e o separador. Primeiro uma busca pelo período traz muitos de uma vez; os que faltarem são procurados um por vez, e os já finalizados no WMS ou procurados há menos de 15 minutos ficam de fora. Leva até ${min} min; o andamento e o tempo que falta aparecem na linha do WMS.`,
         { titulo: 'Atualizar estes pedidos do WMS?', textoOk: 'Atualizar' })) return;
       b.disabled = true;
       try {

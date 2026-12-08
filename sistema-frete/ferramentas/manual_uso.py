@@ -712,7 +712,10 @@ def parte_uso(g):
         'expedição), e ficam de fora os pedidos já finalizados no WMS com tudo preenchido (quem imprimiu, fim da separação e da conferência) '
         'e os procurados há menos de 15 minutos. Enquanto atualiza, uma <b>barra de andamento</b> aparece embaixo da linha do WMS: quantos '
         'pedidos de quantos (e a porcentagem), quantos o WMS achou, a etapa (busca pelo período, leitura das OS com quantas de quantas, '
-        'um por vez) e o tempo que falta. No fim, ela fica verde com o resultado e a lista é atualizada sozinha. A situação segue o status do WMS '
+        'um por vez) e o tempo que falta. No fim, ela fica verde com o resultado e a lista é atualizada sozinha. '
+        'Quando a <b>consulta automática</b> do WMS está rodando, a barra mostra isso (desde que horas e a etapa); clicar em Atualizar do '
+        'WMS nessa hora não dá mais erro: a atualização fica esperando a automática terminar e começa sozinha. Uma consulta presa há mais '
+        'de 20 minutos (o WMS parou de responder) é liberada sozinha. A situação segue o status do WMS '
         'antes da nota: INTEGRADO fica em Aguardando nota; EM SEPARAÇÃO em <b>Em separação</b>; EM CONFERÊNCIA, 1ª e 2ª CONFERÊNCIA em '
         '<b>Em conferência</b>; CONFERIDO, EM FINALIZAÇÃO, PARCIALMENTE FINALIZADO e FINALIZADO em <b>Separado</b>; CANCELADA em Cancelado.',
         'O arquivo do botão Exportar da tela Expedição Mercadorias também pode ser importado em Planilha do WMS (a coluna Cargas vira o pedido).',

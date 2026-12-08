@@ -30,15 +30,26 @@
     const el = document.getElementById('pdWmsBarra'); if (!el) return;
     const pct = b.total ? Math.min(100, Math.round((b.feitas / b.total) * 100)) : 0;
     const acabou = !b.rodando;
-    const etapa = acabou ? (b.parou ? `parou: ${b.parou}` : 'concluída') : b.etapa === 'busca por período' ? 'buscando o período no WMS (traz muitos de uma vez)' : b.etapa === 'OS das expedições' ? `lendo as OS das expedições (${num(b.os_feitas || 0)} de ${num(b.os_total || 0)})` : 'procurando um por vez os que faltam';
+    const etapa = acabou ? (b.parou ? `parou: ${b.parou}` : 'concluída') : b.etapa === 'esperando a consulta automática' ? 'esperando a consulta do WMS que já estava rodando terminar (começa sozinha)' : b.etapa === 'busca por período' ? 'buscando o período no WMS (traz muitos de uma vez)' : b.etapa === 'OS das expedições' ? `lendo as OS das expedições (${num(b.os_feitas || 0)} de ${num(b.os_total || 0)})` : 'procurando um por vez os que faltam';
     const falta = !acabou && b.restante_s != null ? ` · falta cerca de ${b.restante_s < 90 ? `${b.restante_s} s` : `${Math.round(b.restante_s / 60)} min`}` : '';
     el.classList.remove('oculto');
     el.classList.toggle('fim', acabou); el.classList.toggle('erro', acabou && !!b.parou && b.parou !== 'integração pausada');
     el.classList.toggle('indet', !acabou && !b.feitas);
+    el.classList.remove('auto');
     el.innerHTML = `<div class="pd-wms-barra-txt"><b>${acabou ? (b.parou ? '⚠' : '✓') : '⏳'} ${esc(b.titulo || 'Atualização do WMS')}: ${num(b.feitas)} de ${num(b.total)} pedidos (${pct}%)</b>
         <span>${num(b.achadas)} achados no WMS${b.periodo ? ` (${num(b.periodo)} de uma vez pelo período)` : ''}${b.pulados ? ` · ${num(b.pulados)} já atualizados pulados` : ''} · ${esc(etapa)}${falta}</span></div>
       <div class="pd-wms-barra-trilho"><div class="pd-wms-barra-cheio" style="width:${acabou ? 100 : Math.max(pct, 2)}%"></div></div>
       ${acabou && fim ? `<small>${esc(fim)}</small>` : ''}`;
+  }
+  // A consulta automática do WMS (a cada N minutos) rodando: barra sem porcentagem, com a etapa.
+  function barraAuto(x) {
+    const el = document.getElementById('pdWmsBarra'); if (!el) return;
+    const desde = x.desde ? new Date(x.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const etapa = x.etapa === 'pela carga' && x.total ? `procurando pedidos pela carga: ${num(x.feitas || 0)} de ${num(x.total)}` : x.etapa === 'OS das expedições' ? 'lendo as OS das expedições' : 'buscando o período no WMS';
+    el.classList.remove('oculto', 'fim', 'erro'); el.classList.add('indet', 'auto');
+    el.innerHTML = `<div class="pd-wms-barra-txt"><b>⏳ Consulta ${x.origem === 'automático' ? 'automática ' : ''}do WMS em andamento${desde ? ` (desde ${desde})` : ''}</b>
+      <span>${esc(etapa)} · o Atualizar do WMS pode ser clicado: ele espera esta terminar e começa sozinho</span></div>
+      <div class="pd-wms-barra-trilho"><div class="pd-wms-barra-cheio"></div></div>`;
   }
   let aba = 'pedidos'; const estado = { pedidos: { situacao: '', busca: '', de: '', ate: '', semLib: false }, prenotas: { situacao: '', busca: '' } };
 
@@ -349,7 +360,7 @@
       el.innerHTML = `WMS: ${w.ativo ? '<span style="color:var(--verde);">● ligado</span>' : '<span style="color:var(--vermelho);">● pausado</span>'}`
         + (w.ultima_consulta_em ? ` · última consulta ${dh(w.ultima_consulta_em)} ${w.ultima_consulta_ok ? '<span style="color:var(--verde);">✓</span>' : `<span style="color:var(--vermelho);" title="${esc(w.ultima_consulta_msg || '')}">✗ falhou</span>`}` : '')
         + (w.busca?.rodando ? ' · <span style="color:var(--azul);">⏳ atualizando (barra abaixo)</span>' : '');
-      if (w.busca?.rodando) barraWms(w.busca);
+      if (w.busca?.rodando) barraWms(w.busca); else if (w.consulta) barraAuto(w.consulta);
       el.title = w.ativo ? `Consulta automática a cada ${w.intervalo_min} min, das ${w.hora_inicio}h às ${w.hora_fim}h` : 'O Nexofrete não consulta o WMS enquanto estiver pausado';
       const bp = $('pdWmsPausar');
       if (bp) { bp.classList.remove('oculto'); bp.textContent = w.ativo ? 'Pausar integração com o WMS' : '▶ Retomar integração com o WMS'; bp.classList.toggle('perigo', !!w.ativo); }
@@ -361,11 +372,12 @@
         const x = await apiFetch('/api/wms/situacao').then((y) => y.json()).catch(() => null);
         if (!x) { acompanhar(); return; }
         if (x.busca?.rodando) { barraWms(x.busca); acompanhar(); return; }
+        if (x.consulta) { barraAuto(x.consulta); acompanhar(); return; }
         // Terminou: a barra fica cheia com o resultado por uns segundos e a lista é redesenhada.
         if (x.busca) barraWms(x.busca, x.ultima_consulta_msg);
         setTimeout(() => desenharPedidos().catch(() => null), 4000);
       }, 2000); };
-      if (w.busca?.rodando) acompanhar();
+      if (w.busca?.rodando || w.consulta) acompanhar();
       $('pdWmsTodos')?.addEventListener('click', async () => {
         if (!await confirmar('O Nexofrete vai procurar no WMS todos os pedidos dos últimos 60 dias que estão sem dados ou não finalizados: primeiro uma busca pelo período, que traz muitos de uma vez, e depois os que faltarem, um por vez. Pode levar alguns minutos; o andamento aparece aqui e Pausar integração interrompe.', { titulo: 'Buscar todos os pedidos sem dados?', textoOk: 'Buscar' })) return;
         try {

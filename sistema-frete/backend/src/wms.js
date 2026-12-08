@@ -825,10 +825,22 @@ async function buscarCarga(sessao, c, carga, osFeitas = null) {
 }
 
 let consultando = false;
+// A consulta do período em andamento (a automática ou a do botão), para a tela mostrar e o Atualizar do WMS esperar por ela.
+let consultaAtual = null;
+// Uma consulta presa (o WMS não respondeu e nada soltou a trava) não pode bloquear o WMS para sempre: depois de 20 minutos,
+// a trava é liberada (cada pedido ao WMS tem limite de 30 a 60 s, uma rodada normal leva poucos minutos).
+function travaVelha() {
+  if (consultando && consultaAtual && Date.now() - Date.parse(consultaAtual.desde) > 20 * 60000) {
+    console.error('[wms] consulta presa desde', consultaAtual.desde, '- trava liberada');
+    consultando = false; consultaAtual = null;
+  }
+}
 // Faz o login, busca as expedições dos últimos N dias (pela Data Inicial) e grava em pedidos_wms.
 async function consultar({ origem = 'manual' } = {}) {
-  if (consultando) throw falha('Já tem uma consulta ao WMS em andamento. Espere um pouco.', 409);
+  travaVelha();
+  if (consultando || busca?.rodando) throw falha('Já tem uma consulta ao WMS em andamento. Espere um pouco.', 409);
   consultando = true;
+  consultaAtual = { origem, desde: new Date().toISOString(), etapa: 'busca por período' };
   const inicio = Date.now();
   const registrar = (ok, msg, qtd = null) => pool.query('UPDATE wms_config SET ultima_consulta_em = NOW(), ultima_consulta_ok = $1, ultima_consulta_msg = $2, ultima_consulta_qtd = $3, ultima_consulta_ms = $4 WHERE id = 1',
     [ok, String(msg).slice(0, 500), qtd, Date.now() - inicio]).catch(() => null);
@@ -848,7 +860,9 @@ async function consultar({ origem = 'manual' } = {}) {
     // Complemento carga por carga (os que a busca por período não trouxe).
     const porCarga = { consultadas: 0, achadas: 0, pedidos: 0 };
     const lista = await cargasParaConsultar(new Set(pedidos.map((x) => x.numero_pedido)), Math.min(Math.max(Number(c.por_carga_max ?? 40), 0), 200));
+    consultaAtual.etapa = 'pela carga'; consultaAtual.total = lista.length; consultaAtual.feitas = 0;
     for (const carga of lista) {
+      consultaAtual.feitas += 1;
       await esperar(700);   // sem rajada: uma busca por vez, como uma pessoa
       const r = await buscarCarga(sessao, c, carga);
       if (r.sessao_caiu) break;
@@ -856,6 +870,7 @@ async function consultar({ origem = 'manual' } = {}) {
     }
     // OS das expedições ainda sem quem imprimiu (mesmo limite da busca por carga).
     let oss = 0;
+    consultaAtual.etapa = 'OS das expedições'; consultaAtual.total = null;
     for (const exp of await expedicoesSemOs(Math.min(Math.max(Number(c.por_carga_max ?? 40), 0), 200))) {
       await esperar(700);
       const o = await completarOs(sessao, c, exp).catch(() => null);
@@ -882,7 +897,7 @@ async function consultar({ origem = 'manual' } = {}) {
   } catch (e) {
     await registrar(false, e.message);
     throw e;
-  } finally { consultando = false; }
+  } finally { consultando = false; consultaAtual = null; }
 }
 
 // Um pedido só, na hora (o "🔎 buscar" da linha na tela Pedidos).
@@ -903,7 +918,8 @@ async function consultarCarga(carga) {
 let busca = null;
 // Com "pedidos": atualiza só essa lista (os pedidos que estão na tela Pedidos, com os filtros dela), mesmo os já consultados.
 async function buscarTodos(origem = 'manual', pedidos = null) {
-  if (consultando || busca?.rodando) throw falha('Já tem uma consulta ao WMS em andamento. Espere terminar.', 409);
+  travaVelha();
+  if (busca?.rodando) throw falha('Já tem uma atualização do WMS em andamento: acompanhe pela barra na tela Pedidos.', 409);
   const { rows: [c] } = await pool.query('SELECT * FROM wms_config WHERE id = 1');
   if (!c) throw falha('Cadastre a ligação com o WMS.');
   if (!c.ativo) throw falha('A integração com o WMS está pausada.', 409);
@@ -920,10 +936,20 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
     if (!lista.length) throw falha(`Os ${pulados} pedido(s) da lista já estão atualizados (finalizados no WMS ou procurados há menos de 15 minutos).`);
   }
   const titulo = pedidos ? 'Atualização dos pedidos da lista' : 'Busca completa';
-  busca = { rodando: true, total: lista.length, feitas: 0, achadas: 0, pulados, inicio: new Date().toISOString(), origem, parou: null, titulo, etapa: 'busca por período' };
-  consultando = true;
+  // Se a consulta automática estiver rodando, esta espera ela terminar (até 15 min) e começa sozinha: a barra mostra "esperando".
+  const esperando = consultando;
+  busca = { rodando: true, total: lista.length, feitas: 0, achadas: 0, pulados, inicio: new Date().toISOString(), origem, parou: null, titulo,
+    etapa: esperando ? 'esperando a consulta automática' : 'busca por período' };
+  if (!esperando) consultando = true;
   (async () => {
+    let comecou = !esperando;
     try {
+      if (esperando) {
+        const limite = Date.now() + 15 * 60000;
+        while (consultando && Date.now() < limite) { await esperar(2000); travaVelha(); }
+        if (consultando) throw new Error('a consulta automática do WMS não terminou em 15 minutos');
+        consultando = true; comecou = true; busca.etapa = 'busca por período';
+      }
       let { sessao } = await entrar(c);
       // 1º uma busca só pelo período (últimos 31 dias): traz de uma vez as expedições de muitos pedidos da lista; só os que ela
       // não trouxer são procurados um por um, pela carga. A OS de cada expedição é lida uma vez só.
@@ -967,13 +993,13 @@ async function buscarTodos(origem = 'manual', pedidos = null) {
         busca.feitas += 1; busca.loop_feitas += 1; if (r.achou) busca.achadas += 1;
       }
     } catch (e) { busca.parou = e.message; } finally {
-      busca.rodando = false; busca.fim = new Date().toISOString(); consultando = false;
+      busca.rodando = false; busca.fim = new Date().toISOString(); if (comecou) consultando = false;
       const msg = `${busca.titulo}: ${busca.feitas} de ${busca.total} pedido(s) procurados, ${busca.achadas} achado(s) no WMS${busca.periodo ? ` (${busca.periodo} de uma vez pela busca por período)` : ''}${busca.pulados ? `, ${busca.pulados} já atualizado(s) pulados` : ''}${busca.parou ? ` (parou: ${busca.parou})` : ''} em ${Math.round((Date.now() - Date.parse(busca.inicio)) / 6000) / 10} min (${origem})`;
       await pool.query('UPDATE wms_config SET ultima_consulta_em = NOW(), ultima_consulta_ok = $1, ultima_consulta_msg = $2, ultima_consulta_qtd = $3 WHERE id = 1',
         [!busca.parou || busca.parou === 'integração pausada', msg, busca.achadas]).catch(() => null);
     }
   })();
-  return { ok: true, total: lista.length, msg: `Buscando ${lista.length} pedido(s) no WMS${pulados ? ` (${pulados} já atualizados ficaram de fora)` : ''}: primeiro uma busca pelo período, que traz muitos de uma vez, e depois os que faltarem, um por vez.` };
+  return { ok: true, total: lista.length, esperando, msg: `${esperando ? 'Já tinha uma consulta ao WMS rodando (a automática); assim que ela terminar, começa sozinha a busca de ' : 'Buscando '}${lista.length} pedido(s) no WMS${pulados ? ` (${pulados} já atualizados ficaram de fora)` : ''}: primeiro uma busca pelo período, que traz muitos de uma vez, e depois os que faltarem, um por vez.` };
 }
 
 // Situação da ligação (para a tela Pedidos: "WMS atualizado às...").
@@ -983,7 +1009,8 @@ async function situacao() {
   // Tempo que falta (pela média de cada busca pela carga nesta rodada).
   const b = busca ? { ...busca } : null;
   if (b?.rodando && b.loop_feitas >= 3) b.restante_s = Math.round(((Date.now() - b.loop_inicio) / b.loop_feitas) * (b.loop_total - b.loop_feitas) / 1000);
-  return { ...(c || { configurado: false, ativo: false }), busca: b };
+  travaVelha();
+  return { ...(c || { configurado: false, ativo: false }), busca: b, consulta: consultaAtual ? { ...consultaAtual } : null };
 }
 
 // Agendamento: confere a cada 5 minutos se está ligado, dentro do horário e se já passou o intervalo.

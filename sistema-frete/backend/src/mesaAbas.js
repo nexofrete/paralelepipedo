@@ -102,7 +102,10 @@ async function abas(req, q = {}) {
       situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, separador: p.separador, conferente: p.conferente,
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje,
-      integracoes: p.wms_integracoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [], ...extra };
+      integracoes: p.wms_integracoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [],
+      // Liberação do comercial (a última, se liberado de novo) e a impressão das etiquetas no WMS (OS da expedição: data e quem imprimiu).
+      lib_comercial: (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || null,
+      etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_qtd: p.qtd_etiquetas ?? null, ...extra };
   };
   const listas = Object.fromEntries(ABAS.map((a) => [a.id, []]));
   for (const p of todos) {
@@ -122,7 +125,8 @@ async function abas(req, q = {}) {
     } else if (p.situacao === 'Em separação') {
       // Em separação: sem separador = ninguém deu entrada na separação (apontamento) ainda.
       const aba = p.separador ? 'sep_com' : 'sep_sem';
-      listas[aba].push(linha(aba, p, p.sep_inicio || p.data_inicial || em?.em, { etapa: 'Em separação' }));
+      // Sem o início lido do WMS, a separação conta da impressão das etiquetas.
+      listas[aba].push(linha(aba, p, p.sep_inicio || p.etiquetas_em || p.data_inicial || em?.em, { etapa: 'Em separação' }));
     } else if (p.situacao === 'Em conferência') {
       listas.nao_conferiu.push(linha('nao_conferiu', p, p.conf_inicio || p.sep_fim, { etapa: 'Em conferência' }));
     } else if (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p)) {

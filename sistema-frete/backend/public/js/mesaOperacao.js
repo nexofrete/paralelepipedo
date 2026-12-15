@@ -148,8 +148,8 @@
   const COLS = {
     sem_lib: ['Pedido', 'Cliente', 'Volumes', 'No WMS há', 'Situação no WMS', 'Observação', 'Motivo', ''],
     emitir: ['Pedido', 'Cliente', 'Volumes', 'Acumulado', 'Liberado há', 'Observação', 'Motivo', ''],
-    sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Em separação há', 'Etiquetas emitidas por', 'Observação', 'Motivo', ''],
-    sep_com: ['Pedido', 'Cliente', 'Volumes', 'Separando há', 'Separador', 'Observação', 'Motivo', ''],
+    sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Em separação há', 'Observação', 'Motivo', ''],
+    sep_com: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Separando há', 'Separador', 'Observação', 'Motivo', ''],
     nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', 'Motivo', ''],
     nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Finalizado há', 'NF no ERP', 'Observação', 'Motivo', ''],
     cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Motivo', ''],
@@ -182,6 +182,10 @@
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
     const resolver = (l) => `<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar)">✓ Resolvido</button>`;
     const vols = (l) => (l.volumes ? num(l.volumes) : '—');
+    // Data da liberação do comercial e da impressão das etiquetas no WMS (com quem imprimiu); sem a do WMS, o "Emiti" da mesa.
+    const libCel = (l) => `<span class="mxa-data">${l.lib_comercial ? esc(dh(l.lib_comercial)) : '—'}</span>`;
+    const etqCel = (l) => (l.etq_em || l.etq_por ? `<span class="mxa-data">${l.etq_em ? esc(dh(l.etq_em)) : '—'}</span>${l.etq_por ? `<br><small title="Imprimiu as etiquetas no WMS">👤 ${esc(curto(l.etq_por))}</small>` : ''}`
+      : l.emitido ? `<small title="Registrado no Emiti da mesa">${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small>` : '—');
     let corpo = '';
     if (abaAtual === 'emitir') {
       const livres = d.linhas.filter((l) => !l.bloqueio && !l.emitido); const bloq = d.linhas.filter((l) => l.bloqueio && !l.emitido); const emitidos = d.linhas.filter((l) => l.emitido);
@@ -201,10 +205,10 @@
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
         <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_sem') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
-        <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${libCel(l)}</td><td>${etqCel(l)}</td><td>${parado(l)}</td>
+        <td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_com') {
-      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
+      corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${libCel(l)}</td><td>${etqCel(l)}</td><td>${parado(l)}</td>
         <td title="${esc(l.separador || '')}">👤 ${esc(curto(l.separador) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_conferiu') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
@@ -298,12 +302,13 @@
   const COLS_EXP = (aba) => {
     const base = [['Pedido', (l) => l.pedido], ['Cliente', (l) => l.cliente_completo || l.cliente || ''], ['Nome curto', (l) => l.nome_curto || ''], ['Volumes', (l) => l.volumes ?? '', (l) => l.volumes ?? null]];
     const tempoCol = (t) => [t, (l) => tempo(l.horas), horasN];
+    const libEtq = [['Liberação comercial', (l) => dh(l.lib_comercial).replace('—', '')], ['Etiquetas impressas em', (l) => dh(l.etq_em).replace('—', '')], ['Impressas por', (l) => l.etq_por || '']];
     const fim = [['Observação', (l) => l.obs || ''], ['Motivo', motivo], ['2ª liberação', libTxt]];
     const x = {
       sem_lib: [tempoCol('No WMS há'), ['Situação no WMS', (l) => l.status_wms || ''], ['Fora do WMS', (l) => (l.no_wms ? '' : 'Sim')]],
       emitir: [tempoCol('Liberado há'), ['Acumulado', (l) => l.acumulado ?? '', (l) => l.acumulado ?? null], ['Cabe', (l) => (l.emitido ? 'Já emitido' : l.bloqueio ? `Bloqueado: ${l.bloqueio}` : l.cabe ? 'Sim' : 'Não')], ['Emitido por', emit]],
-      sep_sem: [tempoCol('Em separação há'), ['Etiquetas emitidas por', emit]],
-      sep_com: [tempoCol('Separando há'), ['Separador', (l) => l.separador || '']],
+      sep_sem: [...libEtq, tempoCol('Em separação há'), ['Emitido na mesa por', emit]],
+      sep_com: [...libEtq, tempoCol('Separando há'), ['Separador', (l) => l.separador || '']],
       nao_conferiu: [['Etapa', (l) => l.etapa || ''], tempoCol('Parado há'), ['Separador', (l) => l.separador || ''], ['Conferente', (l) => l.conferente || '']],
       nao_faturou: [['Etapa', (l) => l.etapa || ''], tempoCol('Finalizado há'), ['NF no ERP', (l) => l.nf || '']],
       cancelados: [['Cancelado no', (l) => l.onde || ''], ['Situação no WMS', (l) => l.status_wms || ''], ['Alerta', (l) => (l.alerta ? 'Cancelado no ERP e ainda ativo no WMS: cancelar no WMS' : '')], ['Emitido por', emit]],

@@ -2604,3 +2604,4 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .pd-wms-barra.fim { border-color: var(--verde); } .pd-wms-barra.fim .pd-wms-barra-cheio { background: var(--verde); }
 .pd-wms-barra.erro { border-color: var(--vermelho); } .pd-wms-barra.erro .pd-wms-barra-cheio { background: var(--vermelho); }
 .pd-wms-barra small { display: block; margin-top: 5px; color: var(--texto-fraco); }
+.mxa-data { white-space: nowrap; }

@@ -795,8 +795,11 @@ def parte_uso(g):
         '"Etiquetas já emitidas" (desfazer volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. '
         'Pedidos com observação de pagamento, bloqueio ou "segurar" ficam em <b>Bloqueados</b> e não entram no lote.',
         '<b>3 · Em separação sem separador</b>: em separação no WMS e ninguém deu entrada na separação ainda (sem separador no '
-        'apontamento), com quem emitiu as etiquetas.',
+        'apontamento). O tempo "Em separação há" conta do início da separação no WMS ou, sem ele, da impressão das etiquetas.',
         '<b>4 · Em separação com separador</b>: em separação com o separador apontado, do que está há mais tempo separando.',
+        'Nas abas 3 e 4, as colunas <b>Lib. comercial</b> (data e hora do e-mail de liberação do comercial; a última, se foi liberado de novo) e '
+        '<b>Etiquetas impressas</b> (data e hora da impressão no WMS, lidas da OS da expedição, com quem imprimiu embaixo; sem essa leitura, '
+        'quem clicou em Emiti na mesa). Elas vão também para o Excel e o PDF.',
         '<b>5 · Em conferência</b>: em conferência no WMS e os separados que ainda não começaram a conferência, com o separador e o '
         'conferente.',
         '<b>6 · Finalizados (aguardando nota)</b>: finalizados (conferidos) no WMS e ainda sem nota fiscal, ou com a NF no ERP e sem o XML. '

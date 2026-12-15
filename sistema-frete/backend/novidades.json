@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Mesa de operação: nas abas Em separação sem separador e com separador, novas colunas Lib. comercial (data e hora da liberação do comercial) e Etiquetas impressas (data e hora da impressão no WMS, com quem imprimiu), também no Excel e no PDF. O tempo em separação conta da impressão das etiquetas quando o WMS não deu o início."},
         {"area": "Pedidos", "texto": "Voltaram a data e o usuário que imprimiu as etiquetas (lidos da OS da expedição no WMS): colunas Data/Imp. Etq e Usuário (imprimiu) na tela Pedidos e no Excel, e, na ficha do pedido da Mesa de operação, o Início da separação mostra a data e quem imprimiu as etiquetas (com a quantidade); sem o início lido do WMS, vale a data da impressão."},
         {"area": "Pedidos", "texto": "Antecipados: a busca não trava mais ao digitar o número do pedido. O campo não perde números enquanto a lista carrega, o cursor fica no lugar, vale sempre a última busca (uma resposta antiga não sobrescreve a nova); Enter procura na hora e Esc limpa."},
         {"area": "Pedidos", "texto": "Atualizar do WMS ainda mais rápido quando a lista é grande: se o WMS mostrar só a 1ª página da busca por período, ela é feita dia a dia (pega quase todos os pedidos sem procurar um por um), e o separador é buscado uma vez só para o período, não em cada expedição."},

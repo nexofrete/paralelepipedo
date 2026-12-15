@@ -2605,3 +2605,10 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .pd-wms-barra.erro { border-color: var(--vermelho); } .pd-wms-barra.erro .pd-wms-barra-cheio { background: var(--vermelho); }
 .pd-wms-barra small { display: block; margin-top: 5px; color: var(--texto-fraco); }
 .mxa-data { white-space: nowrap; }
+.mx-conf { flex-basis: 100%; margin: 4px 0 2px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo-suave, rgba(127,127,127,.05)); color: var(--texto); font-size: 12.5px; }
+.mx-conf-num { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.mx-conf-barra { height: 6px; border-radius: 3px; background: var(--borda); margin: 6px 0; overflow: hidden; }
+.mx-conf-barra i { display: block; height: 100%; background: var(--verde); }
+.mx-conf-pend { margin-top: 4px; }
+.mx-conf-pend div { padding: 2px 0; }
+.mx-conf .mx-conf-fonte { display: block; margin-top: 4px; color: var(--texto-fraco); font-size: 11px; }

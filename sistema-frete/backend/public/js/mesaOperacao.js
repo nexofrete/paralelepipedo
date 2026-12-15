@@ -455,9 +455,34 @@
   $('mxBusca')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) abrirFicha(e.target.value.trim()).catch(erro); });
 
   // ---------- Ficha do pedido: linha do tempo, prioridade e tratativas ----------
-  async function abrirFicha(pedido) {
+  // Andamento da conferência (lido da OS do WMS): Box, etiquetas conferidas/pendentes, % e as etiquetas pendentes deste pedido.
+  let fichaAtual = null;
+  const confEmAberto = (p) => !!p.exp_wms && !p.conf_fim && !p.cancelado && (!!p.conf_inicio || !!p.sep_fim || /CONFER/i.test(p.status_wms || ''));
+  function blocoConf(p, lendo) {
+    const tem = p.box || p.etq_conferidas != null || p.etq_pendentes != null || p.etq_pendentes_lista;
+    if (!tem && !lendo) return '';
+    const total = p.etq_conferidas != null && p.etq_pendentes != null ? p.etq_conferidas + p.etq_pendentes : null;
+    const pct = p.conferencia_pct != null ? Number(p.conferencia_pct) : (total ? (p.etq_conferidas / total) * 100 : null);
+    const todas = Array.isArray(p.etq_pendentes_lista) ? p.etq_pendentes_lista : null;
+    const doPedido = todas && todas.some((x) => x.pedido || x.carga) ? todas.filter((x) => String(x.pedido || x.carga) === String(p.pedido)) : todas;
+    const outros = todas && doPedido ? todas.length - doPedido.length : 0;
+    return `<div class="mx-conf">
+      ${tem ? `<div class="mx-conf-num">${p.box ? `<span>📦 Box <b>${esc(p.box)}</b></span>` : ''}
+        ${p.etq_conferidas != null ? `<span>✔ <b>${num(p.etq_conferidas)}</b>${total != null ? ` de ${num(total)}` : ''} conferidas</span>` : ''}
+        ${p.etq_pendentes != null ? `<span class="${p.etq_pendentes ? 'mx-txt-ruim' : 'mx-txt-bom'}">⏳ <b>${num(p.etq_pendentes)}</b> pendente(s)</span>` : ''}
+        ${pct != null ? `<span><b>${num(pct, 2)}%</b> conferido</span>` : ''}</div>
+      ${pct != null ? `<div class="mx-conf-barra"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : ''}
+      ${doPedido && doPedido.length ? `<div class="mx-conf-pend"><b>Etiquetas pendentes de conferência${outros ? ' deste pedido' : ''}:</b>${doPedido.map((x) => `<div>🏷 ${esc(x.etiqueta || '')} · <b>${esc(x.produto || '—')}</b> ${esc(x.descricao || '')}${x.volume ? ` <small>(${esc(x.volume)})</small>` : ''}</div>`).join('')}</div>`
+        : p.etq_pendentes > 0 && !lendo ? '<div class="mx-conf-pend"><small>Não consegui ler quais etiquetas estão pendentes (Visualizar Etiquetas).</small></div>' : ''}
+      ${outros ? `<small>+ ${outros} etiqueta(s) pendente(s) de outros pedidos da expedição ${esc(p.exp_wms)}.</small>` : ''}` : ''}
+      <small class="mx-conf-fonte">${lendo ? '⟳ lendo a conferência no WMS…' : `Expedição ${esc(p.exp_wms || '—')}${p.conf_lida_em ? ` · lido do WMS em ${esc(dh(p.conf_lida_em))}` : ''} (os números são da expedição)`}</small></div>`;
+  }
+
+  async function abrirFicha(pedido, { lida = false } = {}) {
     const f = await api(`/pedido/${encodeURIComponent(pedido)}`);
     const p = f.pedido;
+    fichaAtual = String(pedido);
+    const lendo = !lida && confEmAberto(p);
     let m = $('modalMesa');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMesa';
@@ -478,7 +503,7 @@
         p.etiquetas_em || p.usuario ? `🏷 etiquetas impressas${p.etiquetas_em ? ` em ${dh(p.etiquetas_em)}` : ''}${p.usuario ? ` por ${p.usuario}` : ''}${p.qtd_etiquetas != null ? ` (${p.qtd_etiquetas} etiquetas)` : ''}` : '',
       ].filter(Boolean).join(' · ')],
       ['Fim da separação', p.sep_fim, ''],
-      ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : ''],
+      ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : '', blocoConf(p, lendo)],
       ['Fim da conferência', p.conf_fim, ''],
       ['Nota fiscal', p.emissao_nf, p.nf ? `NF ${p.nf}` : ''],
       ['Coleta / saída', p.data_saida, [p.transportadora, p.numero_cte ? `CT-e ${p.numero_cte}` : ''].filter(Boolean).join(' · ')],
@@ -494,7 +519,7 @@
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
         ${p.id && p.nf ? `<button id="mxNota">Abrir a nota</button>` : ''}</div>
-      <ol class="mx-linha">${passos.map(([nome, quando, extra], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}</li>`).join('')}</ol>
+      <ol class="mx-linha">${passos.map(([nome, quando, extra, html], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}${html || ''}</li>`).join('')}</ol>
       ${p.obs ? `<p style="font-size:13px;">📝 <b>Observação:</b> ${esc(p.obs)} <small style="color:var(--texto-fraco);">(${esc(p.obs_por || '')})</small></p>` : ''}
       <h4 style="margin:14px 0 6px;">Tratativas</h4>
       ${f.tratativas.length ? f.tratativas.map((t) => `<div class="mx-trat"><div><b>${esc(t.nome)}</b> · ${t.status === 'resolvida' ? `<span class="mx-txt-bom">resolvida por ${esc(t.resolvido_por || '')} ${esc(dh(t.resolvido_em))}</span>` : `<span class="mx-txt-ruim">aberta</span>${t.responsavel_nome ? ` · 👤 ${esc(t.responsavel_nome)}` : ''}`}
@@ -502,6 +527,12 @@
           ${(t.comentarios || []).map((c) => `<div class="mx-com">${esc(dh(c.em))} · <b>${esc(c.por)}</b>: ${esc(c.texto)}</div>`).join('')}</div>`).join('')
         : '<p style="font-size:13px; color:var(--texto-fraco);">Nenhuma tratativa para este pedido.</p>'}`;
     const reabrir = () => abrirFicha(pedido).catch(erro);
+    // Conferência em aberto: lê agora no WMS e redesenha a ficha (se ela ainda estiver aberta neste pedido).
+    if (lendo) {
+      post(`/pedido/${encodeURIComponent(pedido)}/conferencia`, {}).catch(() => null).then(() => {
+        if (fichaAtual === String(pedido) && !$('modalMesa')?.classList.contains('oculto')) abrirFicha(pedido, { lida: true }).catch(() => {});
+      });
+    }
     $('mxPrioBtn')?.addEventListener('click', async () => {
       const motivo = await pedirTexto('Motivo da prioridade (ex.: cliente chave, agendamento amanhã).', { titulo: 'Pedido prioritário', textoOk: '⚡ Priorizar' });
       if (motivo === null) return;

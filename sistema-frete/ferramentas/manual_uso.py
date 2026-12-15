@@ -849,6 +849,11 @@ def parte_uso(g):
         'comercial, liberação no ERP, integração no WMS, início da separação (quando o WMS ainda não deu o início, vale a data da impressão das etiquetas) com a data e o usuário que imprimiu as etiquetas e a quantidade delas, fim da separação com o separador, início e fim da conferência com o '
         'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão; com mais de uma liberação comercial, cada uma aparece: 1a, 2a...), a observação, as tratativas com os '
         'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
+        'Com a conferência em aberto, o passo <b>Início da conferência</b> ganha um quadro com o <b>Box</b> (doca) da expedição, as etiquetas '
+        'conferidas e pendentes, a % conferida (com uma barra) e quais etiquetas faltam conferir, com a referência do produto e a descrição. '
+        'Tudo é lido na hora da OS da expedição no WMS e do Visualizar Etiquetas (no máximo uma vez por minuto por pedido; enquanto lê, aparece '
+        '"lendo a conferência no WMS"). Os números são da expedição inteira. O <b>Testar OS</b> da ligação com o WMS mostra o que foi lido e, se a '
+        'lista de pendentes não vier, os endereços tentados.',
         '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',
         '<b>Esconder a fila</b>: tira a fila de exceções da direita para caber mais colunas em telas menores (o sistema lembra a escolha; Mostrar a fila traz de volta). Nos cartões, o separador ou conferente aparece com o primeiro e o último nome (o nome inteiro ao passar o mouse; vários nomes aparecem como "+N").',
         'Tudo o que é assumido, resolvido, reaberto e priorizado fica na auditoria.',

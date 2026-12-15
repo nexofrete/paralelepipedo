@@ -62,7 +62,8 @@ async function dadosWms(pedidosLista) {
       to_char(separacao_inicio, 'YYYY-MM-DD HH24:MI') AS separacao_inicio, to_char(separacao_fim, 'YYYY-MM-DD HH24:MI') AS separacao_fim, conferente,
       to_char(conferencia_inicio, 'YYYY-MM-DD HH24:MI') AS conferencia_inicio, to_char(conferencia_fim, 'YYYY-MM-DD HH24:MI') AS conferencia_fim,
       to_char(liberacao, 'YYYY-MM-DD HH24:MI') AS liberacao, expedicao_numero, tipo_pedido, placa, motorista, itinerario, conferencia_pct::float AS conferencia_pct, imprimir, separador,
-      to_char(expedicao_fim, 'YYYY-MM-DD HH24:MI') AS expedicao_fim, origem, to_char(atualizado_em, 'YYYY-MM-DD HH24:MI') AS wms_atualizado_em
+      to_char(expedicao_fim, 'YYYY-MM-DD HH24:MI') AS expedicao_fim, origem, box, etq_conferidas, etq_pendentes, etq_pendentes_lista,
+      to_char(conf_lida_em, 'YYYY-MM-DD HH24:MI') AS conf_lida_em, to_char(atualizado_em, 'YYYY-MM-DD HH24:MI') AS wms_atualizado_em
     FROM pedidos_wms WHERE numero_pedido = ANY($1::text[])`, [ids]).catch(() => ({ rows: [] }));
   return new Map(rows.map((r) => [r.numero_pedido, r]));
 }
@@ -199,7 +200,8 @@ async function pedidos(req, q = {}) {
       lib_comercial_ultima: (libs.get(String(r.pedido))?.liberacoes || []).slice(-1)[0]?.em || null,
       // Datas de integração no WMS: mais de uma = liberado de novo (2ª liberação pelo WMS).
       wms_integracoes: integ.get(String(r.pedido)) || [], tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
-      conferencia_pct: w.conferencia_pct ?? null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
+      conferencia_pct: w.conferencia_pct ?? null, box: w.box || null, etq_conferidas: w.etq_conferidas ?? null, etq_pendentes: w.etq_pendentes ?? null,
+      etq_pendentes_lista: w.etq_pendentes_lista || null, conf_lida_em: w.conf_lida_em || null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
     });
     // Início da conferência só com o dia (meia-noite: veio da planilha do WMS sem a hora): sem duração.
     r.conf_minutos = r.conf_inicio && r.conf_fim && !/ 00:00$/.test(r.conf_inicio) ? Math.round((Date.parse(r.conf_fim.replace(' ', 'T')) - Date.parse(r.conf_inicio.replace(' ', 'T'))) / 60000) : null;

@@ -10,6 +10,8 @@ const rota = (fn) => async (req, res) => {
 };
 router.get('/', autenticar, rota((req) => m.painel(req, req.query)));
 router.get('/pedido/:pedido', autenticar, rota((req) => m.ficha(req, req.params.pedido)));
+// Ficha: lê na hora, na OS do WMS, o Box, as etiquetas conferidas/pendentes e quais estão pendentes (no máximo 1 vez por minuto por pedido).
+router.post('/pedido/:pedido/conferencia', autenticar, rota((req) => require('../wms').conferenciaAgora(req.params.pedido)));
 // Exceção: assumir, soltar, comentar, resolver ou reabrir.
 router.post('/excecao', autenticar, rota(async (req) => {
   const { chave, acao, texto } = req.body || {};

@@ -4078,3 +4078,9 @@ CREATE TABLE IF NOT EXISTS pedidos_wms_integracoes (
 CREATE TABLE IF NOT EXISTS ferias_config (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1), emails TEXT, dias_aviso INTEGER NOT NULL DEFAULT 7, email_diario BOOLEAN NOT NULL DEFAULT FALSE
 );
+-- Andamento da conferência lido da OS da expedição: Box (doca), etiquetas conferidas e pendentes e as pendentes (Visualizar Etiquetas).
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS box VARCHAR(60);
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_conferidas INTEGER;
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_pendentes INTEGER;
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_pendentes_lista JSONB;
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS conf_lida_em TIMESTAMP;

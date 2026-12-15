@@ -451,6 +451,115 @@ function lerConferencia(html) {
   const ini = inis.sort()[0] || null; const fim = fins.sort().pop() || null;
   return { conferente, conf_inicio: ini, conf_fim: fim && (!ini || fim >= ini) ? fim : null, como_conf: conferente || ini || fim ? como : null };
 }
+// Andamento da conferência no alto da OS: o Box (doca) e o quadro Etiquetas (Qtd. Etiquetas, Etq. Conferidas, Etq. Pendentes,
+// % Conferencia). Os números são da expedição inteira. null sem nada disso.
+const tabelasDe = (h) => [...h.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((t) => [...t[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+  .map((x) => [...x[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => tirarTags(c[1]).replace(/&nbsp;/g, ' ').trim())));
+const chave = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z%]+/g, ' ').trim();
+function lerAndamentoConf(html) {
+  const { numeroBr } = require('./pedidosWms');
+  const h = String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ');
+  const tabelas = tabelasDe(h);
+  let box = null;
+  // Box numa tabela (título numa linha, valor embaixo) ou em texto ("Box" e o valor logo depois, ou "Box: DOCA 09").
+  for (const trs of tabelas) {
+    const i = trs.findIndex((r) => r.some((c) => /^box:?$/i.test(c)));
+    if (i < 0) continue;
+    const j = trs[i].findIndex((c) => /^box:?$/i.test(c));
+    const abaixo = trs[i + 1]?.[j];
+    if (abaixo) { box = abaixo; break; }
+    const lado = trs[i][j + 1];
+    if (lado && !/^(status|inicio|início|fim|expedi)/i.test(lado)) { box = lado; break; }
+  }
+  if (!box) {
+    const segs = h.replace(/<\/(td|th|div|p|li|tr|label|span|b|strong|h[1-6])>/gi, ' | ').replace(/<br\s*\/?>/gi, ' | ').replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').split('|').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const k = segs.findIndex((x) => /^box:?$/i.test(x) || /^box:?\s+\S/i.test(x));
+    if (k >= 0) box = /^box:?$/i.test(segs[k]) ? segs[k + 1] : segs[k].replace(/^box:?\s+/i, '');
+    if (box && /^(status|in[ií]cio|fim)$/i.test(box)) box = null;
+  }
+  box = box ? box.replace(/\s+/g, ' ').trim().slice(0, 60) : null;
+  let etq = null;
+  for (const trs of tabelas) {
+    const i = trs.findIndex((r) => r.some((c) => /conferid/i.test(c)) && r.some((c) => /pendent/i.test(c)));
+    if (i < 0 || !trs[i + 1]) continue;
+    const cab = trs[i].map(chave); const lin = trs[i + 1];
+    const col = (re) => { const j = cab.findIndex((c) => re.test(c)); return j < 0 ? null : lin[j]; };
+    const n = (v) => { const m = String(v ?? '').match(/-?\d[\d.,]*/); return m ? numeroBr(m[0]) : null; };
+    etq = { etq_total: n(col(/^qtd etiq|^qtd etq|^etiquetas$/)), etq_conferidas: n(col(/conferid/)), etq_pendentes: n(col(/pendent/)), conf_pct: n(col(/%|confer[eê]?ncia$/)) };
+    break;
+  }
+  if (!box && !etq) return null;
+  return { box, ...(etq || { etq_total: null, etq_conferidas: null, etq_pendentes: null, conf_pct: null }) };
+}
+// Endereços (na OS) que podem abrir o "Visualizar Etiquetas": href, data-*, onclick e scripts com "etiqueta" no caminho.
+// Só consulta: nada que imprima, cancele, finalize ou grave.
+const NAO_ABRIR = /imprim|reimp|gerar|cancel|exclu|finaliz|salvar|gravar|remov|apagar|confirm|incluir|adicion|bloque|desbloq|pdf|relatorio/i;
+function linksEtiquetas(html, base, exp = null) {
+  const h = String(html || '');
+  const achados = new Map();
+  const add = (u, peso) => {
+    let x = String(u || '').trim().replace(/&amp;/g, '&');
+    // Caminho montado no script com o número no fim ('/.../id/' + id): completa com o nº da expedição.
+    if (exp && /(\/id\/?|[=\/])$/i.test(x)) x = `${x.replace(/\/id$/i, '/id/')}${exp}`;
+    if (!x || /^(javascript:|#|mailto:)/i.test(x) || !/etiq/i.test(x) || NAO_ABRIR.test(x)) return;
+    let url; try { url = new URL(x, base).toString(); } catch (e) { return; }
+    if (new URL(url).host !== new URL(base).host) return;
+    achados.set(url, Math.max(achados.get(url) || 0, peso + (/visualiz|pendent|conferenc/i.test(x) ? 2 : 0)));
+  };
+  for (const m of h.matchAll(/\b(?:href|data-url|data-href|data-link|action|src)\s*=\s*["']([^"']+)["']/gi)) add(m[1], 1);
+  for (const m of h.matchAll(/["'](\/[A-Za-z0-9_\-\/.?=&%]*etiq[A-Za-z0-9_\-\/.?=&%]*)["']/gi)) add(m[1], 0);
+  return [...achados].sort((a, b) => b[1] - a[1]).map(([u]) => u).slice(0, 4);
+}
+// Tabela "Etiquetas pendentes de conferência" (Pedido | Etiqueta | Produto | Descrição | Grade | Volume | Cliente | ... | Carga).
+function lerEtqPendentes(html) {
+  for (const trs of tabelasDe(String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' '))) {
+    const i = trs.findIndex((r) => r.some((c) => /^etiqueta$/i.test(c)) && r.some((c) => /^produto$/i.test(c)));
+    if (i < 0) continue;
+    const cab = trs[i].map(chave);
+    const j = (re) => cab.findIndex((c) => re.test(c));
+    const c = { pedido: j(/^pedido$/), etiqueta: j(/^etiqueta$/), produto: j(/^produto$/), descricao: j(/^descri/), grade: j(/^grade$/), volume: j(/^volume$/), carga: j(/^carga$/) };
+    return trs.slice(i + 1).filter((l) => l[c.etiqueta]).map((l) => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x < 0 ? null : (l[x] || null)])));
+  }
+  return null;
+}
+// Abre o "Visualizar Etiquetas" da OS e lê as pendentes. { lista, url, tentou } (lista null se não achou a tabela).
+async function etiquetasPendentes(sessao, html, base, exp = null) {
+  const tentou = [];
+  for (const u of linksEtiquetas(html, base, exp)) {
+    tentou.push(u);
+    try {
+      const r = await sessao.pedir(u, { timeout: 20000, ajax: true });
+      if (temSenha(r.corpo)) return { lista: null, url: null, tentou, sessao_caiu: true };
+      const lista = lerEtqPendentes(r.corpo);
+      if (lista) return { lista, url: u, tentou };
+    } catch (e) { /* tenta o próximo */ }
+  }
+  return { lista: null, url: null, tentou };
+}
+// Grava o andamento da conferência (Box, etiquetas, %) e as pendentes em todos os pedidos da expedição.
+async function gravarAndamentoConf(expedicao, and, pend) {
+  if (!and && !pend) return;
+  await pool.query(`UPDATE pedidos_wms SET box = COALESCE($2, box), etq_conferidas = COALESCE($3, etq_conferidas), etq_pendentes = COALESCE($4, etq_pendentes),
+      conferencia_pct = COALESCE($5, conferencia_pct), etq_pendentes_lista = CASE WHEN $6::jsonb IS NULL THEN etq_pendentes_lista ELSE $6::jsonb END, conf_lida_em = NOW()
+    WHERE expedicao_numero = $1`, [String(expedicao), and?.box || null, and?.etq_conferidas ?? null, and?.etq_pendentes ?? null, and?.conf_pct ?? null,
+    pend ? JSON.stringify(pend) : (and?.etq_pendentes === 0 ? '[]' : null)]);
+}
+// Na hora (ficha do pedido): abre a OS da expedição do pedido, lê e grava o andamento da conferência e as etiquetas pendentes.
+async function conferenciaAgora(pedido) {
+  const { rows: [w] } = await pool.query(`SELECT expedicao_numero, EXTRACT(EPOCH FROM NOW() - conf_lida_em) AS idade FROM pedidos_wms WHERE numero_pedido = $1`, [String(pedido)]);
+  if (!w?.expedicao_numero) return { ok: false, msg: 'O pedido ainda não tem expedição no WMS.' };
+  if (w.idade != null && w.idade < 60) return { ok: true, recente: true };
+  const { rows: [c] } = await pool.query('SELECT * FROM wms_config WHERE id = 1');
+  if (!c?.url || c.ativo === false) return { ok: false, msg: 'A ligação com o WMS não está ativa.' };
+  const { sessao } = await entrar(c);
+  const r = await sessao.pedir(urlOs(c, w.expedicao_numero), { timeout: 30000 });
+  if (temSenha(r.corpo)) return { ok: false, msg: 'O WMS voltou para o login ao abrir a OS.' };
+  const and = lerAndamentoConf(r.corpo);
+  const pend = and && and.etq_pendentes === 0 ? { lista: [] } : await etiquetasPendentes(sessao, r.corpo, r.url, w.expedicao_numero);
+  await gravarAndamentoConf(w.expedicao_numero, and, pend.lista);
+  return { ok: true, achou_andamento: !!and, achou_pendentes: !!pend.lista };
+}
 // Os andamentos do histórico da OS e quantas vezes aparecem (só os nomes dos eventos, para o diagnóstico).
 function andamentosOs(html) {
   const cont = new Map();
@@ -724,6 +833,12 @@ async function completarOs(sessao, c, expedicao, { semApontamento = false } = {}
       os_consultada_em = NOW(), os_leitura = 5
     WHERE expedicao_numero = $1`, [String(expedicao), os?.usuario || null, os?.impresso_em || null, os?.separador || null, os?.sep_inicio || null, os?.sep_fim || null,
     os?.conferente || null, os?.conf_inicio || null, os?.conf_fim || null]);
+  // Box, etiquetas conferidas/pendentes e % da conferência; com pendentes e a conferência começada, a lista do Visualizar Etiquetas.
+  try {
+    const and = lerAndamentoConf(r.corpo);
+    const pend = and?.etq_pendentes > 0 && os?.conf_inicio && !os?.conf_fim ? (await etiquetasPendentes(sessao, r.corpo, r.url, expedicao)).lista : null;
+    await gravarAndamentoConf(expedicao, and, pend);
+  } catch (e) { /* fica o que já tinha */ }
   // Separador pela tela de apontamento de separação (vale mais que o que a OS tiver).
   if (!semApontamento) try {
     const ap = await buscarApontamentos(sessao, c, { expedicao });
@@ -1078,12 +1193,17 @@ async function testarOs(expedicao) {
   const r = await sessao.pedir(urlOs(c, n), { timeout: 30000 });
   if (temSenha(r.corpo)) throw falha('O WMS voltou para o login ao abrir a OS.', 502);
   const os = lerOs(r.corpo); const d = descreverOs(r.corpo);
+  const and = lerAndamentoConf(r.corpo); const pend = await etiquetasPendentes(sessao, r.corpo, r.url, n).catch((e) => ({ lista: null, tentou: [], erro: e.message }));
   const texto = [`DIAGNOSTICO DA OS ${n} (${r.url}, HTTP ${r.status})`, '',
     os?.usuario ? `Impressão das etiquetas: "${os.usuario}" em ${os.impresso_em || '(sem data)'} (achado por: ${os.como})` : 'Impressão das etiquetas: NÃO achei quem imprimiu.',
     os?.separador || os?.sep_inicio ? `Separação: separador "${os.separador || '?'}", início ${os.sep_inicio || '-'}, fim ${os.sep_fim || '-'} (achado por: ${os.como_sep})` : 'Separação: NÃO achei.',
     os?.conferente || os?.conf_inicio ? `Conferência: conferente "${os.conferente || '?'}", início ${os.conf_inicio || '-'}, fim ${os.conf_fim || '- (não finalizada)'} (achado por: ${os.como_conf})` : 'Conferência: NÃO achei.',
     `Atividades na tabela de atividades: ${(os?.atividades || lerSeparacao(r.corpo).atividades).join(' | ') || '-'}`,
     `Andamentos no histórico: ${andamentosOs(r.corpo).map(([a, n]) => `${a} (${n})`).join(' | ') || '-'}`,
+    and ? `Andamento da conferência: box "${and.box || '?'}", etiquetas ${and.etq_total ?? '?'}, conferidas ${and.etq_conferidas ?? '?'}, pendentes ${and.etq_pendentes ?? '?'}, ${and.conf_pct ?? '?'}%` : 'Andamento da conferência (Box e quadro Etiquetas): NÃO achei.',
+    pend.lista ? `Etiquetas pendentes: ${pend.lista.length} (lidas de ${pend.url})${pend.lista.length ? `: ${pend.lista.slice(0, 5).map((x) => `${x.etiqueta} ${x.produto || ''}`.trim()).join(', ')}` : ''}`
+      : `Etiquetas pendentes: NÃO achei a tela Visualizar Etiquetas. Endereços tentados: ${pend.tentou.join(' | ') || 'nenhum endereço com "etiqueta" na OS'}${pend.erro ? ` (${pend.erro})` : ''}`,
+    `Links e scripts da OS com "etiq": ${[...new Set([...r.corpo.matchAll(/[^\s"'<>]{0,80}etiq[^\s"'<>]{0,80}/gi)].map((m) => m[0]))].slice(0, 15).join(' | ') || '-'}`,
     `Título: ${d.titulo || '-'}`, `Rótulos: ${d.rotulos.join(' | ') || '-'}`,
     ...d.tabelas.map((t, i) => `Tabela ${i + 1}: ${t.linhas} linha(s); colunas: ${t.titulos.join(' | ')}`)].join('\n');
   return { ok: !!os, os, texto };
@@ -1119,4 +1239,5 @@ async function testar() {
   return r;
 }
 
-module.exports = { lerSeparacoesJson, diagnosticoTela, lerApontamentos, separacaoDaExpedicao, formularioBusca, testarSeparacao, andamentosOs, lerResumo, lerOs, lerImpressao, lerSeparacao, lerConferencia, descreverOs, testarOs, consultarCarga, buscarTodos, pausar, lerGrid, paraPedidos, urlBusca, consultar, situacao, talvezConsultar, agendar, avisoDoLogin, config, salvarConfig, diagnosticar, testar, testarTela, entrar, Sessao, descreverTela, textoTela, lerHtml, caminhosApi, montarTexto, urlValida };
+module.exports = {
+  lerAndamentoConf, linksEtiquetas, lerEtqPendentes, conferenciaAgora, lerSeparacoesJson, diagnosticoTela, lerApontamentos, separacaoDaExpedicao, formularioBusca, testarSeparacao, andamentosOs, lerResumo, lerOs, lerImpressao, lerSeparacao, lerConferencia, descreverOs, testarOs, consultarCarga, buscarTodos, pausar, lerGrid, paraPedidos, urlBusca, consultar, situacao, talvezConsultar, agendar, avisoDoLogin, config, salvarConfig, diagnosticar, testar, testarTela, entrar, Sessao, descreverTela, textoTela, lerHtml, caminhosApi, montarTexto, urlValida };

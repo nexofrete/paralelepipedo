@@ -54,7 +54,7 @@
   // Atualiza sozinha enquanto a tela está aberta.
   function ligarTimer() {
     clearInterval(timer);
-    timer = setInterval(() => { if (!sec.classList.contains('oculto') && !document.hidden && !document.querySelector('#modalMesa:not(.oculto)')) carregar().catch(() => {}); }, 60000);
+    timer = setInterval(() => { if (!sec.classList.contains('oculto') && !document.hidden && !document.querySelector('#modalMesa:not(.oculto)') && !document.querySelector('.mxa-editor')) carregar().catch(() => {}); }, 60000);
   }
   nav.addEventListener('click', () => { carregar().catch(erro); ligarTimer(); });
 
@@ -146,16 +146,16 @@
 
   // ---------- Visão em abas: as 5 tarefas da mesa (src/mesaAbas.js) ----------
   const COLS = {
-    sem_lib: ['Pedido', 'Cliente', 'Volumes', 'No WMS há', 'Situação no WMS', 'Observação', 'Motivo', ''],
-    emitir: ['Pedido', 'Cliente', 'Volumes', 'Acumulado', 'Liberado há', 'Observação', 'Motivo', ''],
-    sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Em separação há', 'Observação', 'Motivo', ''],
-    sep_com: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Separando há', 'Separador', 'Observação', 'Motivo', ''],
-    nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', 'Motivo', ''],
-    nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Finalizado há', 'NF no ERP', 'Observação', 'Motivo', ''],
-    cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Motivo', ''],
+    sem_lib: ['Pedido', 'Cliente', 'Volumes', 'No WMS há', 'Situação no WMS', 'Observação', ''],
+    emitir: ['Pedido', 'Cliente', 'Volumes', 'Acumulado', 'Liberado há', 'Observação', ''],
+    sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Em separação há', 'Observação', ''],
+    sep_com: ['Pedido', 'Cliente', 'Volumes', 'Lib. comercial', 'Etiquetas impressas', 'Separando há', 'Separador', 'Observação', ''],
+    nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', ''],
+    nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Finalizado há', 'NF no ERP', 'Observação', ''],
+    cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Observação', ''],
   };
   const DICA = {
-    sem_lib: 'Integrados no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail de liberação do comercial: cobre o comercial ou anote o motivo.',
+    sem_lib: 'Integrados no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail de liberação do comercial: cobre o comercial e anote na observação.',
     emitir: 'Integrados com a liberação do comercial, prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS. Os já emitidos (Emiti) ficam no fim.',
     sep_sem: 'Em separação no WMS e ninguém deu entrada na separação ainda (sem separador no apontamento): veja quem vai separar e aponte no WMS.',
     sep_com: 'Em separação com o separador apontado, do que está há mais tempo separando para o mais recente.',
@@ -167,18 +167,21 @@
     const d = dadosAbas; const pode = d.pode_mandar; const cap = d.capacidade;
     const cor = cap == null ? '' : pode <= 0 ? 'ruim' : pode < cap * 0.25 ? 'medio' : 'bom';
     const foco = document.activeElement?.id;
-    const motivoSel = (l) => {
-      const ms = d.motivos[abaAtual] || [];
-      const opcoes = [...ms, ...(l.motivo && !ms.includes(l.motivo) ? [l.motivo] : [])];
-      return `<select class="mxa-motivo" data-mxa-motivo="${esc(l.chave)}" title="${esc(l.motivo ? `${l.motivo} — ${l.motivo_por || ''} ${dh(l.motivo_em)}` : 'Escolha o motivo')}">
-        <option value="">${l.motivo ? '— tirar o motivo —' : 'Motivo…'}</option>${opcoes.map((m) => `<option ${m === l.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('')}<option value="__outro">Outro…</option></select>`;
-    };
     // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
     // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente.
     const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}`;
     const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${relibEmail(l)}${reint(l.integracoes)}`;
-    const obs = (l) => (l.obs ? `<span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span>` : '');
+    // Observação: clicar edita (quem edita registros); embaixo, a data, a hora e quem gravou (vermelha se parada há OBS_VELHA dias);
+    // 🕘 N abre o histórico.
+    const obs = (l) => {
+      const dias = l.obs_em ? Math.floor((Date.now() - new Date(String(l.obs_em).replace(' ', 'T')).getTime()) / 86400000) : null;
+      const velha = dias != null && dias >= OBS_VELHA;
+      return `<div class="mxa-obsc${podeEditar() ? ' editavel' : ''}" data-mxa-obs="${esc(l.pedido)}" title="${podeEditar() ? 'Clique para editar a observação' : esc(l.obs || '')}">
+        ${l.obs ? `<span class="mxa-obs-t"><span class="mxa-obs" title="${esc(l.obs)}">📝 ${esc(l.obs)}</span><small class="${velha ? 'mx-txt-ruim' : ''}">${esc(dh(l.obs_em))}${l.obs_por ? ` · ${esc(curto(l.obs_por))}` : ''}${velha ? ` · há ${dias} dias` : ''}</small></span>`
+          : podeEditar() ? '<span class="mxa-obs-add">+ anotar observação</span>' : ''}
+        ${l.obs_qtd ? `<button class="mxa-hist" data-mxa-hist="${esc(l.pedido)}" title="Histórico da observação">🕘 ${l.obs_qtd}</button>` : ''}</div>`;
+    };
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>`;
     const resolver = (l) => `<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar)">✓ Resolvido</button>`;
     const vols = (l) => (l.volumes ? num(l.volumes) : '—');
@@ -192,33 +195,33 @@
       const ultimoCabe = livres.map((l) => !!l.cabe).lastIndexOf(true);
       corpo = livres.map((l, i) => `<tr class="${l.cabe ? '' : 'mxa-nao-cabe'}">
           <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''}></td><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
-          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td>
+          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
           <td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}" title="Registra que as etiquetas foram emitidas no WMS">Emiti</button></td></tr>
-          ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="9">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
-        + (bloq.length ? `<tr class="mxa-sep"><td colspan="9">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `<tr class="mxa-bloq">
+          ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="8">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
+        + (bloq.length ? `<tr class="mxa-sep"><td colspan="8">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `<tr class="mxa-bloq">
           <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
-          <td><span class="mxa-obs">⚠ ${esc(l.bloqueio)}</span></td><td>${motivoSel(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '')
-        + (emitidos.length ? `<tr class="mxa-sep"><td colspan="9">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `<tr class="mxa-bloq">
+          <td><span class="mxa-bloq-tag">⚠ bloqueado</span>${obs(l)}</td><td><button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></td></tr>`).join('') : '')
+        + (emitidos.length ? `<tr class="mxa-sep"><td colspan="8">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `<tr class="mxa-bloq">
           <td></td><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td></td><td>${parado(l)}</td>
-          <td>${obs(l)}</td><td>${motivoSel(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
+          <td>${obs(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
     } else if (abaAtual === 'sem_lib') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${parado(l)}</td>
-        <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_sem') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${libCel(l)}</td><td>${etqCel(l)}</td><td>${parado(l)}</td>
-        <td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_com') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${libCel(l)}</td><td>${etqCel(l)}</td><td>${parado(l)}</td>
-        <td title="${esc(l.separador || '')}">👤 ${esc(curto(l.separador) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td title="${esc(l.separador || '')}">👤 ${esc(curto(l.separador) || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_conferiu') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
-        <td>${esc(curto(l.separador) || '—')}</td><td>${esc(curto(l.conferente) || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td>${esc(curto(l.separador) || '—')}</td><td>${esc(curto(l.conferente) || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'nao_faturou') {
       corpo = d.linhas.map((l) => `<tr class="${l.vermelho ? 'mxa-verm' : ''}"><td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td>${esc(l.etapa)}</td><td>${parado(l)}</td>
-        <td>${esc(l.nf || '—')}</td><td>${obs(l)}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td>${esc(l.nf || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else {
       corpo = d.linhas.map((l) => `<tr class="${l.alerta ? 'mxa-canc-alerta' : 'mxa-canc'}"><td>${ped(l)}${l.alerta ? '<br><span class="mxa-alerta-canc" title="O pedido foi cancelado no ERP (ESTATUS_PEDIDO C), mas está integrado no WMS e não foi cancelado lá">⚠ Cancelado no ERP e ainda ativo no WMS: cancelar no WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td><b class="mx-txt-ruim">${esc(l.onde)}</b></td><td>${esc(l.status_wms || '—')}</td>
-        <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${motivoSel(l)}</td><td>${resolver(l)}</td></tr>`).join('');
+        <td>${l.emitido ? `${esc(l.emitido.usuario_nome || '')} <small>${dh(l.emitido.em)}</small>` : '—'}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     }
     const aba = d.abas.find((a) => a.id === abaAtual) || d.abas[0];
     const marcadosVol = d.linhas.filter((l) => marcados.has(String(l.pedido))).reduce((t, l) => t + (l.volumes || 0), 0);
@@ -233,7 +236,7 @@
         <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="Exportar para o Excel">⬇ Excel</button>
           <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">Só esta aba</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
         <button class="btn btn-secundario mx-btn" id="mxaPdf" title="Abre a aba pronta para imprimir ou salvar em PDF">📄 PDF</button>
-        ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Motivos prontos e limites de cada aba">⚙ Motivos e limites</button>' : ''}
+        ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Limite de horas de cada aba para o pedido ficar vermelho">⚙ Limites</button>' : ''}
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
       <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h` : ''}">
@@ -278,13 +281,10 @@
     cont.querySelectorAll('[data-mxa-resolver]').forEach((b) => b.addEventListener('click', async () => {
       try { await post('/pendencia', { chave: b.dataset.mxaResolver, resolver: true }); await carregar(); } catch (e) { erro(e); }
     }));
-    cont.querySelectorAll('[data-mxa-motivo]').forEach((s) => s.addEventListener('change', async () => {
-      let motivo = s.value;
-      if (motivo === '__outro') { motivo = await pedirTexto('Qual o motivo?', { titulo: 'Motivo', textoOk: 'Salvar' }); if (motivo === null) { desenharAbas(); return; } }
-      try { await post('/pendencia', { chave: s.dataset.mxaMotivo, motivo }); await carregar(); } catch (e) { erro(e); }
-    }));
+    cont.querySelectorAll('[data-mxa-hist]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); mostrarHistorico(b.dataset.mxaHist, b).catch(erro); }));
+    cont.querySelectorAll('.mxa-obsc.editavel').forEach((c) => c.addEventListener('click', (e) => { if (e.target.closest('[data-mxa-hist]') || c.querySelector('.mxa-editor')) return; editarObsLinha(c, d.linhas.find((l) => String(l.pedido) === c.dataset.mxaObs)).catch(erro); }));
     $('mxaCopiar')?.addEventListener('click', async () => {
-      const texto = [`Pedidos finalizados no WMS e ainda sem nota fiscal (${dh(d.agora)}):`, ...d.linhas.map((l) => `- ${l.pedido} · ${l.cliente_completo || l.cliente || ''} · ${l.volumes ? `${l.volumes} vol. · ` : ''}${l.etapa.toLowerCase()} há ${tempo(l.horas)}${l.motivo ? ` · ${l.motivo}` : ''}`)].join('\n');
+      const texto = [`Pedidos finalizados no WMS e ainda sem nota fiscal (${dh(d.agora)}):`, ...d.linhas.map((l) => `- ${l.pedido} · ${l.cliente_completo || l.cliente || ''} · ${l.volumes ? `${l.volumes} vol. · ` : ''}${l.etapa.toLowerCase()} há ${tempo(l.horas)}${l.obs ? ` · ${l.obs}` : ''}`)].join('\n');
       try { await navigator.clipboard.writeText(texto); } catch (e) {
         const ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       }
@@ -293,17 +293,71 @@
     });
   }
 
+  // ---------- Observação do pedido: edição na linha e histórico (a mesma da tela Pedidos e da ficha) ----------
+  const OBS_VELHA = 3; // dias: a data da observação fica vermelha
+  let frasesObs = null;
+  const frases = async () => { if (!frasesObs) { const r = await apiFetch('/api/pedidos/frases'); frasesObs = (await r.json().catch(() => ({}))).frases || []; } return frasesObs; };
+  async function salvarObs(pedido, texto) {
+    const r = await apiFetch(`/api/pedidos/observacao/${encodeURIComponent(pedido)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro ao salvar a observação.');
+    return j;
+  }
+  // Caixinha de edição dentro do elemento (linha da aba ou ficha). depois(): o que fazer ao salvar (recarregar).
+  async function editorObs(alvo, pedido, valor, depois) {
+    const lista = await frases().catch(() => []);
+    alvo.innerHTML = `<div class="mxa-editor"><textarea maxlength="500" rows="2" placeholder="Ex.: agendado para 17/12">${esc(valor || '')}</textarea>
+      ${lista.length ? `<div class="mxa-chips">${lista.map((t) => `<button type="button" data-frase="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+      <div class="mxa-ed-pe"><span>Enter salva · Esc cancela${valor ? ' · <a href="#" data-apagar>apagar</a>' : ''}</span><span><button type="button" class="mxa-btn" data-cancelar>Cancelar</button> <button type="button" class="mxa-btn prim" data-salvar>Salvar</button></span></div></div>`;
+    const ta = alvo.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    const fechar = () => depois(false);
+    const gravar = async (t) => { try { await salvarObs(pedido, t); depois(true); } catch (e) { erro(e); } };
+    alvo.querySelectorAll('[data-frase]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ta.value = ta.value.trim() ? `${ta.value.trim()} · ${b.dataset.frase}` : b.dataset.frase; ta.focus(); }));
+    alvo.querySelector('[data-cancelar]').addEventListener('click', (e) => { e.stopPropagation(); fechar(); });
+    alvo.querySelector('[data-salvar]').addEventListener('click', (e) => { e.stopPropagation(); gravar(ta.value); });
+    alvo.querySelector('[data-apagar]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); gravar(''); });
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(); }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); gravar(ta.value); }
+    });
+    alvo.querySelector('.mxa-editor').addEventListener('click', (e) => e.stopPropagation());
+  }
+  async function editarObsLinha(celula, l) {
+    if (!l) return;
+    await editorObs(celula, l.pedido, l.obs, (salvou) => { if (salvou) carregar().catch(erro); else desenharAbas(); });
+  }
+  async function historicoObs(pedido) {
+    const r = await apiFetch(`/api/pedidos/observacao/${encodeURIComponent(pedido)}/historico`);
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro ao ler o histórico.');
+    return j.historico || [];
+  }
+  const itensHist = (h) => {
+    const atual = h.findIndex((x) => x.origem === 'observacao');
+    return h.map((x, i) => `<div class="mxa-hit${i === atual && x.texto ? ' atual' : ''}${x.texto ? '' : ' removida'}">${x.texto ? esc(x.texto) : 'observação removida'}
+      <small>${esc(dh(x.em))}${x.usuario_nome ? ` · ${esc(x.usuario_nome)}` : ''}${i === atual && x.texto ? ' (atual)' : ''}${x.origem === 'motivo' ? ' · era o motivo da Mesa' : ''}</small></div>`).join('') || '<small>Sem histórico.</small>';
+  };
+  async function mostrarHistorico(pedido, botao) {
+    document.getElementById('mxaHistPop')?.remove();
+    const h = await historicoObs(pedido);
+    const pop = document.createElement('div'); pop.id = 'mxaHistPop'; pop.className = 'mxa-hist-pop';
+    pop.innerHTML = `<div class="mxa-hist-cab"><b>Histórico da observação · pedido ${esc(pedido)}</b><span data-fechar>✕</span></div>${itensHist(h)}`;
+    document.body.appendChild(pop);
+    const r = (botao.closest('.mxa-obsc') || botao).getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+    pop.style.top = `${Math.min(window.innerHeight - pop.offsetHeight - 8, r.bottom + 6)}px`;
+    const sair = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !pop.contains(e.target) || e.target.closest('[data-fechar]')) { pop.remove(); document.removeEventListener('click', sair, true); document.removeEventListener('keydown', sair); } };
+    setTimeout(() => { document.addEventListener('click', sair, true); document.addEventListener('keydown', sair); }, 0);
+  }
+
   // ---------- Exportar (Excel e PDF) ----------
   // Colunas de cada aba: [título, valor no PDF, valor no Excel (opcional; senão o do PDF)].
   const libTxt = (l) => [l.liberacoes > 1 ? `${l.liberacoes}ª lib. e-mail` : '', (l.integracoes || []).length > 1 ? `${l.integracoes.length}ª lib. WMS` : ''].filter(Boolean).join(' · ');
   const emit = (l) => (l.emitido ? `${l.emitido.usuario_nome || ''} ${dh(l.emitido.em)}`.trim() : '');
-  const motivo = (l) => (l.motivo ? `${l.motivo}${l.motivo_por ? ` (${l.motivo_por})` : ''}` : '');
   const horasN = (l) => (l.horas == null ? null : Math.round(l.horas * 10) / 10);
   const COLS_EXP = (aba) => {
     const base = [['Pedido', (l) => l.pedido], ['Cliente', (l) => l.cliente_completo || l.cliente || ''], ['Nome curto', (l) => l.nome_curto || ''], ['Volumes', (l) => l.volumes ?? '', (l) => l.volumes ?? null]];
     const tempoCol = (t) => [t, (l) => tempo(l.horas), horasN];
     const libEtq = [['Liberação comercial', (l) => dh(l.lib_comercial).replace('—', '')], ['Etiquetas impressas em', (l) => dh(l.etq_em).replace('—', '')], ['Impressas por', (l) => l.etq_por || '']];
-    const fim = [['Observação', (l) => l.obs || ''], ['Motivo', motivo], ['2ª liberação', libTxt]];
+    const fim = [['Observação', (l) => l.obs || ''], ['Observação em', (l) => (l.obs ? `${dh(l.obs_em).replace('—', '')}${l.obs_por ? ` · ${l.obs_por}` : ''}`.trim() : '')], ['2ª liberação', libTxt]];
     const x = {
       sem_lib: [tempoCol('No WMS há'), ['Situação no WMS', (l) => l.status_wms || ''], ['Fora do WMS', (l) => (l.no_wms ? '' : 'Sim')]],
       emitir: [tempoCol('Liberado há'), ['Acumulado', (l) => l.acumulado ?? '', (l) => l.acumulado ?? null], ['Cabe', (l) => (l.emitido ? 'Já emitido' : l.bloqueio ? `Bloqueado: ${l.bloqueio}` : l.cabe ? 'Sim' : 'Não')], ['Emitido por', emit]],
@@ -363,15 +417,15 @@
       m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-cfg-fechar]')) m.classList.add('oculto'); });
     }
     m.classList.remove('oculto');
-    $('mxaCfgCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Motivos e limites</h3><span style="cursor:pointer; font-size:18px;" data-cfg-fechar>✕</span></div>
-      <p style="font-size:12.5px; color:var(--texto-fraco); margin:6px 0 10px;">Em cada aba: os motivos prontos (um por linha) e o limite em horas para o pedido ficar vermelho (0 = não fica).</p>
+    $('mxaCfgCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Limites</h3><span style="cursor:pointer; font-size:18px;" data-cfg-fechar>✕</span></div>
+      <p style="font-size:12.5px; color:var(--texto-fraco); margin:6px 0 10px;">Em cada aba, o limite em horas para o pedido ficar vermelho (0 = não fica). As anotações ficam na observação do pedido (frases prontas na janela da observação).</p>
       ${d.abas.map((a) => `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; align-items:center;"><b style="font-size:13.5px;">${esc(a.nome)}</b>
           ${a.id === 'cancelados' ? '' : `<label style="font-size:12.5px;">vermelho depois de <input type="number" min="0" max="720" step="0.5" data-cfg-lim="${a.id}" value="${esc(d.limites[a.id])}" style="width:70px;"> h</label>`}</div>
-          <textarea rows="4" data-cfg-mot="${a.id}" style="width:100%; margin-top:4px;">${esc((d.motivos[a.id] || []).join('\n'))}</textarea></div>`).join('')}
+          </div>`).join('')}
       <div style="display:flex; gap:8px; justify-content:flex-end;"><button class="btn btn-secundario" data-cfg-fechar style="width:auto;">Cancelar</button><button class="btn btn-primario" id="cfgSalvar" style="width:auto;">Salvar</button></div>`;
     $('cfgSalvar').addEventListener('click', async () => {
       const motivos = {}; const limites = {};
-      m.querySelectorAll('[data-cfg-mot]').forEach((t) => { motivos[t.dataset.cfgMot] = t.value.split('\n'); });
+      Object.assign(motivos, d.motivos || {});
       m.querySelectorAll('[data-cfg-lim]').forEach((t) => { limites[t.dataset.cfgLim] = t.value || 0; });
       try { await api('/abas/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivos, limites }) }); m.classList.add('oculto'); await carregar(); } catch (e) { erro(e); }
     });
@@ -520,13 +574,18 @@
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
         ${p.id && p.nf ? `<button id="mxNota">Abrir a nota</button>` : ''}</div>
       <ol class="mx-linha">${passos.map(([nome, quando, extra, html], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}${html || ''}</li>`).join('')}</ol>
-      ${p.obs ? `<p style="font-size:13px;">📝 <b>Observação:</b> ${esc(p.obs)} <small style="color:var(--texto-fraco);">(${esc(p.obs_por || '')})</small></p>` : ''}
+      <h4 style="margin:14px 0 6px;">📝 Observação</h4>
+      <div class="mx-obs-ficha" id="mxObsFicha">${p.obs ? `<div class="mx-obs-atual"><span><b>${esc(p.obs)}</b><small>${esc(dh(p.obs_em))}${p.obs_por ? ` · ${esc(p.obs_por)}` : ''}</small></span>` : `<div class="mx-obs-atual"><span class="mxa-obs-add">Sem observação.</span>`}
+        ${podeEditar() ? '<button class="mxa-btn" id="mxObsEditar">✏ Editar</button>' : ''}</div></div>
+      ${p.obs_qtd ? '<div id="mxObsHist" class="mx-obs-hist"><small>carregando o histórico…</small></div>' : ''}
       <h4 style="margin:14px 0 6px;">Tratativas</h4>
       ${f.tratativas.length ? f.tratativas.map((t) => `<div class="mx-trat"><div><b>${esc(t.nome)}</b> · ${t.status === 'resolvida' ? `<span class="mx-txt-bom">resolvida por ${esc(t.resolvido_por || '')} ${esc(dh(t.resolvido_em))}</span>` : `<span class="mx-txt-ruim">aberta</span>${t.responsavel_nome ? ` · 👤 ${esc(t.responsavel_nome)}` : ''}`}
           ${t.status === 'resolvida' ? `<button data-mx-t="reabrir" data-chave="${esc(t.chave)}">Reabrir</button>` : `<button data-mx-t="comentar" data-chave="${esc(t.chave)}">💬</button>`}</div>
           ${(t.comentarios || []).map((c) => `<div class="mx-com">${esc(dh(c.em))} · <b>${esc(c.por)}</b>: ${esc(c.texto)}</div>`).join('')}</div>`).join('')
         : '<p style="font-size:13px; color:var(--texto-fraco);">Nenhuma tratativa para este pedido.</p>'}`;
     const reabrir = () => abrirFicha(pedido).catch(erro);
+    $('mxObsEditar')?.addEventListener('click', () => editorObs($('mxObsFicha'), pedido, p.obs, (salvou) => { abrirFicha(pedido, { lida: true }).catch(erro); if (salvou && modo === 'abas') carregar().catch(() => {}); }).catch(erro));
+    if (p.obs_qtd) historicoObs(pedido).then((h) => { if ($('mxObsHist') && fichaAtual === String(pedido)) $('mxObsHist').innerHTML = `<b style="font-size:13px;">Histórico</b>${itensHist(h)}`; }).catch(() => {});
     // Conferência em aberto: lê agora no WMS e redesenha a ficha (se ela ainda estiver aberta neste pedido).
     if (lendo) {
       post(`/pedido/${encodeURIComponent(pedido)}/conferencia`, {}).catch(() => null).then(() => {

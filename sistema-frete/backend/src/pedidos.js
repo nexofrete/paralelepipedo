@@ -72,8 +72,11 @@ async function dadosWms(pedidosLista) {
 async function observacoes(numeros) {
   const ids = [...new Set((numeros || []).filter(Boolean).map(String))];
   if (!ids.length) return new Map();
-  const { rows } = await pool.query(`SELECT numero_pedido, texto, usuario_nome, to_char(atualizado_em, 'YYYY-MM-DD HH24:MI') AS atualizado_em
-    FROM pedidos_observacoes WHERE numero_pedido = ANY($1::text[])`, [ids]).catch(() => ({ rows: [] }));
+  // A observação atual e quantas anotações o pedido já teve (histórico, com as removidas e os motivos antigos da Mesa).
+  const { rows } = await pool.query(`SELECT COALESCE(o.numero_pedido, h.numero_pedido) AS numero_pedido, o.texto, o.usuario_nome,
+      to_char(o.atualizado_em, 'YYYY-MM-DD HH24:MI') AS atualizado_em, COALESCE(h.n, 0) AS qtd
+    FROM (SELECT * FROM pedidos_observacoes WHERE numero_pedido = ANY($1::text[])) o
+    FULL JOIN (SELECT numero_pedido, count(*)::int AS n FROM pedidos_observacoes_hist WHERE numero_pedido = ANY($1::text[]) GROUP BY 1) h ON h.numero_pedido = o.numero_pedido`, [ids]).catch(() => ({ rows: [] }));
   return new Map(rows.map((r) => [r.numero_pedido, r]));
 }
 // Grava (ou apaga, com texto vazio) a observação de um pedido.
@@ -81,10 +84,21 @@ async function salvarObservacao(numero, texto, usuario) {
   const n = String(numero || '').trim();
   if (!/^[\w.\-/]{1,50}$/.test(n)) throw Object.assign(new Error('Pedido inválido.'), { status: 400 });
   const t = String(texto || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  const { rows: [atual] } = await pool.query('SELECT texto FROM pedidos_observacoes WHERE numero_pedido = $1', [n]);
+  // Histórico: só quando muda (a remoção também fica registrada, com texto vazio).
+  if ((atual?.texto || '') !== t) {
+    await pool.query('INSERT INTO pedidos_observacoes_hist (numero_pedido, texto, usuario_nome) VALUES ($1, $2, $3)', [n, t || null, usuario?.nome || null]);
+  }
   if (!t) { await pool.query('DELETE FROM pedidos_observacoes WHERE numero_pedido = $1', [n]); return { numero_pedido: n, texto: null }; }
   await pool.query(`INSERT INTO pedidos_observacoes (numero_pedido, texto, usuario_nome, atualizado_em) VALUES ($1, $2, $3, NOW())
     ON CONFLICT (numero_pedido) DO UPDATE SET texto = EXCLUDED.texto, usuario_nome = EXCLUDED.usuario_nome, atualizado_em = NOW()`, [n, t, usuario?.nome || null]);
-  return { numero_pedido: n, texto: t };
+  return { numero_pedido: n, texto: t, usuario_nome: usuario?.nome || null };
+}
+// Histórico da observação de um pedido, do mais novo para o mais antigo.
+async function historicoObservacao(numero) {
+  const { rows } = await pool.query(`SELECT texto, usuario_nome, to_char(em, 'YYYY-MM-DD HH24:MI') AS em, origem
+    FROM pedidos_observacoes_hist WHERE numero_pedido = $1 ORDER BY em DESC, id DESC LIMIT 200`, [String(numero || '')]);
+  return { pedido: String(numero || ''), historico: rows };
 }
 
 // Filtro da tela Pedidos pelo status e tipo do pedido no ERP (padrão: status A, tipo P = liberados pelo comercial).
@@ -192,7 +206,7 @@ async function pedidos(req, q = {}) {
       liberado_em: w.liberacao || r.liberado_em || null, expedicao: w.expedicao || r.expedicao || null, tem_wms: !!w.numero_pedido,
       separador: w.separador || null, exp_wms: w.expedicao_numero || null,
       conferente: w.conferente || null, conf_inicio: w.conferencia_inicio || null, conf_fim: w.conferencia_fim || null,
-      obs: obs.get(String(r.pedido))?.texto || null, obs_por: obs.get(String(r.pedido))?.usuario_nome || null, obs_em: obs.get(String(r.pedido))?.atualizado_em || null,
+      obs: obs.get(String(r.pedido))?.texto || null, obs_por: obs.get(String(r.pedido))?.usuario_nome || null, obs_em: obs.get(String(r.pedido))?.atualizado_em || null, obs_qtd: obs.get(String(r.pedido))?.qtd || 0,
       lib_comercial: libs.get(String(r.pedido))?.liberado_em || null, lib_comercial_origem: libs.get(String(r.pedido))?.origem || null,
       lib_comercial_de: libs.get(String(r.pedido))?.email_de || libs.get(String(r.pedido))?.usuario_nome || null,
       // Liberações comerciais (e-mails): quantas e a última (pedido liberado de novo = "2ª liberação").
@@ -277,4 +291,4 @@ async function prenotas(req, q = {}) {
   };
 }
 
-module.exports = { obsProntas, salvarObsProntas, config, salvarConfig, passaFiltro, salvarObservacao, situacaoPedido, situacaoPrenota, pedidos, prenotas, SITUACOES_PEDIDO, DIAS_PARADA };
+module.exports = { historicoObservacao, obsProntas, salvarObsProntas, config, salvarConfig, passaFiltro, salvarObservacao, situacaoPedido, situacaoPrenota, pedidos, prenotas, SITUACOES_PEDIDO, DIAS_PARADA };

@@ -4084,3 +4084,25 @@ ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_conferidas INTEGER;
 ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_pendentes INTEGER;
 ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS etq_pendentes_lista JSONB;
 ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS conf_lida_em TIMESTAMP;
+-- Histórico da observação dos pedidos: cada salvamento (e a remoção, texto NULL) com data, hora e quem gravou. Nada é apagado.
+CREATE TABLE IF NOT EXISTS pedidos_observacoes_hist (
+    id            SERIAL PRIMARY KEY,
+    numero_pedido VARCHAR(50) NOT NULL,
+    texto         VARCHAR(500),
+    usuario_nome  VARCHAR(150),
+    em            TIMESTAMP NOT NULL DEFAULT NOW(),
+    origem        VARCHAR(20) NOT NULL DEFAULT 'observacao'   -- 'observacao' | 'motivo' (motivo antigo da Mesa)
+);
+CREATE INDEX IF NOT EXISTS idx_pedidos_obs_hist ON pedidos_observacoes_hist (numero_pedido, em DESC);
+-- A observação atual entra no histórico uma vez (pedidos que ainda não têm histórico).
+INSERT INTO pedidos_observacoes_hist (numero_pedido, texto, usuario_nome, em, origem)
+  SELECT o.numero_pedido, o.texto, o.usuario_nome, o.atualizado_em, 'observacao' FROM pedidos_observacoes o
+   WHERE NOT EXISTS (SELECT 1 FROM pedidos_observacoes_hist h WHERE h.numero_pedido = o.numero_pedido);
+-- A coluna Motivo saiu da Mesa: os motivos gravados vão para o histórico da observação (uma vez).
+ALTER TABLE mesa_pendencias ADD COLUMN IF NOT EXISTS motivo_no_hist BOOLEAN NOT NULL DEFAULT FALSE;
+INSERT INTO pedidos_observacoes_hist (numero_pedido, texto, usuario_nome, em, origem)
+  SELECT numero_pedido, LEFT('Motivo (' || CASE aba WHEN 'sem_lib' THEN 'sem e-mail do comercial' WHEN 'emitir' THEN 'liberados pelo comercial'
+      WHEN 'sep_sem' THEN 'separação sem separador' WHEN 'sep_com' THEN 'separação com separador' WHEN 'nao_conferiu' THEN 'conferência'
+      WHEN 'nao_faturou' THEN 'aguardando nota' WHEN 'cancelados' THEN 'cancelados' ELSE aba END || '): ' || motivo, 500), motivo_por, COALESCE(motivo_em, NOW()), 'motivo'
+    FROM mesa_pendencias WHERE motivo IS NOT NULL AND NOT motivo_no_hist;
+UPDATE mesa_pendencias SET motivo_no_hist = TRUE WHERE motivo IS NOT NULL AND NOT motivo_no_hist;

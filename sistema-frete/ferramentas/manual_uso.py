@@ -788,7 +788,7 @@ def parte_uso(g):
         'de pedidos e quantos estão atrasados (vermelho):'))
     s += lista([
         '<b>1 · Integrados sem e-mail do comercial</b>: pedidos no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail '
-        'de liberação do comercial, pelo tempo no WMS: cobrar o comercial ou anotar o motivo.',
+        'de liberação do comercial, pelo tempo no WMS: cobrar o comercial e anotar na observação.',
         '<b>2 · Integrados liberados pelo comercial</b>: prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais '
         'antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
         'esses pedidos e <b>Emiti os selecionados</b> (ou o Emiti da linha) registra quem emitiu e quando; os emitidos vão para o fim, em '
@@ -803,18 +803,23 @@ def parte_uso(g):
         '<b>5 · Em conferência</b>: em conferência no WMS e os separados que ainda não começaram a conferência, com o separador e o '
         'conferente.',
         '<b>6 · Finalizados (aguardando nota)</b>: finalizados (conferidos) no WMS e ainda sem nota fiscal, ou com a NF no ERP e sem o XML. '
-        '<b>Copiar lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e o motivo, para o e-mail ou o WhatsApp do setor.',
+        '<b>Copiar lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e a observação, para o e-mail ou o WhatsApp do setor.',
         '<b>7 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
         'as etiquetas e a separação.',
         'O cliente aparece pelo nome completo (NM_CLIENTE da Timeline); quando o nome curto (NM_CURTO) é diferente — às vezes ele é o '
         'grupo ou a rede do cliente —, ele aparece embaixo, menor.',
-        'Em todas as abas: <b>Motivo</b> com frases prontas por aba (ou Outro, digitado), visível para todos; <b>Resolvido</b> tira o '
-        'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Motivos e limites</b> '
-        '(quem edita registros) muda as frases de cada aba e o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
+        'Em todas as abas, a coluna <b>Observação</b> (a mesma da tela Pedidos e da ficha) é editável ali mesmo por quem edita registros: '
+        'clique nela (ou em "+ anotar observação"), escreva ou toque numa frase pronta e tecle Enter (Esc cancela; "apagar" remove). Embaixo '
+        'do texto aparecem a data, a hora e quem gravou; parada há 3 dias ou mais, essa linha fica vermelha. O selo <b>N</b> (relógio) diz '
+        'quantas anotações o pedido já teve e, clicado, abre o <b>histórico</b> com data, hora e usuário de cada uma, do mais novo para o '
+        'mais antigo; nada é apagado (a remoção também fica registrada). A antiga coluna <b>Motivo</b> saiu: os motivos que já estavam '
+        'gravados entraram no histórico da observação ("era o motivo da Mesa"). <b>Resolvido</b> tira o '
+        'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Limites</b> '
+        '(quem edita registros) muda o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
         'sem separador 2 h, com separador 4 h, em conferência 4 h, finalizados 8 h).',
         '<b>Excel</b> (no alto): <b>Só esta aba</b> ou <b>Todas as abas</b> (uma planilha por aba), com os filtros da tela (busca e Só 2a '
         'liberação): pedido, cliente, nome curto, volumes, o tempo em horas, as colunas da aba (situação no WMS, separador, conferente, quem '
-        'emitiu, se cabe, NF no ERP, alerta de cancelado), observação, motivo (e quem anotou) e a 2a liberação. <b>PDF</b>: a aba aberta, em '
+        'emitiu, se cabe, NF no ERP, alerta de cancelado), observação, quando e quem a gravou e a 2a liberação. <b>PDF</b>: a aba aberta, em '
         'folha deitada, pronta para imprimir ou "Salvar como PDF", com a data, os filtros e o pode mandar no topo; atrasados em vermelho e '
         'os cancelados ainda ativos no WMS destacados. Para mandar à equipe.',
         '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
@@ -848,7 +853,8 @@ def parte_uso(g):
         '<b>Ficha do pedido</b> (clique no cartão, no número na fila ou digite o número no alto e Enter): a linha do tempo (liberação '
         'comercial, liberação no ERP, integração no WMS, início da separação (quando o WMS ainda não deu o início, vale a data da impressão das etiquetas) com a data e o usuário que imprimiu as etiquetas e a quantidade delas, fim da separação com o separador, início e fim da conferência com o '
         'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão; com mais de uma liberação comercial, cada uma aparece: 1a, 2a...), a observação, as tratativas com os '
-        'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
+        'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo. A seção <b>Observação</b> da ficha mostra a atual com a data e '
+        'quem gravou, o botão <b>Editar</b> e o histórico completo.',
         'Com a conferência em aberto, o passo <b>Início da conferência</b> ganha um quadro com o <b>Box</b> (doca) da expedição, as etiquetas '
         'conferidas e pendentes, a % conferida (com uma barra) e quais etiquetas faltam conferir, com a referência do produto e a descrição. '
         'Tudo é lido na hora da OS da expedição no WMS e do Visualizar Etiquetas (no máximo uma vez por minuto por pedido; enquanto lê, aparece '

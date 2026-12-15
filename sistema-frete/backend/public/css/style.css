@@ -1904,7 +1904,7 @@ html[data-modulos="embarcador"] [data-modulo="transportadora"] { display: none !
 .vg-auto .btn { width: auto; padding: 3px 9px; font-size: 13px; line-height: 1.2; }
 .vg-busca input { width: 100%; }
 .vg-busca-res { position: absolute; right: 0; top: calc(100% + 6px); width: min(860px, 92vw); max-height: 70vh; overflow-y: auto; z-index: 60;
-  background: var(--fundo-card, #fff); border: 1px solid var(--borda, #e5e7eb); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); }
+  background: var(--bg-card); border: 1px solid var(--borda, #e5e7eb); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); }
 .vg-busca-item { display: grid; grid-template-columns: 110px minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; padding: 10px 14px;
   border-bottom: 1px solid var(--borda, #eef0f3); font-size: 13px; cursor: pointer; align-items: start; }
 .vg-busca-item:hover { background: var(--fundo-hover, rgba(37, 99, 235, .06)); }
@@ -2612,3 +2612,32 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mx-conf-pend { margin-top: 4px; }
 .mx-conf-pend div { padding: 2px 0; }
 .mx-conf .mx-conf-fonte { display: block; margin-top: 4px; color: var(--texto-fraco); font-size: 11px; }
+/* Mesa: observação editável na linha, com data/usuário e histórico */
+.mxa-obsc { display: flex; align-items: flex-start; gap: 6px; min-width: 170px; max-width: 300px; border: 1px dashed transparent; border-radius: 6px; padding: 2px 4px; margin: -2px -4px; }
+.mxa-obsc.editavel { cursor: pointer; }
+.mxa-obsc.editavel:hover { border-color: var(--borda); background: rgba(127, 127, 127, .06); }
+.mxa-obs-t { display: flex; flex-direction: column; min-width: 0; }
+.mxa-obs-t .mxa-obs { max-width: 230px; font-weight: 600; }
+.mxa-obs-t small { font-size: 10.5px; color: var(--texto-fraco); white-space: nowrap; }
+.mxa-obs-t small.mx-txt-ruim { color: var(--vermelho, #dc2626); }
+.mxa-obs-add { color: var(--texto-fraco); font-size: 11.5px; font-style: italic; }
+.mxa-hist { margin-left: auto; border: 1px solid var(--borda); background: var(--bg-card); color: var(--texto); border-radius: 9px; font-size: 10.5px; font-weight: 700; padding: 0 6px; line-height: 16px; cursor: pointer; white-space: nowrap; }
+.mxa-bloq-tag { display: block; font-size: 11px; color: #92400e; font-weight: 600; }
+.mxa-editor { width: 300px; border: 2px solid var(--azul, #2563eb); border-radius: 8px; padding: 6px; background: var(--bg-card); box-shadow: 0 6px 18px rgba(37, 99, 235, .18); cursor: default; }
+.mxa-editor textarea { width: 100%; font: inherit; font-size: 12.5px; resize: vertical; }
+.mxa-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; }
+.mxa-chips button { border: 1px solid var(--borda); background: transparent; color: var(--texto); border-radius: 12px; font-size: 10.5px; padding: 1px 7px; cursor: pointer; }
+.mxa-ed-pe { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px; color: var(--texto-fraco); }
+.mxa-btn.prim { background: var(--azul, #2563eb); color: #fff; border-color: var(--azul, #2563eb); }
+.mxa-hist-pop { position: fixed; z-index: 3000; width: 380px; max-height: 60vh; overflow-y: auto; background: var(--bg-card); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 10px 12px; font-size: 12.5px; }
+.mxa-hist-cab { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.mxa-hist-cab span { cursor: pointer; }
+.mxa-hit { border-left: 3px solid var(--borda); padding: 3px 0 5px 8px; margin-bottom: 4px; }
+.mxa-hit.atual { border-color: var(--azul, #2563eb); }
+.mxa-hit.removida { font-style: italic; color: var(--texto-fraco); }
+.mxa-hit small { display: block; color: var(--texto-fraco); font-size: 11px; font-style: normal; }
+.mx-obs-atual { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 13px; }
+.mx-obs-atual small { display: block; font-size: 11px; color: var(--texto-fraco); }
+.mx-obs-hist { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; }
+.mxa-tab tr.mxa-nao-cabe td:has(.mxa-editor) { opacity: 1; }
+.mx-obs-hist { font-size: 12.5px; }

@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Mesa de operação: dá para ordenar as abas clicando no título da coluna (pedido, cliente, volumes, tempo, datas, observação...): crescente, decrescente e volta à ordem da aba. A ordem fica lembrada e vale também para o Excel e o PDF."},
         {"area": "Pedidos", "texto": "Mesa de operação: a observação é editável direto na linha (clique, escreva ou use uma frase pronta, Enter salva), mostra a data, a hora e quem gravou (em vermelho se parada há 3 dias ou mais) e guarda o histórico de todas as anotações (selo com o relógio; também na ficha do pedido). A coluna Motivo saiu; os motivos já gravados foram para o histórico da observação."},
         {"area": "Pedidos", "texto": "Ficha do pedido (Mesa de operação): com a conferência em aberto, o Início da conferência mostra o Box (doca) da expedição, as etiquetas conferidas e pendentes, a % conferida com uma barra e quais etiquetas faltam conferir (etiqueta, referência do produto e descrição), lidos na hora da OS do WMS e do Visualizar Etiquetas."},
         {"area": "Pedidos", "texto": "Mesa de operação: nas abas Em separação sem separador e com separador, novas colunas Lib. comercial (data e hora da liberação do comercial) e Etiquetas impressas (data e hora da impressão no WMS, com quem imprimiu), também no Excel e no PDF. O tempo em separação conta da impressão das etiquetas quando o WMS não deu o início."},

@@ -154,6 +154,22 @@
     nao_faturou: ['Pedido', 'Cliente', 'Volumes', 'Etapa', 'Finalizado há', 'NF no ERP', 'Observação', ''],
     cancelados: ['Pedido', 'Cliente', 'Volumes', 'Cancelado no', 'Situação no WMS', 'Emitido por', 'Observação', ''],
   };
+  // Ordenar pelo título da coluna: 1º clique crescente, 2º decrescente, 3º volta à ordem da aba. Lembrada por aba (neste navegador).
+  const CHAVE_ORD = (c) => ({ Pedido: (l) => Number(l.pedido) || l.pedido, Cliente: (l) => l.cliente_completo || l.cliente, Volumes: (l) => l.volumes, Acumulado: (l) => l.acumulado,
+    'Lib. comercial': (l) => l.lib_comercial, 'Etiquetas impressas': (l) => l.etq_em, 'Situação no WMS': (l) => l.status_wms, Separador: (l) => l.separador, Conferente: (l) => l.conferente,
+    Etapa: (l) => l.etapa, 'NF no ERP': (l) => Number(l.nf) || l.nf, 'Cancelado no': (l) => l.onde, 'Emitido por': (l) => l.emitido?.usuario_nome, Observação: (l) => l.obs,
+  }[c] || (/ há$/.test(c) ? (l) => l.horas : null));
+  const lerOrdem = (aba) => { try { return JSON.parse(ls(`ordem.${aba}`) || 'null'); } catch (e) { return null; } };
+  function ordenar(linhas, ord) {
+    const k = ord && CHAVE_ORD(ord.col); if (!k) return linhas;
+    const vazio = (v) => v == null || v === '';
+    return [...linhas].sort((a, b) => {
+      const x = k(a); const y = k(b);
+      if (vazio(x) || vazio(y)) return vazio(x) - vazio(y); // vazios sempre no fim
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR', { numeric: true, sensitivity: 'base' });
+      return ord.dir === 'desc' ? -r : r;
+    });
+  }
   const DICA = {
     sem_lib: 'Integrados no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail de liberação do comercial: cobre o comercial e anote na observação.',
     emitir: 'Integrados com a liberação do comercial, prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais antigos. Os volumes contam na capacidade quando o pedido entra em separação no WMS. Os já emitidos (Emiti) ficam no fim.',
@@ -164,7 +180,8 @@
     cancelados: 'Pedidos cancelados que já tinham as etiquetas emitidas ou estavam no WMS: verifique as etiquetas e a separação.',
   };
   function desenharAbas() {
-    const d = dadosAbas; const pode = d.pode_mandar; const cap = d.capacidade;
+    const ord = lerOrdem(abaAtual);
+    const d = { ...dadosAbas, linhas: ordenar(dadosAbas.linhas, ord) }; const pode = d.pode_mandar; const cap = d.capacidade;
     const cor = cap == null ? '' : pode <= 0 ? 'ruim' : pode < cap * 0.25 ? 'medio' : 'bom';
     const foco = document.activeElement?.id;
     // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
@@ -192,7 +209,8 @@
     let corpo = '';
     if (abaAtual === 'emitir') {
       const livres = d.linhas.filter((l) => !l.bloqueio && !l.emitido); const bloq = d.linhas.filter((l) => l.bloqueio && !l.emitido); const emitidos = d.linhas.filter((l) => l.emitido);
-      const ultimoCabe = livres.map((l) => !!l.cabe).lastIndexOf(true);
+      // Com outra ordem, a linha "até aqui cabe" não vale (o acumulado é na ordem da aba).
+      const ultimoCabe = ord ? -1 : livres.map((l) => !!l.cabe).lastIndexOf(true);
       corpo = livres.map((l, i) => `<tr class="${l.cabe ? '' : 'mxa-nao-cabe'}">
           <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''}></td><td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
           <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td><td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
@@ -246,7 +264,7 @@
         ${abaAtual === 'emitir' ? `<div class="mxa-acoes"><button class="mxa-btn" id="mxaCabe" ${cap == null ? 'disabled title="Informe a capacidade (⚙ no alto) para o sistema saber o que cabe"' : ''}>Marcar o que cabe</button><button class="mxa-btn" id="mxaLimpar">Desmarcar</button>
           <button class="btn btn-primario mx-btn" id="mxaEmitirSel" ${marcados.size ? '' : 'disabled'}>Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button></div>` : ''}
         ${abaAtual === 'nao_faturou' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCopiar">📋 Copiar lista para o faturamento</button></div>' : ''}
-        <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab"><thead><tr>${abaAtual === 'emitir' ? '<th></th>' : ''}${COLS[abaAtual].map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab"><thead><tr>${abaAtual === 'emitir' ? '<th></th>' : ''}${COLS[abaAtual].map((c) => (CHAVE_ORD(c) ? `<th class="mxa-ord${ord?.col === c ? ' ativa' : ''}" data-mxa-ord="${esc(c)}" title="Clique para ordenar (de novo para inverter; 3ª vez volta à ordem da aba)">${esc(c)} ${ord?.col === c ? (ord.dir === 'desc' ? '▼' : '▲') : '<span>⇅</span>'}</th>` : `<th>${esc(c)}</th>`)).join('')}</tr></thead>
           <tbody>${corpo || `<tr><td colspan="10" class="mx-vazio">Nada pendente em ${esc(aba.nome)}. 👍</td></tr>`}</tbody></table></div>
       </div>`;
     if (foco && $(foco)) { const el = $(foco); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
@@ -269,6 +287,11 @@
     $('mxaExcelAba').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas([abaAtual]).catch(erro); });
     $('mxaExcelTodas').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas(ABAS_IDS).catch(erro); });
     $('mxaPdf').addEventListener('click', () => exportarPdf());
+    cont.querySelectorAll('[data-mxa-ord]').forEach((th) => th.addEventListener('click', () => {
+      const c = th.dataset.mxaOrd; const o = lerOrdem(abaAtual);
+      const novo = o?.col !== c ? { col: c, dir: 'asc' } : o.dir === 'asc' ? { col: c, dir: 'desc' } : null;
+      ls(`ordem.${abaAtual}`, novo ? JSON.stringify(novo) : ''); desenharAbas();
+    }));
     cont.querySelectorAll('[data-mxa-aba]').forEach((b) => b.addEventListener('click', () => { abaAtual = b.dataset.mxaAba; ls('aba', abaAtual); marcados.clear(); carregar().catch(erro); }));
     cont.querySelectorAll('[data-mx-ped]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); abrirFicha(el.dataset.mxPed).catch(erro); }));
     cont.querySelectorAll('[data-mxa-marca]').forEach((c) => c.addEventListener('change', () => { if (c.checked) marcados.add(c.dataset.mxaMarca); else marcados.delete(c.dataset.mxaMarca); desenharAbas(); }));
@@ -372,8 +395,9 @@
   const nomeAba = (id) => (dadosAbas.abas.find((a) => a.id === id) || {}).nome || id;
   const filtrosTxt = () => [buscaAbas ? `busca "${buscaAbas}"` : '', soReint ? 'só 2ª liberação' : ''].filter(Boolean).join(' · ');
   async function linhasDa(aba) {
-    if (aba === abaAtual) return dadosAbas.linhas;
-    return (await api(`/abas?${new URLSearchParams({ aba, busca: buscaAbas, reint: soReint ? '1' : '' })}`)).linhas;
+    // Na ordem escolhida na tela (título da coluna), quando houver.
+    if (aba === abaAtual) return ordenar(dadosAbas.linhas, lerOrdem(aba));
+    return ordenar((await api(`/abas?${new URLSearchParams({ aba, busca: buscaAbas, reint: soReint ? '1' : '' })}`)).linhas, lerOrdem(aba));
   }
   // Nome da planilha no Excel (até 31 letras).
   const FOLHA = { sem_lib: '1 Sem e-mail do comercial', emitir: '2 Liberados pelo comercial', sep_sem: '3 Separação sem separador', sep_com: '4 Separação com separador',
@@ -388,7 +412,7 @@
     await window.exportarExcel(`mesa-de-operacao-${abas.length === 1 ? abas[0] : 'todas'}-${quando}`, folhas);
   }
   function exportarPdf() {
-    const d = dadosAbas; const cols = COLS_EXP(abaAtual);
+    const d = { ...dadosAbas, linhas: ordenar(dadosAbas.linhas, lerOrdem(abaAtual)) }; const cols = COLS_EXP(abaAtual);
     const w = window.open('', '_blank'); if (!w) { mostrarAlerta('Libere as janelas (pop-ups) deste site para gerar o PDF.', { tipo: 'erro' }); return; }
     const cap = d.capacidade == null ? '' : `Pode mandar para a expedição: ${num(Math.max(0, d.pode_mandar))} vol. (capacidade ${num(d.capacidade)}, na expedição ${num(d.na_expedicao)} vol.)`;
     w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mesa de operação — ${esc(nomeAba(abaAtual))}</title><style>

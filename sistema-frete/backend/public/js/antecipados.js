@@ -31,8 +31,13 @@
   const marcados = new Set();
   let dados = null;
 
+  // Cada carga ganha um número: a resposta de uma busca antiga (que chega depois da nova) é descartada.
+  let seqCarga = 0; let tmBusca = null;
   async function carregar() {
-    dados = await api(`?${new URLSearchParams(filtro)}`);
+    const n = ++seqCarga;
+    const d = await api(`?${new URLSearchParams(filtro)}`);
+    if (n !== seqCarga) return;
+    dados = d;
     if (!filtro.de) filtro.de = dados.de;
     if (!filtro.ate) filtro.ate = dados.ate;
     [...marcados].forEach((p) => { if (!dados.pedidos.some((x) => String(x.pedido) === p)) marcados.delete(p); });
@@ -230,6 +235,10 @@
         <td>${cobSel(p)}<br>${situacao(p)}${p.copiado_em ? ` <small class="ant-copiou" title="${esc(`Copiado por ${p.copiado_por || ''} em ${dh(p.copiado_em)}`)}">📋 ${dh(p.copiado_em)}</small>` : ''}</td>
         </tr>`).join('');
     const totSel = d.pedidos.filter((p) => marcados.has(String(p.pedido))).reduce((t, p) => t + (aCobrar(p) || 0), 0);
+    // O campo da busca é mantido (o mesmo elemento) ao redesenhar: o que se digita enquanto a lista carrega não se perde e o
+    // cursor fica onde estava.
+    const buscaViva = $('antBusca'); const comFoco = buscaViva && document.activeElement === buscaViva;
+    const selIni = buscaViva?.selectionStart; const selFim = buscaViva?.selectionEnd;
     cont.innerHTML = `
       <div class="mxa-topo ant-topo">
         <input id="antBusca" class="cte-entrada" placeholder="🔎 Pedido, cliente, CNPJ ou vendedor" value="${esc(filtro.busca)}">
@@ -251,13 +260,22 @@
           <th>Produtos</th><th>IPI / ST</th><th>Total pedido</th><th>Cobrança / situação</th></tr></thead>
           <tbody>${linhas || naoAchou() || `<tr><td colspan="10" class="mx-vazio">Nenhum pedido antecipado ${filtro.cobranca ? `em "${esc(CHIPS.find((c) => c[0] === filtro.cobranca)[1])}"` : ''} no período. Carregue a planilha do ERP com a coluna PRAZO.</td></tr>`}</tbody></table></div>
       </div>`;
+    if (buscaViva) {
+      $('antBusca').replaceWith(buscaViva);
+      if (comFoco) { buscaViva.focus(); try { buscaViva.setSelectionRange(selIni, selFim); } catch (e) { /* tipo sem seleção */ } }
+    }
     ligar();
   }
 
   function ligar() {
     const d = dados; const acha = (n) => d.pedidos.find((p) => String(p.pedido) === String(n));
-    let t = null;
-    $('antBusca').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { filtro.busca = e.target.value.trim(); carregar().then(() => { const b = $('antBusca'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }).catch(erro); }, 400); });
+    const bb = $('antBusca');
+    if (!bb.dataset.ligado) {
+      bb.dataset.ligado = '1';
+      const buscar = () => { clearTimeout(tmBusca); const v = bb.value.trim(); if (v === filtro.busca) return; filtro.busca = v; carregar().catch(erro); };
+      bb.addEventListener('input', () => { clearTimeout(tmBusca); tmBusca = setTimeout(buscar, 450); });
+      bb.addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(); if (e.key === 'Escape' && bb.value) { bb.value = ''; buscar(); } });
+    }
     $('antDe').addEventListener('change', (e) => { filtro.de = e.target.value; carregar().catch(erro); });
     $('antAte').addEventListener('change', (e) => { filtro.ate = e.target.value; carregar().catch(erro); });
     cont.querySelectorAll('[data-ant-chip]').forEach((b) => b.addEventListener('click', () => { filtro.cobranca = b.dataset.antChip; marcados.clear(); carregar().catch(erro); }));

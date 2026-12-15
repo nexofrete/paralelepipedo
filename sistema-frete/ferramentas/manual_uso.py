@@ -924,7 +924,9 @@ def parte_uso(g):
         'da planilha dos antecipados).',
         '<b>Cartões</b>: A cobrar, Enviado ao financeiro, Pago, Não cobrar (com a quantidade e o total em R$), Já faturados (o pedido já tem '
         'NF e a cobrança não foi marcada como paga: saem de A cobrar e Enviado, porque a Timeline traz também o histórico), Cancelados no ERP '
-        'e Todos. Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias).',
+        'e Todos. Filtre pela busca (pedido, cliente, CNPJ ou vendedor) e pelo período da data do pedido (padrão: últimos 60 dias). '
+        'A busca procura quando você para de digitar (Enter procura na hora, Esc limpa); pode digitar o número inteiro sem esperar: o campo '
+        'não perde números enquanto a lista carrega e vale sempre a última busca.',
         '<b>Busca pelo número do pedido</b>: acha o pedido em qualquer período e em qualquer cartão. Se ele não for antecipado, a tela diz '
         'por quê: o prazo dele na planilha do ERP (ex.: 60 DIAS), o PRAZO vazio, que ele não estava na última planilha com o PRAZO ou que '
         'ainda não chegou ao sistema.',

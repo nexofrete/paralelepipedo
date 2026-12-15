@@ -668,7 +668,7 @@ def parte_uso(g):
         'estão sem dados do WMS ou não estão finalizados, até o máximo por rodada (campo <b>Por carga (máx.)</b>, padrão 40; 0 desliga). Quem '
         'foi procurado há pouco fica para a próxima rodada (2 horas se o WMS tinha a carga, 12 horas se não tinha), e pedido FINALIZADO ou '
         'CANCELADO não é mais procurado. A mensagem da consulta diz quantos foram procurados e achados.',
-        'Quem imprimiu as etiquetas e quando (Usuário e Data/Imp. Etq) não aparecem mais na tela nem no Excel (a pedido; a consulta ao WMS ainda os guarda). Eles vêm da <b>OS da expedição</b> no WMS (/expedicao/os/index/id/nº da expedição): no histórico da OS '
+        'Quem imprimiu as etiquetas e quando aparecem nas colunas <b>Data/Imp. Etq</b> e <b>Usuário (imprimiu)</b> da Planilha (ao lado de Qtd. Etiquetas), na coluna Etiquetas / separação da Resumida ("impressas dd/mm hh:mm" com o usuário), no Excel e na ficha do pedido da Mesa de operação (passo Etiquetas impressas). Eles vêm da <b>OS da expedição</b> no WMS (/expedicao/os/index/id/nº da expedição): no histórico da OS '
         '(Data, Usuário, Mapa, Etiqueta, Andamento), a linha com o andamento <b>Etiquetas Impressas</b> (com reimpressão, a primeira); sem '
         'essa linha, as etiquetas ainda não foram impressas e o campo fica vazio. Vale para todos os pedidos daquela expedição. '
         '<b>Separador, Início da Separação e Final da Separação</b> (quem separou e o início e o fim da separação, com data e hora) vêm da tela '
@@ -728,7 +728,7 @@ def parte_uso(g):
         'à vista, sem precisar ir até o fim da lista.',
         'Duas visões (botões <b>Planilha</b> e <b>Resumida</b>; o sistema lembra a escolhida): <b>Planilha</b> mostra cada campo na sua coluna, '
         'na ordem da planilha de pedidos (Número Pedido, Situação, Observações, CNPJ, Cliente, Nome Curto, Pedido Mercus, Liberação Erp, Liberação comercial, Peso, Cubagem, '
-        'Situação Wms, Data Inicial Wms, Expedição Wms, Qtd. Etiquetas, Separador, Início da Separação, Final da Separação, Conferente, Início Conferência, Fim Conferência, Cancelado Wms, Nota '
+        'Situação Wms, Data Inicial Wms, Expedição Wms, Qtd. Etiquetas, Data/Imp. Etq, Usuário (imprimiu), Separador, Início da Separação, Final da Separação, Conferente, Início Conferência, Fim Conferência, Cancelado Wms, Nota '
         'Fiscal e Data de Emissão), no modelo da lista do ERP: uma linha por pedido, linhas zebradas, textos longos cortados com '
         'reticências (o texto inteiro aparece ao passar o mouse) e a linha clicada destacada em azul, com o número do pedido fixo à '
         'esquerda ao rolar para o lado; <b>Resumida</b> agrupa os campos para '
@@ -843,7 +843,7 @@ def parte_uso(g):
         'Se a condição continuar 24 horas depois de resolvida, a exceção volta. Os botões no alto filtram por tipo e <b>Minhas</b> mostra só '
         'as suas.',
         '<b>Ficha do pedido</b> (clique no cartão, no número na fila ou digite o número no alto e Enter): a linha do tempo (liberação '
-        'comercial, liberação no ERP, integração no WMS, início e fim da separação com o separador, início e fim da conferência com o '
+        'comercial, liberação no ERP, integração no WMS, etiquetas impressas com a data, o usuário que imprimiu e a quantidade de etiquetas, início e fim da separação com o separador, início e fim da conferência com o '
         'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão; com mais de uma liberação comercial, cada uma aparece: 1a, 2a...), a observação, as tratativas com os '
         'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo.',
         '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',

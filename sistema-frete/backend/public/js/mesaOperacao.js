@@ -467,6 +467,7 @@
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
       ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : ''])
         : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '']]),
+      ['Etiquetas impressas', p.etiquetas_em, [p.usuario ? `👤 ${p.usuario}` : '', p.qtd_etiquetas != null ? `${p.qtd_etiquetas} etiquetas` : ''].filter(Boolean).join(' · ')],
       ['Início da separação', p.sep_inicio, p.separador ? `👤 ${p.separador}` : ''],
       ['Fim da separação', p.sep_fim, ''],
       ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : ''],

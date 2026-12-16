@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        {"area": "Pedidos", "texto": "Pedidos separados por mapa (sem etiqueta): o sistema lê o \"Mapas Impressos\" do histórico da OS no WMS e mostra a data e quem imprimiu o mapa (antes aparecia \"Etiquetas ainda não impressas\"). Na ficha aparece \"Mapa de separação impresso em ... por ...\", e na Planilha e nas abas 3 e 4 da Mesa, o selo mapa. Ao abrir a ficha de um pedido ainda sem impressão gravada, o sistema confere na hora no WMS."},
         {"area": "Pedidos", "texto": "Mesa de operação: com pedidos marcados nas caixinhas, o Excel e o PDF saem só com os marcados (os botões mostram quantos, como Excel (8) e PDF (8)). Sem nenhum marcado, saem com a aba inteira."},
         {"area": "Pedidos", "texto": "Mesa de operação: marcar um pedido (ou ordenar, ou a atualização automática) não joga mais a lista de volta para o primeiro pedido; ela continua onde você rolou."},
         {"area": "Relatórios de pedidos", "texto": "Relatório 111 refeito: agora é Produtividade por separador e conferente e conta pela data em que a separação ou a conferência aconteceu (escolher um dia mostra quem trabalhou naquele dia, mesmo em pedidos digitados antes). Novas colunas: função, % dos pedidos, em andamento, horas trabalhadas, etiquetas por pedido, etiquetas por hora, minutos por etiqueta e o primeiro e o último início do dia; no resumo, o ritmo da equipe e quem fez mais etiquetas por hora."},

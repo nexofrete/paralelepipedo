@@ -58,7 +58,7 @@ async function dadosWms(pedidosLista) {
   const ids = [...new Set(pedidosLista.filter(Boolean).map(String))];
   if (!ids.length) return new Map();
   const { rows } = await pool.query(`SELECT numero_pedido, status, usuario, qtd_etiquetas, cancelado, expedicao,
-      to_char(data_inicial, 'YYYY-MM-DD HH24:MI') AS data_inicial, to_char(etiquetas_impressas_em, 'YYYY-MM-DD HH24:MI') AS etiquetas_impressas_em,
+      to_char(data_inicial, 'YYYY-MM-DD HH24:MI') AS data_inicial, to_char(etiquetas_impressas_em, 'YYYY-MM-DD HH24:MI') AS etiquetas_impressas_em, impressao_tipo,
       to_char(separacao_inicio, 'YYYY-MM-DD HH24:MI') AS separacao_inicio, to_char(separacao_fim, 'YYYY-MM-DD HH24:MI') AS separacao_fim, conferente,
       to_char(conferencia_inicio, 'YYYY-MM-DD HH24:MI') AS conferencia_inicio, to_char(conferencia_fim, 'YYYY-MM-DD HH24:MI') AS conferencia_fim,
       to_char(liberacao, 'YYYY-MM-DD HH24:MI') AS liberacao, expedicao_numero, tipo_pedido, placa, motorista, itinerario, conferencia_pct::float AS conferencia_pct, imprimir, separador,
@@ -201,7 +201,7 @@ async function pedidos(req, q = {}) {
   for (const r of lista) {
     const w = wms.get(String(r.pedido)) || {};
     Object.assign(r, {
-      status_wms: w.status || null, data_inicial: w.data_inicial || null, usuario: w.usuario || null, etiquetas_em: w.etiquetas_impressas_em || null,
+      status_wms: w.status || null, data_inicial: w.data_inicial || null, usuario: w.usuario || null, etiquetas_em: w.etiquetas_impressas_em || null, impressao_tipo: w.impressao_tipo || null,
       qtd_etiquetas: w.qtd_etiquetas ?? null, sep_inicio: w.separacao_inicio || null, sep_fim: w.separacao_fim || null, cancelado_wms: w.cancelado === true,
       liberado_em: w.liberacao || r.liberado_em || null, expedicao: w.expedicao || r.expedicao || null, tem_wms: !!w.numero_pedido,
       separador: w.separador || null, exp_wms: w.expedicao_numero || null,

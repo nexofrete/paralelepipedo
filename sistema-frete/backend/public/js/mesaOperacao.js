@@ -208,7 +208,7 @@
     const vols = (l) => (l.volumes ? num(l.volumes) : '—');
     // Data da liberação do comercial e da impressão das etiquetas no WMS (com quem imprimiu); sem a do WMS, o "Emiti" da mesa.
     const libCel = (l) => `<span class="mxa-data">${l.lib_comercial ? esc(dh(l.lib_comercial)) : '—'}</span>`;
-    const etqCel = (l) => (l.etq_em || l.etq_por ? `<span class="mxa-data">${l.etq_em ? esc(dh(l.etq_em)) : '—'}</span>${l.etq_por ? `<br><small title="Imprimiu as etiquetas no WMS">👤 ${esc(curto(l.etq_por))}</small>` : ''}`
+    const etqCel = (l) => (l.etq_em || l.etq_por ? `<span class="mxa-data">${l.etq_em ? esc(dh(l.etq_em)) : '—'}</span>${l.etq_tipo === 'mapa' ? ' <span class="mxa-tag" title="Separado por mapa (Mapas Impressos no WMS), sem etiqueta">mapa</span>' : ''}${l.etq_por ? `<br><small title="${l.etq_tipo === 'mapa' ? 'Imprimiu o mapa no WMS' : 'Imprimiu as etiquetas no WMS'}">👤 ${esc(curto(l.etq_por))}</small>` : ''}`
       : l.emitido ? `<small title="Registrado no Emiti da mesa">${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small>` : '—');
     let corpo = '';
     if (abaAtual === 'emitir') {
@@ -386,7 +386,7 @@
   const COLS_EXP = (aba) => {
     const base = [['Pedido', (l) => l.pedido], ['Cliente', (l) => l.cliente_completo || l.cliente || ''], ['Nome curto', (l) => l.nome_curto || ''], ['Volumes', (l) => l.volumes ?? '', (l) => l.volumes ?? null]];
     const tempoCol = (t) => [t, (l) => tempo(l.horas), horasN];
-    const libEtq = [['Liberação comercial', (l) => dh(l.lib_comercial).replace('—', '')], ['Etiquetas impressas em', (l) => dh(l.etq_em).replace('—', '')], ['Impressas por', (l) => l.etq_por || '']];
+    const libEtq = [['Liberação comercial', (l) => dh(l.lib_comercial).replace('—', '')], ['Etiquetas impressas em', (l) => dh(l.etq_em).replace('—', '')], ['Impressas por', (l) => l.etq_por || ''], ['Impressão', (l) => (l.etq_tipo === 'mapa' ? 'Mapa' : l.etq_em || l.etq_por ? 'Etiquetas' : '')]];
     const fim = [['Observação', (l) => l.obs || ''], ['Observação em', (l) => (l.obs ? `${dh(l.obs_em).replace('—', '')}${l.obs_por ? ` · ${l.obs_por}` : ''}`.trim() : '')], ['2ª liberação', libTxt]];
     const x = {
       sem_lib: [tempoCol('No WMS há'), ['Situação no WMS', (l) => l.status_wms || ''], ['Fora do WMS', (l) => (l.no_wms ? '' : 'Sim')]],
@@ -567,14 +567,18 @@
       <small class="mx-conf-fonte">${lendo ? '⟳ lendo a conferência no WMS…' : `Expedição ${esc(p.exp_wms || '—')}${p.conf_lida_em ? ` · lido do WMS em ${esc(dh(p.conf_lida_em))}` : ''} (os números são da expedição)`}</small></div>`;
   }
 
-  const etqFicha = (p) => (p.etiquetas_em || p.usuario
+  // Separação por mapa (sem etiqueta): no WMS sai "Mapas Impressos" em vez de "Etiquetas Impressas".
+  const etqFicha = (p) => (p.impressao_tipo === 'mapa' && (p.etiquetas_em || p.usuario)
+    ? `<div class="mx-etq">🗺 Mapa de separação impresso${p.etiquetas_em ? ` em <b>${esc(dh(p.etiquetas_em))}</b>` : ''}${p.usuario ? ` por <b>${esc(p.usuario)}</b>` : ''} · separado por mapa, sem etiqueta</div>`
+    : p.etiquetas_em || p.usuario
     ? `<div class="mx-etq">🏷 Etiquetas impressas${p.etiquetas_em ? ` em <b>${esc(dh(p.etiquetas_em))}</b>` : ''}${p.usuario ? ` por <b>${esc(p.usuario)}</b>` : ''}${p.qtd_etiquetas != null ? ` · ${num(p.qtd_etiquetas)} etiquetas` : ''}</div>`
-    : p.data_inicial && !p.cancelado ? '<div class="mx-etq nao">🏷 Etiquetas ainda não impressas</div>' : '');
+    : p.data_inicial && !p.cancelado ? '<div class="mx-etq nao">🏷 Etiquetas (ou mapa) ainda não impressas</div>' : '');
   async function abrirFicha(pedido, { lida = false } = {}) {
     const f = await api(`/pedido/${encodeURIComponent(pedido)}`);
     const p = f.pedido;
     fichaAtual = String(pedido);
-    const lendo = !lida && confEmAberto(p);
+    // Também sem a impressão gravada (etiquetas ou mapa): a mesma leitura da OS traz quem imprimiu.
+    const lendo = !lida && (confEmAberto(p) || (!!p.exp_wms && !p.etiquetas_em && !p.usuario && !p.cancelado));
     let m = $('modalMesa');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMesa';
@@ -622,7 +626,7 @@
     const reabrir = () => abrirFicha(pedido).catch(erro);
     $('mxObsEditar')?.addEventListener('click', () => editorObs($('mxObsFicha'), pedido, p.obs, (salvou) => { abrirFicha(pedido, { lida: true }).catch(erro); if (salvou && modo === 'abas') carregar().catch(() => {}); }).catch(erro));
     if (p.obs_qtd) historicoObs(pedido).then((h) => { if ($('mxObsHist') && fichaAtual === String(pedido)) $('mxObsHist').innerHTML = `<b style="font-size:13px;">Histórico</b>${itensHist(h)}`; }).catch(() => {});
-    // Conferência em aberto: lê agora no WMS e redesenha a ficha (se ela ainda estiver aberta neste pedido).
+    // Conferência em aberto ou impressão ainda não lida: lê agora no WMS e redesenha a ficha (se ela ainda estiver aberta neste pedido).
     if (lendo) {
       post(`/pedido/${encodeURIComponent(pedido)}/conferencia`, {}).catch(() => null).then(() => {
         if (fichaAtual === String(pedido) && !$('modalMesa')?.classList.contains('oculto')) abrirFicha(pedido, { lida: true }).catch(() => {});

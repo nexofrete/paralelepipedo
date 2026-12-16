@@ -108,6 +108,19 @@ test('OS do Imperium: no histórico, a linha "Etiquetas Impressas" (a primeira, 
   assert.strictEqual(lerOs('<table><tr><th>Data</th><th>Usuário</th><th>Andamento</th></tr><tr><td>21/11/2026 14:28:04</td><td>UELLIGTON</td><td>Expedição Finalizada</td></tr></table>'), null);
 });
 
+test('OS do Imperium: pedido separado por mapa ("Mapas Impressos", sem etiqueta)', () => {
+  const { lerOs } = require('../src/wms');
+  const html = `<table><tr><th>Data</th><th>Usuário</th><th>Mapa</th><th>Etiqueta</th><th>Andamento</th></tr>
+    <tr><td>15/12/2026 12:02:29</td><td>FULANO TESTE</td><td></td><td></td><td>Mapas Impressos</td></tr></table>`;
+  const o = lerOs(html);
+  assert.strictEqual(o.usuario, 'FULANO TESTE');
+  assert.strictEqual(o.impresso_em, '2026-12-15 12:02:29');
+  assert.strictEqual(o.impressao_tipo, 'mapa');
+  assert.match(o.como, /Mapas Impressos/);
+  const e = lerOs(html.replace('Mapas Impressos', 'Etiquetas Impressas'));
+  assert.strictEqual(e.impressao_tipo, 'etiquetas');
+});
+
 test('OS: separador (quem separou) com início e fim da separação', () => {
   const { lerSeparacao } = require('../src/wms');
   const ativ = `<table><tr><th>OS</th><th>Responsavel</th><th>Atividade</th><th>Qtd.Conferida</th><th>Inicio</th><th>Fim</th></tr>

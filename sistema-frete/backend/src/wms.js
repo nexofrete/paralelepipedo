@@ -328,8 +328,8 @@ function lerImpressao(html) {
   const h = String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ');
   const texto = h.replace(/<\/(td|th|div|p|li|tr|label|span)>/gi, ' | ').replace(/<br\s*\/?>/gi, ' | ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ');
   const limpo = (n) => String(n || '').replace(/[|:]+/g, ' ').replace(/\s+/g, ' ').trim();
-  // Histórico da OS (Imperium: tabela Data | Usuário | Mapa | Etiqueta | Andamento): a linha "Etiquetas Impressas".
-  // Com reimpressão, vale a primeira impressão (a data mais antiga).
+  // Histórico da OS (Imperium: tabela Data | Usuário | Mapa | Etiqueta | Andamento): a linha "Etiquetas Impressas" ou, nos
+  // pedidos separados por mapa (sem etiqueta), "Mapas Impressos". Com reimpressão, vale a primeira impressão (a data mais antiga).
   const tabelas = [...h.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((t) => [...t[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
     .map((x) => [...x[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => tirarTags(c[1]))));
   let temHistorico = false;
@@ -339,11 +339,15 @@ function lerImpressao(html) {
     temHistorico = true;
     const cab = trs[iCab];
     const iU = cab.findIndex((c) => /usu[aá]rio/i.test(c)); const iD = cab.findIndex((c) => /^data$/i.test(c)); const iA = cab.findIndex((c) => /^andamento$/i.test(c));
-    const impressoes = trs.slice(iCab + 1).filter((x) => /etiquetas?\s+impress/i.test(x[iA] || '') && dataHora(x[iD]))
-      .map((x) => ({ usuario: limpo(x[iU]), impresso_em: dataHora(x[iD]) })).sort((a, b) => a.impresso_em.localeCompare(b.impresso_em));
-    if (impressoes.length) return { ...impressoes[0], como: `histórico: "Etiquetas Impressas"${impressoes.length > 1 ? ` (1ª de ${impressoes.length} impressões)` : ''}` };
+    const impressoes = trs.slice(iCab + 1).filter((x) => /(etiquetas?|mapas?)\s+impress/i.test(x[iA] || '') && dataHora(x[iD]))
+      .map((x) => ({ usuario: limpo(x[iU]), impresso_em: dataHora(x[iD]), tipo: /mapas?\s+impress/i.test(x[iA]) ? 'mapa' : 'etiquetas' }))
+      .sort((a, b) => a.impresso_em.localeCompare(b.impresso_em));
+    if (impressoes.length) {
+      const rot = impressoes[0].tipo === 'mapa' ? 'Mapas Impressos' : 'Etiquetas Impressas';
+      return { ...impressoes[0], como: `histórico: "${rot}"${impressoes.length > 1 ? ` (1ª de ${impressoes.length} impressões)` : ''}` };
+    }
   }
-  // Tem o histórico, mas ainda sem "Etiquetas Impressas": as etiquetas não foram impressas (não procura em outro lugar).
+  // Tem o histórico, mas ainda sem "Etiquetas Impressas" nem "Mapas Impressos": nada foi impresso (não procura em outro lugar).
   if (temHistorico) return null;
   let m = texto.match(new RegExp(String.raw`(?:impress[aã]o|imprimiu|impresso\s+por|usu[aá]rio\s+(?:da\s+)?impress[aã]o|usu[aá]rio\s+etiqueta)[^|\d]{0,30}[|:\s]+${NOME}\s*[|\-–]?\s*${DATA_HORA}`, 'i'));
   if (m) return { usuario: limpo(m[1]), impresso_em: dataHora(m[2]), como: 'rótulo de impressão' };
@@ -555,6 +559,12 @@ async function conferenciaAgora(pedido) {
   const { sessao } = await entrar(c);
   const r = await sessao.pedir(urlOs(c, w.expedicao_numero), { timeout: 30000 });
   if (temSenha(r.corpo)) return { ok: false, msg: 'O WMS voltou para o login ao abrir a OS.' };
+  // Quem imprimiu as etiquetas ou o mapa, se ainda não estava gravado (o pedido separado por mapa mostra "Mapas Impressos").
+  const imp = lerImpressao(r.corpo);
+  if (imp?.impresso_em) {
+    await pool.query(`UPDATE pedidos_wms SET usuario = COALESCE(usuario, $2), etiquetas_impressas_em = $3::timestamp, impressao_tipo = $4
+      WHERE expedicao_numero = $1 AND etiquetas_impressas_em IS NULL`, [String(w.expedicao_numero), imp.usuario || null, imp.impresso_em, imp.tipo || 'etiquetas']);
+  }
   const and = lerAndamentoConf(r.corpo);
   const pend = and && and.etq_pendentes === 0 ? { lista: [] } : await etiquetasPendentes(sessao, r.corpo, r.url, w.expedicao_numero);
   await gravarAndamentoConf(w.expedicao_numero, and, pend.lista);
@@ -578,7 +588,7 @@ function lerOs(html) {
   const sep = lerSeparacao(html);
   const conf = lerConferencia(html);
   if (!imp && !sep.separador && !sep.sep_inicio && !conf.conferente && !conf.conf_inicio) return null;
-  return { usuario: imp?.usuario || null, impresso_em: imp?.impresso_em || null, como: imp?.como || null, ...sep, ...conf };
+  return { usuario: imp?.usuario || null, impresso_em: imp?.impresso_em || null, impressao_tipo: imp?.tipo || (imp ? 'etiquetas' : null), como: imp?.como || null, ...sep, ...conf };
 }
 
 // Estrutura da OS sem os dados (para o diagnóstico): rótulos ("Algo:") e títulos das tabelas.
@@ -830,9 +840,10 @@ async function completarOs(sessao, c, expedicao, { semApontamento = false } = {}
   await pool.query(`UPDATE pedidos_wms SET usuario = COALESCE($2, usuario), etiquetas_impressas_em = COALESCE($3::timestamp, etiquetas_impressas_em),
       separador = COALESCE($4, separador), separacao_inicio = COALESCE($5::timestamp, separacao_inicio), separacao_fim = COALESCE($6::timestamp, separacao_fim),
       conferente = COALESCE($7, conferente), conferencia_inicio = COALESCE($8::timestamp, conferencia_inicio), conferencia_fim = COALESCE($9::timestamp, conferencia_fim),
+      impressao_tipo = CASE WHEN $3::timestamp IS NOT NULL THEN $10 ELSE impressao_tipo END,
       os_consultada_em = NOW(), os_leitura = 5
     WHERE expedicao_numero = $1`, [String(expedicao), os?.usuario || null, os?.impresso_em || null, os?.separador || null, os?.sep_inicio || null, os?.sep_fim || null,
-    os?.conferente || null, os?.conf_inicio || null, os?.conf_fim || null]);
+    os?.conferente || null, os?.conf_inicio || null, os?.conf_fim || null, os?.impressao_tipo || null]);
   // Box, etiquetas conferidas/pendentes e % da conferência; com pendentes e a conferência começada, a lista do Visualizar Etiquetas.
   try {
     const and = lerAndamentoConf(r.corpo);
@@ -1195,7 +1206,7 @@ async function testarOs(expedicao) {
   const os = lerOs(r.corpo); const d = descreverOs(r.corpo);
   const and = lerAndamentoConf(r.corpo); const pend = await etiquetasPendentes(sessao, r.corpo, r.url, n).catch((e) => ({ lista: null, tentou: [], erro: e.message }));
   const texto = [`DIAGNOSTICO DA OS ${n} (${r.url}, HTTP ${r.status})`, '',
-    os?.usuario ? `Impressão das etiquetas: "${os.usuario}" em ${os.impresso_em || '(sem data)'} (achado por: ${os.como})` : 'Impressão das etiquetas: NÃO achei quem imprimiu.',
+    os?.usuario ? `Impressão ${os.impressao_tipo === 'mapa' ? 'do mapa (separação por mapa, sem etiqueta)' : 'das etiquetas'}: "${os.usuario}" em ${os.impresso_em || '(sem data)'} (achado por: ${os.como})` : 'Impressão das etiquetas: NÃO achei quem imprimiu.',
     os?.separador || os?.sep_inicio ? `Separação: separador "${os.separador || '?'}", início ${os.sep_inicio || '-'}, fim ${os.sep_fim || '-'} (achado por: ${os.como_sep})` : 'Separação: NÃO achei.',
     os?.conferente || os?.conf_inicio ? `Conferência: conferente "${os.conferente || '?'}", início ${os.conf_inicio || '-'}, fim ${os.conf_fim || '- (não finalizada)'} (achado por: ${os.como_conf})` : 'Conferência: NÃO achei.',
     `Atividades na tabela de atividades: ${(os?.atividades || lerSeparacao(r.corpo).atividades).join(' | ') || '-'}`,

@@ -105,7 +105,7 @@ async function abas(req, q = {}) {
       integracoes: p.wms_integracoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [],
       // Liberação do comercial (a última, se liberado de novo) e a impressão das etiquetas no WMS (OS da expedição: data e quem imprimiu).
       lib_comercial: (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || null,
-      etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_qtd: p.qtd_etiquetas ?? null, ...extra };
+      etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_tipo: p.impressao_tipo || null, etq_qtd: p.qtd_etiquetas ?? null, ...extra };
   };
   const listas = Object.fromEntries(ABAS.map((a) => [a.id, []]));
   for (const p of todos) {

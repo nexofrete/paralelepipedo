@@ -128,7 +128,7 @@
         <td>${esc(p.status_wms || '—')}${buscarWms(p)}${p.data_inicial || p.exp_wms ? fraco([p.exp_wms ? `exp. ${esc(p.exp_wms)}` : '', p.data_inicial ? `desde ${dhDia(p.data_inicial)}${reintPd(p)}` : ''].filter(Boolean).join(' · ')) : ''}${p.cancelado_wms ? '<br><span class="oc-sit cancelado">cancelado no WMS</span>' : ''}</td>
         <td style="white-space:nowrap;">${[
           p.qtd_etiquetas != null ? `${num(p.qtd_etiquetas)} etq.` : '',
-          p.etiquetas_em || p.usuario ? `impressas ${dh(p.etiquetas_em)}${p.usuario ? ` · 👤 ${esc(p.usuario)}` : ''}` : '',
+          p.etiquetas_em || p.usuario ? `${p.impressao_tipo === 'mapa' ? 'mapa impresso' : 'impressas'} ${dh(p.etiquetas_em)}${p.usuario ? ` · 👤 ${esc(p.usuario)}` : ''}` : '',
           p.sep_inicio ? `separação ${dh(p.sep_inicio)}${p.sep_fim ? ` → ${String(p.sep_fim).slice(11, 16)}${p.sep_minutos != null ? ` (${duracao(p.sep_minutos)})` : ''}` : ' (em andamento)'}${p.separador ? ` · 👤 ${esc(p.separador)}` : ''}` : (p.separador ? `separador ${esc(p.separador)}` : ''),
           p.conferente || p.conf_inicio ? `conferência ${dhDia(p.conf_inicio)}${p.conf_fim ? ` → ${String(p.conf_fim).slice(11, 16)}${p.conf_minutos != null ? ` (${duracao(p.conf_minutos)})` : ''}` : ' (em andamento)'}${p.conferente ? ` · 👤 ${esc(p.conferente)}` : ''}` : '',
           !p.sep_inicio && p.exp_fim ? `fim ${dh(p.exp_fim)}` : '',
@@ -149,7 +149,7 @@
         ${nw(`${dh(p.liberado_em || p.data_pedido)}${['Aguardando nota', 'Integrado'].includes(p.situacao) && p.dias > 3 ? ` <small class="pa-alerta">${p.dias} d</small>` : ''}`)}${nw(libCom(p))}
         ${nw(p.peso == null ? '—' : `${num(p.peso, 1)} kg`)}${nw(p.cubagem == null ? '—' : `${num(p.cubagem, 3)} m³`)}
         ${nw(`${esc(p.status_wms || '—')}${buscarWms(p)}`)}${nw(`${dhDia(p.data_inicial)}${reintPd(p)}`)}${nw(esc(p.expedicao || '—'))}
-        ${nw(p.qtd_etiquetas == null ? '—' : num(p.qtd_etiquetas))}${nw(dh(p.etiquetas_em))}${nw(esc(p.usuario || '—'))}${nw(esc(p.separador || '—'))}${nw(dh(p.sep_inicio))}${nw(dh(p.sep_fim))}${nw(esc(p.conferente || '—'))}${nw(dhDia(p.conf_inicio))}${nw(dh(p.conf_fim))}
+        ${nw(p.qtd_etiquetas == null ? '—' : num(p.qtd_etiquetas))}${nw(`${dh(p.etiquetas_em)}${p.impressao_tipo === 'mapa' ? ' <span class="oc-sit" title="Separado por mapa (Mapas Impressos no WMS), sem etiqueta">mapa</span>' : ''}`)}${nw(esc(p.usuario || '—'))}${nw(esc(p.separador || '—'))}${nw(dh(p.sep_inicio))}${nw(dh(p.sep_fim))}${nw(esc(p.conferente || '—'))}${nw(dhDia(p.conf_inicio))}${nw(dh(p.conf_fim))}
         ${nw(p.tem_wms ? (p.cancelado_wms ? '<span class="oc-sit cancelado">S</span>' : 'N') : '—')}
         ${nw(p.id && p.nf ? `<a href="#" data-pd-nota="${p.id}">${esc(p.nf)}</a>` : esc(p.nf || '—'))}${nw(dia(p.emissao_nf))}</tr>`).join('')
         : '<tr><td colspan="26" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhum pedido no período. Os pedidos entram pela planilha do ERP (Timeline de pedidos).</td></tr>'}

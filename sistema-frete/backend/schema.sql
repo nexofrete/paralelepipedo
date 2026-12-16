@@ -1140,6 +1140,8 @@ ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS conferente VARCHAR(200);
 ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS conferencia_inicio TIMESTAMP;
 ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS conferencia_fim TIMESTAMP;
 UPDATE pedidos_wms SET os_consultada_em = NULL WHERE os_leitura = 4;
+-- O que foi impresso no WMS: 'etiquetas' ("Etiquetas Impressas") ou 'mapa' ("Mapas Impressos", pedido separado por mapa, sem etiqueta).
+ALTER TABLE pedidos_wms ADD COLUMN IF NOT EXISTS impressao_tipo VARCHAR(20);
 
 -- Transportadora que levou a nota (v1.72.0): quando a mesma nota tem CT-e de
 -- transportadoras diferentes, alguém define qual delas levou de fato. Fica

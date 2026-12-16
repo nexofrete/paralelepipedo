@@ -670,7 +670,10 @@ def parte_uso(g):
         'CANCELADO não é mais procurado. A mensagem da consulta diz quantos foram procurados e achados.',
         'Quem imprimiu as etiquetas e quando aparecem nas colunas <b>Data/Imp. Etq</b> e <b>Usuário (imprimiu)</b> da Planilha (ao lado de Qtd. Etiquetas), na coluna Etiquetas / separação da Resumida ("impressas dd/mm hh:mm" com o usuário), no Excel e na ficha do pedido da Mesa de operação (num quadro embaixo da situação, no passo Integrado no WMS). Eles vêm da <b>OS da expedição</b> no WMS (/expedicao/os/index/id/nº da expedição): no histórico da OS '
         '(Data, Usuário, Mapa, Etiqueta, Andamento), a linha com o andamento <b>Etiquetas Impressas</b> (com reimpressão, a primeira); sem '
-        'essa linha, as etiquetas ainda não foram impressas e o campo fica vazio. Vale para todos os pedidos daquela expedição. '
+        'essa linha, as etiquetas ainda não foram impressas e o campo fica vazio. Pedido <b>separado por mapa</b> (sem etiqueta): o WMS registra '
+        '<b>Mapas Impressos</b> no histórico e o sistema usa essa linha (data e quem imprimiu o mapa). A ficha mostra "Mapa de separação impresso em ... por ..." '
+        'e a Planilha e as abas 3 e 4 da Mesa mostram o selo <b>mapa</b> ao lado da data. Ao abrir a ficha de um pedido com expedição e sem a impressão '
+        'gravada, o sistema lê a OS na hora. Vale para todos os pedidos daquela expedição. '
         '<b>Separador, Início da Separação e Final da Separação</b> (quem separou e o início e o fim da separação, com data e hora) vêm da tela '
         '<b>Expedição &gt; Separação &gt; Definir Equipe de Separação</b> do WMS (apontamento de separação, tabela Planos de Separação): a '
         'Equipe (o nome, sem o CPF), a Data Início e a Data Finalização do plano que tem a expedição. Com mais de um plano ou separador, '

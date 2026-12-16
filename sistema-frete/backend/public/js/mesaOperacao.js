@@ -578,7 +578,8 @@
     const p = f.pedido;
     fichaAtual = String(pedido);
     // Também sem a impressão gravada (etiquetas ou mapa): a mesma leitura da OS traz quem imprimiu.
-    const lendo = !lida && (confEmAberto(p) || (!!p.exp_wms && !p.etiquetas_em && !p.usuario && !p.cancelado));
+    // E na separação sem início ou sem fim gravado (status do WMS em separação): a busca do apontamento traz o separador.
+    const lendo = !lida && (confEmAberto(p) || (!!p.exp_wms && !p.cancelado && ((!p.etiquetas_em && !p.usuario) || (/SEPARA/i.test(p.status_wms || '') && (!p.sep_inicio || !p.sep_fim)))));
     let m = $('modalMesa');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMesa';

@@ -551,7 +551,7 @@ async function gravarAndamentoConf(expedicao, and, pend) {
 }
 // Na hora (ficha do pedido): abre a OS da expedição do pedido, lê e grava o andamento da conferência e as etiquetas pendentes.
 async function conferenciaAgora(pedido) {
-  const { rows: [w] } = await pool.query(`SELECT expedicao_numero, EXTRACT(EPOCH FROM NOW() - conf_lida_em) AS idade FROM pedidos_wms WHERE numero_pedido = $1`, [String(pedido)]);
+  const { rows: [w] } = await pool.query(`SELECT expedicao_numero, separacao_inicio, separacao_fim, EXTRACT(EPOCH FROM NOW() - conf_lida_em) AS idade FROM pedidos_wms WHERE numero_pedido = $1`, [String(pedido)]);
   if (!w?.expedicao_numero) return { ok: false, msg: 'O pedido ainda não tem expedição no WMS.' };
   if (w.idade != null && w.idade < 60) return { ok: true, recente: true };
   const { rows: [c] } = await pool.query('SELECT * FROM wms_config WHERE id = 1');
@@ -568,7 +568,15 @@ async function conferenciaAgora(pedido) {
   const and = lerAndamentoConf(r.corpo);
   const pend = and && and.etq_pendentes === 0 ? { lista: [] } : await etiquetasPendentes(sessao, r.corpo, r.url, w.expedicao_numero);
   await gravarAndamentoConf(w.expedicao_numero, and, pend.lista);
-  return { ok: true, achou_andamento: !!and, achou_pendentes: !!pend.lista };
+  // Separação sem início ou sem fim gravado: o separador, o início e o fim pela tela de apontamento de separação (só a busca).
+  let separacao = null;
+  if (!w.separacao_inicio || !w.separacao_fim) {
+    try {
+      const ap = await buscarApontamentos(sessao, c, { expedicao: w.expedicao_numero });
+      if (!ap.sessao_caiu) { separacao = separacaoDaExpedicao(ap.linhas, w.expedicao_numero); await gravarSeparacao(w.expedicao_numero, separacao); }
+    } catch (e) { /* tela de apontamento fora: fica o que tinha */ }
+  }
+  return { ok: true, achou_andamento: !!and, achou_pendentes: !!pend.lista, achou_separacao: !!separacao };
 }
 // Os andamentos do histórico da OS e quantas vezes aparecem (só os nomes dos eventos, para o diagnóstico).
 function andamentosOs(html) {
@@ -739,6 +747,7 @@ function lerRespostaSeparacoes(r) {
 // "buscar-separacoes-ajax" do botão Buscar (nunca aplicar/validar/finalizar). Por expedição (sem datas; vazio: os
 // últimos 120 dias) ou por período. O jeito que funcionou fica guardado para as próximas buscas.
 let modoAjax = null;
+const temExp = (linhas, exp) => (linhas || []).some((l) => l.expedicoes.includes(String(exp)));
 async function buscarApontamentos(sessao, c, { expedicao = null, de = null, ate = null } = {}) {
   const base = new URL(CAMINHO_APONTAMENTO, c.url).toString();
   const pg = await sessao.pedir(base, { timeout: 30000 });
@@ -762,7 +771,12 @@ async function buscarApontamentos(sessao, c, { expedicao = null, de = null, ate 
     };
     let r = await enviar(expedicao ? null : de, expedicao ? null : ate);
     let linhas = lerApontamentos(r.corpo);
-    if (expedicao && (!linhas || !linhas.length)) { r = await enviar(new Date(hoje.getTime() - 120 * 86400000), hoje); linhas = lerApontamentos(r.corpo); }
+    // Por expedição: só vale a resposta que traz um plano DELA (sem datas, a tela pode devolver só os planos de hoje, de outras
+    // expedições). Senão, os últimos 7 dias e, por fim, os últimos 120 dias.
+    for (const dias of expedicao ? [7, 120] : []) {
+      if (temExp(linhas, expedicao)) break;
+      r = await enviar(new Date(hoje.getTime() - dias * 86400000), hoje); linhas = lerApontamentos(r.corpo);
+    }
     if (temSenha(r.corpo)) return { sessao_caiu: true };
     return { linhas: linhas || [], tabela: linhas != null, modo: `formulário ${f.method} ${f.action || '(mesma página)'}`, url: r.url, tentativas: [] };
   }
@@ -784,14 +798,18 @@ async function buscarApontamentos(sessao, c, { expedicao = null, de = null, ate 
       if (temSenha(r.corpo)) return { sessao_caiu: true };
       const lido = lerRespostaSeparacoes(r);
       tentativas.push({ modo: nome, periodo: dIni ? `${dataBr(dIni)} a ${dataBr(dFim)}` : 'sem datas', http: r.status, tipo: r.tipo, tamanho: String(r.corpo || '').length, formato: lido.formato, itens: lido.itens ?? null, planos: lido.linhas ? lido.linhas.length : null, chaves: lido.chaves || [] });
-      if (lido.linhas && lido.linhas.length) { modoAjax = nome; return { linhas: lido.linhas, modo: nome }; }
+      if (lido.linhas && lido.linhas.length && (!expedicao || temExp(lido.linhas, expedicao))) { modoAjax = nome; return { linhas: lido.linhas, modo: nome }; }
       if (lido.linhas && !vazio) vazio = { linhas: [], modo: nome };
     }
     return vazio;
   };
   let res = await rodar(expedicao ? null : de, expedicao ? null : ate);
   if (res?.sessao_caiu) return res;
-  if (expedicao && (!res || !res.linhas.length)) { const r2 = await rodar(new Date(hoje.getTime() - 120 * 86400000), hoje); if (r2?.sessao_caiu) return r2; if (r2) res = r2; }
+  // Por expedição: sem um plano dela, os últimos 7 dias e, por fim, os últimos 120 dias (sem datas, o WMS pode devolver só os de hoje).
+  for (const dias of expedicao ? [7, 120] : []) {
+    if (res && temExp(res.linhas, expedicao)) break;
+    const r2 = await rodar(new Date(hoje.getTime() - dias * 86400000), hoje); if (r2?.sessao_caiu) return r2; if (r2) res = r2;
+  }
   return { linhas: res?.linhas || [], tabela: !!res, modo: `script: ${url} (${res?.modo || 'nenhum formato reconhecido'})`, url, tentativas };
 }
 // Diagnóstico de uma tela sem os dados: formulários (campos e botões, sem valores), botões e links fora dos formulários
@@ -1007,7 +1025,8 @@ async function consultar({ origem = 'manual' } = {}) {
     if (oss) porCarga.os = oss;
     // Separadores do período (uma busca só na tela de apontamento de separação).
     try {
-      const ap = await buscarApontamentos(sessao, c, { de, ate: hoje });
+      // Pelo menos 3 dias para trás: a separação que começou ontem e segue em andamento também entra (a tela filtra pelo início).
+      const ap = await buscarApontamentos(sessao, c, { de: new Date(Math.min(de.getTime(), hoje.getTime() - 3 * 86400000)), ate: hoje });
       if (!ap.sessao_caiu) {
         const exps = [...new Set(ap.linhas.flatMap((l) => l.expedicoes))];
         let n = 0;

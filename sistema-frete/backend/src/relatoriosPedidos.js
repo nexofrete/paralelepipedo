@@ -147,34 +147,76 @@ module.exports = function criar() {
   }
 
   // 111 ---------------------------------------------------------------------------------------------------------------
-  const dosSeparadores = (p) => String(p.separador || '').split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean);
+  // Pessoas de uma etapa (o WMS pode trazer mais de um nome separado por vírgula).
+  const nomes = (t) => String(t || '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+  const dosSeparadores = (p) => nomes(p.separador);
+  const CONF = ' · conferência';
+  // Quando a pessoa trabalhou no pedido: o período do relatório é o da separação/conferência, não o da data do pedido.
+  const quandoSep = (p) => p.sep_inicio || p.sep_fim || p.etiquetas_em || null;
+  const quandoConf = (p) => p.conf_inicio || p.conf_fim || null;
+  const noPeriodo = (t, de, ate) => { const d = String(t || '').slice(0, 10); return !!d && d >= de && d <= ate; };
+  const hm = (t) => (t ? String(t).slice(11, 16) || null : null);
+  // Pedidos com separação ou conferência no período (busca pedidos de até 60 dias antes, que podem ter sido separados agora).
+  async function trabalhados(req, q, de, ate) {
+    return (await lista(req, q, somarDias(de, -60), ate)).filter((p) => p.situacao !== 'Cancelado' && (noPeriodo(quandoSep(p), de, ate) || noPeriodo(quandoConf(p), de, ate)));
+  }
   async function produtividade(req, q, de, ate) {
-    const ls = (await lista(req, q, de, ate)).filter((p) => p.separador && p.situacao !== 'Cancelado');
+    const ls = await trabalhados(req, q, de, ate);
     const g = new Map();
+    const somar = (nome, funcao, p, quando, minutos, fim) => {
+      const k = funcao === 'Conferência' ? nome + CONF : nome;
+      const x = g.get(k) || { grupo: k, pessoa: nome, funcao, pedidos: 0, finalizados: 0, andamento: 0, etiquetas: 0, peso: 0, etqMin: 0, pesoMin: 0, minutos: [], dias: new Set(), primeiro: null, ultimo: null };
+      x.pedidos += 1; if (fim) x.finalizados += 1; else x.andamento += 1;
+      x.etiquetas += Number(p.qtd_etiquetas) || 0; x.peso += Number(p.peso) || 0;
+      if (minutos != null && minutos >= 0 && minutos < 24 * 60) { x.minutos.push(minutos); x.etqMin += Number(p.qtd_etiquetas) || 0; x.pesoMin += Number(p.peso) || 0; }
+      x.dias.add(String(quando).slice(0, 10));
+      if (String(quando).length > 10) { const h = hm(quando); if (!x.primeiro || h < x.primeiro) x.primeiro = h; if (!x.ultimo || h > x.ultimo) x.ultimo = h; }
+      g.set(k, x);
+    };
     for (const p of ls) {
-      for (const s of dosSeparadores(p)) {
-        const x = g.get(s) || { grupo: s, pedidos: 0, finalizados: 0, etiquetas: 0, peso: 0, minutos: [], dias: new Set() };
-        x.pedidos += 1; if (p.sep_fim) x.finalizados += 1; x.etiquetas += Number(p.qtd_etiquetas) || 0; x.peso += Number(p.peso) || 0;
-        if (p.sep_minutos != null && p.sep_minutos >= 0) x.minutos.push(p.sep_minutos);
-        if (p.sep_inicio) x.dias.add(p.sep_inicio.slice(0, 10));
-        g.set(s, x);
-      }
+      if (noPeriodo(quandoSep(p), de, ate)) for (const s of dosSeparadores(p)) somar(s, 'Separação', p, quandoSep(p), p.sep_minutos, p.sep_fim);
+      if (noPeriodo(quandoConf(p), de, ate)) for (const s of nomes(p.conferente)) somar(s, 'Conferência', p, quandoConf(p), p.conf_minutos, p.conf_fim);
     }
-    const linhas = [...g.values()].map((x) => ({ grupo: x.grupo, pedidos: x.pedidos, finalizados: x.finalizados, etiquetas: x.etiquetas, peso: Math.round(x.peso * 10) / 10,
-      tempo_medio: media(x.minutos), dias: x.dias.size, por_dia: x.dias.size ? Math.round((x.pedidos / x.dias.size) * 10) / 10 : null,
-      kg_hora: x.minutos.length ? Math.round((x.peso / (x.minutos.reduce((t, m) => t + m, 0) / 60)) * 10) / 10 : null })).sort((a, b) => b.pedidos - a.pedidos);
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const totSep = [...g.values()].filter((x) => x.funcao === 'Separação').reduce((t, x) => t + x.pedidos, 0);
+    const totConf = [...g.values()].filter((x) => x.funcao === 'Conferência').reduce((t, x) => t + x.pedidos, 0);
+    const linhas = [...g.values()].map((x) => {
+      const min = x.minutos.reduce((t, m) => t + m, 0); const h = min / 60;
+      const tot = x.funcao === 'Separação' ? totSep : totConf;
+      return { grupo: x.grupo, pessoa: x.pessoa, funcao: x.funcao, pedidos: x.pedidos, finalizados: x.finalizados, andamento: x.andamento, etiquetas: x.etiquetas, peso: r1(x.peso),
+        participacao: tot ? r1((x.pedidos / tot) * 100) : null, tempo_medio: media(x.minutos), horas: x.minutos.length ? r1(h) : null,
+        etq_pedido: x.pedidos ? r1(x.etiquetas / x.pedidos) : null, etq_hora: h > 0 ? r1(x.etqMin / h) : null, min_etq: x.etqMin && min ? r1(min / x.etqMin) : null,
+        kg_hora: h > 0 ? r1(x.pesoMin / h) : null, dias: x.dias.size, por_dia: x.dias.size ? r1(x.pedidos / x.dias.size) : null, primeiro: x.primeiro, ultimo: x.ultimo };
+    }).sort((a, b) => (a.funcao === b.funcao ? b.pedidos - a.pedidos : a.funcao === 'Separação' ? -1 : 1));
+    const seps = linhas.filter((l) => l.funcao === 'Separação');
+    // Ritmo da equipe: só os pedidos com início e fim (o tempo dos que estão em andamento ainda não fechou).
+    const comTempo = ls.filter((p) => noPeriodo(quandoSep(p), de, ate) && p.sep_minutos != null && p.sep_minutos >= 0 && p.sep_minutos < 24 * 60);
+    const minSep = comTempo.map((p) => p.sep_minutos);
+    const hSep = minSep.reduce((t, m) => t + m, 0) / 60;
+    const etqComTempo = comTempo.reduce((t, p) => t + (Number(p.qtd_etiquetas) || 0), 0);
+    const etqSep = seps.reduce((t, l) => t + l.etiquetas, 0);
+    const top = seps.filter((l) => l.etq_hora != null).sort((a, b) => b.etq_hora - a.etq_hora)[0];
     return {
-      colunas: [['grupo', 'Separador'], ['pedidos', 'Pedidos', 'num'], ['finalizados', 'Finalizados', 'num'], ['etiquetas', 'Etiquetas', 'num'], ['peso', 'Peso (kg)', 'dec'],
-        ['tempo_medio', 'Tempo médio por pedido (min)', 'dec'], ['dias', 'Dias trabalhados', 'num'], ['por_dia', 'Pedidos por dia', 'dec'], ['kg_hora', 'Kg por hora', 'dec']],
-      linhas, agrupado: true,
-      resumo: [['Separadores', linhas.length], ['Pedidos separados', ls.length], ['Tempo médio geral (min)', media(ls.map((p) => p.sep_minutos)), 'dec'],
-        ['Pedidos sem separador no período', (await lista(req, q, de, ate)).filter((p) => !p.separador && (p.sep_inicio || p.sep_fim)).length]],
+      colunas: [['pessoa', 'Pessoa'], ['funcao', 'Função'], ['pedidos', 'Pedidos', 'num'], ['participacao', '% dos pedidos', 'dec'], ['finalizados', 'Finalizados', 'num'], ['andamento', 'Em andamento', 'num'],
+        ['etiquetas', 'Etiquetas', 'num'], ['peso', 'Peso (kg)', 'dec'], ['tempo_medio', 'Tempo médio por pedido (min)', 'dec'], ['horas', 'Horas trabalhadas', 'dec'],
+        ['etq_pedido', 'Etiquetas por pedido', 'dec'], ['etq_hora', 'Etiquetas por hora', 'dec'], ['min_etq', 'Min por etiqueta', 'dec'], ['kg_hora', 'Kg por hora', 'dec'],
+        ['dias', 'Dias trabalhados', 'num'], ['por_dia', 'Pedidos por dia', 'dec'], ['primeiro', 'Primeiro início'], ['ultimo', 'Último início']],
+      linhas, agrupado: true, drillRotulo: 'pessoa',
+      resumo: [['Separadores', seps.length], ['Conferentes', linhas.length - seps.length], ['Pedidos separados', ls.filter((p) => noPeriodo(quandoSep(p), de, ate) && p.separador).length],
+        ['Etiquetas separadas', etqSep], ['Tempo médio de separação (min)', media(minSep), 'dec'], ['Etiquetas por hora (equipe)', hSep > 0 ? r1(etqComTempo / hSep) : null, 'dec'],
+        ['Mais etiquetas por hora', top ? `${top.pessoa} (${String(top.etq_hora).replace('.', ',')}/h)` : null, 'texto'],
+        ['Pedidos separados sem separador no WMS', ls.filter((p) => !p.separador && noPeriodo(quandoSep(p), de, ate) && (p.sep_inicio || p.sep_fim)).length]],
     };
   }
   async function produtividadeDetalhe(req, q, de, ate, valor) {
-    const ls = (await lista(req, q, de, ate)).filter((p) => dosSeparadores(p).some((s) => s === valor));
-    return { colunas: [...COL_BASE, ['situacao', 'Situação'], ['sep_inicio', 'Início', 'datahora'], ['sep_fim', 'Fim', 'datahora'], ['sep_minutos', 'Minutos', 'num'], ['qtd_etiquetas', 'Etiquetas', 'num'], ['peso', 'Peso (kg)', 'dec']],
-      linhas: ls.map((p) => ({ ...base(p), situacao: p.situacao, sep_inicio: p.sep_inicio, sep_fim: p.sep_fim, sep_minutos: p.sep_minutos, qtd_etiquetas: p.qtd_etiquetas })) };
+    const conf = String(valor).endsWith(CONF); const nome = conf ? String(valor).slice(0, -CONF.length) : String(valor);
+    const ls = (await trabalhados(req, q, de, ate)).filter((p) => (conf ? noPeriodo(quandoConf(p), de, ate) && nomes(p.conferente).includes(nome) : noPeriodo(quandoSep(p), de, ate) && dosSeparadores(p).includes(nome)));
+    const etqH = (e, m) => (e && m > 0 ? Math.round((e / (m / 60)) * 10) / 10 : null);
+    return { colunas: [...COL_BASE, ['situacao', 'Situação'], ['inicio', conf ? 'Início da conferência' : 'Início da separação', 'datahora'], ['fim', 'Fim', 'datahora'], ['minutos', 'Minutos', 'num'],
+      ['qtd_etiquetas', 'Etiquetas', 'num'], ['etq_hora', 'Etiquetas por hora', 'dec'], ['peso', 'Peso (kg)', 'dec']],
+      linhas: ls.map((p) => { const ini = conf ? p.conf_inicio : p.sep_inicio; const fim = conf ? p.conf_fim : p.sep_fim; const m = conf ? p.conf_minutos : p.sep_minutos;
+        return { ...base(p), situacao: p.situacao, inicio: ini, fim, minutos: m, qtd_etiquetas: p.qtd_etiquetas, etq_hora: etqH(Number(p.qtd_etiquetas) || 0, m) }; })
+        .sort((a, b) => String(a.inicio || '').localeCompare(String(b.inicio || ''))) };
   }
 
   // 112 ---------------------------------------------------------------------------------------------------------------
@@ -272,8 +314,8 @@ module.exports = function criar() {
       desc: 'Cada pedido em aberto pela etapa em que está e há quanto tempo: aguardando ou integrado no WMS sem separar acima de 24 h, em separação ou conferência acima de 4 h, separado sem nota acima de 8 h.' },
     110: { titulo: 'Tempo de cada etapa (do pedido à coleta)', grupo: G2, tela: T, rodar: ciclo,
       desc: 'Do pedido no ERP até a coleta: liberação comercial, separação, conferência, nota fiscal e coleta, com as horas de cada etapa, o tempo total (pedido → NF e pedido → coleta) e onde está o gargalo.' },
-    111: { titulo: 'Produtividade por separador', grupo: G2, tela: T, rodar: produtividade, detalhe: produtividadeDetalhe,
-      desc: 'Pedidos, etiquetas, peso e tempo médio de separação de cada separador no período (clique para ver os pedidos). Ajuda a dimensionar a equipe e a treinar.' },
+    111: { titulo: 'Produtividade por separador e conferente', grupo: G2, tela: T, rodar: produtividade, detalhe: produtividadeDetalhe,
+      desc: 'Pela data em que a separação ou a conferência aconteceu: pedidos, etiquetas, peso, horas trabalhadas, etiquetas por hora, minutos por etiqueta, kg por hora e o que ficou em andamento, de cada separador e conferente (clique para ver os pedidos). Ajuda a dimensionar a equipe e a treinar.' },
     116: { titulo: 'Entrada × saída por dia', grupo: G2, tela: T, rodar: porDia, detalhe: porDiaDetalhe,
       desc: 'Por dia: pedidos liberados pelo comercial, separados e faturados, e o saldo que fica acumulado. Se entra mais do que sai, a capacidade do armazém ou do faturamento não acompanha.' },
     113: { titulo: 'Resumo por situação', grupo: G3, tela: T, rodar: porSituacao, detalhe: porSituacaoDetalhe,

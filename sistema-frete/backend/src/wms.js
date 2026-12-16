@@ -875,6 +875,15 @@ async function completarOs(sessao, c, expedicao, { semApontamento = false } = {}
   } catch (e) { /* tela de apontamento fora: fica o da OS */ }
   return os;
 }
+// Expedições em separação no WMS sem o início da separação gravado (status EM SEPARACAO ou etiquetas/mapa já impressos).
+async function expedicoesSemSeparador(limite) {
+  const { rows } = await pool.query(`SELECT expedicao_numero FROM pedidos_wms
+     WHERE expedicao_numero IS NOT NULL AND separacao_inicio IS NULL AND COALESCE(status, '') !~* '^(CANCELAD|FINALIZADO)'
+       AND (COALESCE(status, '') ~* 'SEPARA' OR etiquetas_impressas_em IS NOT NULL)
+       AND (apont_consultado_em IS NULL OR apont_consultado_em < NOW() - INTERVAL '30 minutes')
+     GROUP BY expedicao_numero ORDER BY MIN(apont_consultado_em) NULLS FIRST, MAX(etiquetas_impressas_em) DESC NULLS LAST LIMIT $1`, [limite]);
+  return rows.map((x) => x.expedicao_numero);
+}
 // Expedições com a OS ainda incompleta (sem quem imprimiu ou sem o fim da separação): olhada de novo a cada 2 horas.
 // Expedição FINALIZADA é lida mais uma vez depois do fim (expedicao_fim) e então para.
 async function expedicoesSemOs(limite) {
@@ -883,7 +892,9 @@ async function expedicoesSemOs(limite) {
      WHERE expedicao_numero IS NOT NULL AND COALESCE(status, '') !~* '^CANCELAD'
        AND (os_consultada_em IS NULL OR (os_consultada_em < NOW() - INTERVAL '2 hours' AND (usuario IS NULL OR separacao_fim IS NULL OR conferencia_fim IS NULL)
             AND (COALESCE(status, '') !~* '^FINALIZADO' OR os_consultada_em < expedicao_fim)))
-     GROUP BY expedicao_numero ORDER BY MAX(atualizado_em) DESC LIMIT $1`, [limite]);
+     GROUP BY expedicao_numero
+     -- Por vez: primeiro as em aberto (não finalizadas), e entre elas a que está há mais tempo sem ser olhada (nunca lida antes de tudo).
+     ORDER BY BOOL_AND(COALESCE(status, '') ~* '^FINALIZADO'), MIN(os_consultada_em) NULLS FIRST, MAX(atualizado_em) DESC LIMIT $1`, [limite]);
   return rows.map((x) => x.expedicao_numero);
 }
 
@@ -1034,9 +1045,21 @@ async function consultar({ origem = 'manual' } = {}) {
         if (n) porCarga.separacao = n;
       }
     } catch (e) { porCarga.erro_separacao = e.message; }
+    // Em separação no WMS e ainda sem o início gravado (a busca do período não trouxe): uma busca por expedição, até 15 por rodada.
+    try {
+      let n = 0;
+      for (const exp of await expedicoesSemSeparador(15)) {
+        await esperar(500);
+        const ap = await buscarApontamentos(sessao, c, { expedicao: exp });
+        if (ap.sessao_caiu) break;
+        await pool.query('UPDATE pedidos_wms SET apont_consultado_em = NOW() WHERE expedicao_numero = $1', [String(exp)]);
+        if (await gravarSeparacao(exp, separacaoDaExpedicao(ap.linhas, exp))) n += 1;
+      }
+      if (n) porCarga.separacao_exp = n;
+    } catch (e) { porCarga.erro_separacao = porCarga.erro_separacao || e.message; }
     const total = pedidos.length + porCarga.pedidos;
     const msg = `${g.linhas.length} expedição(ões) de ${dataBr(de)} a ${dataBr(hoje)}${incompleto ? ` (o WMS diz ${g.total}; vieram ${g.linhas.length})` : ''}`
-      + `${porCarga.consultadas ? `; ${porCarga.consultadas} pedido(s) consultados pela carga, ${porCarga.achadas} achado(s) no WMS` : ''}${porCarga.os ? `; ${porCarga.os} OS com quem imprimiu` : ''}${porCarga.separacao ? `; separador em ${porCarga.separacao} pedido(s)` : ''}${porCarga.erro_separacao ? `; separação: ${porCarga.erro_separacao}` : ''}; ${total} pedido(s) atualizados`
+      + `${porCarga.consultadas ? `; ${porCarga.consultadas} pedido(s) consultados pela carga, ${porCarga.achadas} achado(s) no WMS` : ''}${porCarga.os ? `; ${porCarga.os} OS com quem imprimiu` : ''}${porCarga.separacao ? `; separador em ${porCarga.separacao} pedido(s)` : ''}${porCarga.separacao_exp ? `; separação achada em ${porCarga.separacao_exp} expedição(ões) uma a uma` : ''}${porCarga.erro_separacao ? `; separação: ${porCarga.erro_separacao}` : ''}; ${total} pedido(s) atualizados`
       + ` (${origem}, ${Math.round((Date.now() - inicio) / 100) / 10} s)`;
     await registrar(true, msg, total);
     return { ok: true, expedicoes: g.linhas.length, pedidos: total, gravados, total_wms: g.total, incompleto, por_carga: porCarga, msg };
@@ -1270,4 +1293,4 @@ async function testar() {
 }
 
 module.exports = {
-  lerAndamentoConf, linksEtiquetas, lerEtqPendentes, conferenciaAgora, lerSeparacoesJson, diagnosticoTela, lerApontamentos, separacaoDaExpedicao, formularioBusca, testarSeparacao, andamentosOs, lerResumo, lerOs, lerImpressao, lerSeparacao, lerConferencia, descreverOs, testarOs, consultarCarga, buscarTodos, pausar, lerGrid, paraPedidos, urlBusca, consultar, situacao, talvezConsultar, agendar, avisoDoLogin, config, salvarConfig, diagnosticar, testar, testarTela, entrar, Sessao, descreverTela, textoTela, lerHtml, caminhosApi, montarTexto, urlValida };
+  expedicoesSemSeparador, expedicoesSemOs, lerAndamentoConf, linksEtiquetas, lerEtqPendentes, conferenciaAgora, lerSeparacoesJson, diagnosticoTela, lerApontamentos, separacaoDaExpedicao, formularioBusca, testarSeparacao, andamentosOs, lerResumo, lerOs, lerImpressao, lerSeparacao, lerConferencia, descreverOs, testarOs, consultarCarga, buscarTodos, pausar, lerGrid, paraPedidos, urlBusca, consultar, situacao, talvezConsultar, agendar, avisoDoLogin, config, salvarConfig, diagnosticar, testar, testarTela, entrar, Sessao, descreverTela, textoTela, lerHtml, caminhosApi, montarTexto, urlValida };

@@ -820,7 +820,9 @@ def parte_uso(g):
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Limites</b> '
         '(quem edita registros) muda o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
         'sem separador 2 h, com separador 4 h, em conferência 4 h, finalizados 8 h).',
-        '<b>Excel</b> (no alto): <b>Só esta aba</b> ou <b>Todas as abas</b> (uma planilha por aba), com os filtros da tela (busca e Só 2a '
+        'Com pedidos marcados nas caixinhas da aba 2, o Excel e o PDF levam <b>só os marcados</b> (os botões mostram quantos, por exemplo "Excel (8)" e "PDF (8)"); '
+        'sem nenhum marcado, levam a aba inteira. '
+        '<b>Excel</b> (no alto): <b>Só esta aba</b> (ou <b>Só os N marcados</b>) ou <b>Todas as abas</b> (sempre tudo) (uma planilha por aba), com os filtros da tela (busca e Só 2a '
         'liberação): pedido, cliente, nome curto, volumes, o tempo em horas, as colunas da aba (situação no WMS, separador, conferente, quem '
         'emitiu, se cabe, NF no ERP, alerta de cancelado), observação, quando e quem a gravou e a 2a liberação. <b>PDF</b>: a aba aberta, em '
         'folha deitada, pronta para imprimir ou "Salvar como PDF", com a data, os filtros e o pode mandar no topo; atrasados em vermelho e '

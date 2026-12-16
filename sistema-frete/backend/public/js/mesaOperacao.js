@@ -255,9 +255,9 @@
         <label class="mx-check" title="Só os pedidos liberados de novo: mais de um e-mail de liberação do comercial (selo roxo) ou nova Data Integração no WMS (selo laranja)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <span class="mx-hora">Atualizado às ${esc(d.agora.slice(11, 16))}</span>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
-        <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="Exportar para o Excel">⬇ Excel</button>
-          <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">Só esta aba</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
-        <button class="btn btn-secundario mx-btn" id="mxaPdf" title="Abre a aba pronta para imprimir ou salvar em PDF">📄 PDF</button>
+        <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="${selExp() ? `Exportar só os ${selExp()} pedido(s) marcados` : 'Exportar para o Excel'}">⬇ Excel${selExp() ? ` (${selExp()})` : ''}</button>
+          <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">${selExp() ? `Só os ${selExp()} marcados` : 'Só esta aba'}</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
+        <button class="btn btn-secundario mx-btn" id="mxaPdf" title="${selExp() ? `PDF só com os ${selExp()} pedido(s) marcados` : 'Abre a aba pronta para imprimir ou salvar em PDF'}">📄 PDF${selExp() ? ` (${selExp()})` : ''}</button>
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Limite de horas de cada aba para o pedido ficar vermelho">⚙ Limites</button>' : ''}
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
@@ -401,6 +401,9 @@
   };
   const nomeAba = (id) => (dadosAbas.abas.find((a) => a.id === id) || {}).nome || id;
   const filtrosTxt = () => [buscaAbas ? `busca "${buscaAbas}"` : '', soReint ? 'só 2ª liberação' : ''].filter(Boolean).join(' · ');
+  // Pedidos marcados (caixinhas) na aba atual: o Excel e o PDF levam só eles; sem nenhum marcado, a aba inteira.
+  const doMarcados = (ls) => (selExp() ? ls.filter((l) => marcados.has(String(l.pedido))) : ls);
+  const selExp = () => (dadosAbas?.linhas || []).filter((l) => marcados.has(String(l.pedido))).length;
   async function linhasDa(aba) {
     // Na ordem escolhida na tela (título da coluna), quando houver.
     if (aba === abaAtual) return ordenar(dadosAbas.linhas, lerOrdem(aba));
@@ -412,14 +415,15 @@
   async function exportarExcelAbas(abas) {
     const folhas = [];
     for (const aba of abas) {
-      const ls = await linhasDa(aba); const cols = COLS_EXP(aba);
+      // Uma aba só: com pedidos marcados, só eles. Todas as abas: tudo.
+      const ls = abas.length === 1 && aba === abaAtual ? doMarcados(await linhasDa(aba)) : await linhasDa(aba); const cols = COLS_EXP(aba);
       folhas.push({ nome: FOLHA[aba] || nomeAba(aba).slice(0, 31), colunas: cols.map((c) => (c[2] && /há$/.test(c[0]) ? `${c[0]} (horas)` : c[0])), linhas: ls.map((l) => cols.map((c) => (c[2] ? c[2](l) : c[1](l)))) });
     }
     const quando = dadosAbas.agora.replace(/[: ]/g, '-');
-    await window.exportarExcel(`mesa-de-operacao-${abas.length === 1 ? abas[0] : 'todas'}-${quando}`, folhas);
+    await window.exportarExcel(`mesa-de-operacao-${abas.length === 1 ? abas[0] + (selExp() ? '-marcados' : '') : 'todas'}-${quando}`, folhas);
   }
   function exportarPdf() {
-    const d = { ...dadosAbas, linhas: ordenar(dadosAbas.linhas, lerOrdem(abaAtual)) }; const cols = COLS_EXP(abaAtual);
+    const d = { ...dadosAbas, linhas: doMarcados(ordenar(dadosAbas.linhas, lerOrdem(abaAtual))) }; const cols = COLS_EXP(abaAtual);
     const w = window.open('', '_blank'); if (!w) { mostrarAlerta('Libere as janelas (pop-ups) deste site para gerar o PDF.', { tipo: 'erro' }); return; }
     const cap = d.capacidade == null ? '' : `Pode mandar para a expedição: ${num(Math.max(0, d.pode_mandar))} vol. (capacidade ${num(d.capacidade)}, na expedição ${num(d.na_expedicao)} vol.)`;
     w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mesa de operação — ${esc(nomeAba(abaAtual))}</title><style>
@@ -429,7 +433,7 @@
       th, td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; vertical-align: top; } th { background: #eee; font-size: 10px; } tr.verm td { color: #b91c1c; } tr.alerta td { background: #fee2e2; }
       td.n { text-align: right; white-space: nowrap; }
     </style></head><body><div class="acoes"><button onclick="window.print()">Imprimir / Salvar em PDF</button> <small>No destino da impressão, escolha "Salvar como PDF".</small></div>
-      <h1>Mesa de operação — ${esc(nomeAba(abaAtual))} (${d.linhas.length} pedido(s))</h1>
+      <h1>Mesa de operação — ${esc(nomeAba(abaAtual))} (${d.linhas.length} pedido(s)${selExp() ? ' marcados' : ''})</h1>
       <p class="sub">${esc(dh(d.agora))}${filtrosTxt() ? ` · ${esc(filtrosTxt())}` : ''}${cap ? ` · ${esc(cap)}` : ''}</p>
       <table><thead><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>
       ${d.linhas.map((l) => `<tr class="${l.alerta ? 'alerta' : l.vermelho ? 'verm' : ''}">${cols.map((c) => `<td class="${['Volumes', 'Acumulado'].includes(c[0]) ? 'n' : ''}">${esc(c[1](l))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}">Nada nesta aba.</td></tr>`}

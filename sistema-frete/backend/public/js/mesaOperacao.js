@@ -556,6 +556,9 @@
       <small class="mx-conf-fonte">${lendo ? '⟳ lendo a conferência no WMS…' : `Expedição ${esc(p.exp_wms || '—')}${p.conf_lida_em ? ` · lido do WMS em ${esc(dh(p.conf_lida_em))}` : ''} (os números são da expedição)`}</small></div>`;
   }
 
+  const etqFicha = (p) => (p.etiquetas_em || p.usuario
+    ? `<div class="mx-etq">🏷 Etiquetas impressas${p.etiquetas_em ? ` em <b>${esc(dh(p.etiquetas_em))}</b>` : ''}${p.usuario ? ` por <b>${esc(p.usuario)}</b>` : ''}${p.qtd_etiquetas != null ? ` · ${num(p.qtd_etiquetas)} etiquetas` : ''}</div>`
+    : p.data_inicial && !p.cancelado ? '<div class="mx-etq nao">🏷 Etiquetas ainda não impressas</div>' : '');
   async function abrirFicha(pedido, { lida = false } = {}) {
     const f = await api(`/pedido/${encodeURIComponent(pedido)}`);
     const p = f.pedido;
@@ -573,13 +576,11 @@
       ...(p.lib_comercial_qtd > 1 ? p.lib_comercial_lista.map((l, i) => [`${i + 1}ª liberação comercial`, l.em, l.de ? `por ${l.de}` : ''])
         : [['Liberação comercial', p.lib_comercial, p.lib_comercial ? (p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '') : '⚠ Sem e-mail de liberação do comercial']]),
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
-      ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : ''])
-        : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '']]),
-      // Separação começa com a impressão das etiquetas: sem o início lido do WMS, vale a data da impressão; mostra quem imprimiu.
-      ['Início da separação', p.sep_inicio || p.etiquetas_em, [
-        p.separador ? `👤 separador ${p.separador}` : '',
-        p.etiquetas_em || p.usuario ? `🏷 etiquetas impressas${p.etiquetas_em ? ` em ${dh(p.etiquetas_em)}` : ''}${p.usuario ? ` por ${p.usuario}` : ''}${p.qtd_etiquetas != null ? ` (${p.qtd_etiquetas} etiquetas)` : ''}` : '',
-      ].filter(Boolean).join(' · ')],
+      // Impressão das etiquetas (OS do WMS): quadro embaixo da situação no WMS, na (última) integração; antes de imprimir, em cinza.
+      ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : '', i === p.wms_integracoes.length - 1 ? etqFicha(p) : ''])
+        : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '', etqFicha(p)]]),
+      // Início da separação: só a data em que o separador começou (lida do WMS), nunca a da impressão das etiquetas.
+      ['Início da separação', p.sep_inicio, p.separador ? `👤 separador ${p.separador}` : ''],
       ['Fim da separação', p.sep_fim, ''],
       ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : '', blocoConf(p, lendo)],
       ['Fim da conferência', p.conf_fim, ''],

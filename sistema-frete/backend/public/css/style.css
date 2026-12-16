@@ -2645,3 +2645,5 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-tab th.mxa-ord:hover { color: var(--azul); }
 .mxa-tab th.mxa-ord span { opacity: .35; font-size: 10px; }
 .mxa-tab th.mxa-ord.ativa { color: var(--azul); }
+.mx-etq { flex-basis: 100%; margin: 3px 0 1px; padding: 5px 9px; border-radius: 7px; background: rgba(59, 104, 232, .08); border: 1px solid rgba(59, 104, 232, .3); color: var(--texto); font-size: 12.5px; }
+.mx-etq.nao { background: transparent; border-style: dashed; border-color: var(--borda); color: var(--texto-fraco); }

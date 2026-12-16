@@ -184,6 +184,10 @@
     const d = { ...dadosAbas, linhas: ordenar(dadosAbas.linhas, ord) }; const pode = d.pode_mandar; const cap = d.capacidade;
     const cor = cap == null ? '' : pode <= 0 ? 'ruim' : pode < cap * 0.25 ? 'medio' : 'bom';
     const foco = document.activeElement?.id;
+    // Guarda a rolagem da lista (e da página) para não voltar ao primeiro pedido a cada marcação ou atualização (só na mesma aba).
+    const mesmaAba = cont.dataset.mxaAba === abaAtual;
+    const rolLista = mesmaAba ? cont.querySelector('.mxa-lista .nf-rolagem')?.scrollTop || 0 : 0;
+    const rolPag = { x: window.scrollX, y: window.scrollY };
     // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
     // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente.
@@ -267,7 +271,10 @@
         <div class="nf-rolagem" style="max-height:calc(100vh - 330px);"><table class="tabela pd-compacta mxa-tab"><thead><tr>${abaAtual === 'emitir' ? '<th></th>' : ''}${COLS[abaAtual].map((c) => (CHAVE_ORD(c) ? `<th class="mxa-ord${ord?.col === c ? ' ativa' : ''}" data-mxa-ord="${esc(c)}" title="Clique para ordenar (de novo para inverter; 3ª vez volta à ordem da aba)">${esc(c)} ${ord?.col === c ? (ord.dir === 'desc' ? '▼' : '▲') : '<span>⇅</span>'}</th>` : `<th>${esc(c)}</th>`)).join('')}</tr></thead>
           <tbody>${corpo || `<tr><td colspan="10" class="mx-vazio">Nada pendente em ${esc(aba.nome)}. 👍</td></tr>`}</tbody></table></div>
       </div>`;
-    if (foco && $(foco)) { const el = $(foco); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+    cont.dataset.mxaAba = abaAtual;
+    if (rolLista) { const r = cont.querySelector('.mxa-lista .nf-rolagem'); if (r) r.scrollTop = rolLista; }
+    if (mesmaAba) window.scrollTo(rolPag.x, rolPag.y);
+    if (foco && $(foco)) { const el = $(foco); el.focus({ preventScroll: true }); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
     ligarAbas();
   }
 

@@ -3,7 +3,7 @@
 // Os dados vêm da tela Pedidos (src/pedidos.js: planilha Timeline do ERP + WMS + liberação comercial + observações), com
 // o mesmo filtro de status/tipo do ERP e a mesma restrição de cliente do usuário.
 //  107 Separados e ainda sem nota fiscal          108 Em separação sem separador apontado
-//  109 Liberados aguardando separação (fila)      110 Tempo de cada etapa (ciclo do pedido)
+//  109 Liberados aguardando separação (fila)      110 Tempo de cada etapa (do pedido à coleta)
 //  111 Produtividade por separador                112 Pedidos parados além do limite (gargalos)
 //  113 Resumo por situação                        114 Pedidos com observação
 //  116 Entrada × saída por dia (liberados, separados, faturados)
@@ -103,27 +103,46 @@ module.exports = function criar() {
   }
 
   // 110 ---------------------------------------------------------------------------------------------------------------
+  // Ciclo completo: do pedido no ERP (a liberação do pedido na Timeline, DT_PEDIDO_LIBERADO — a data mais antiga que o ERP manda;
+  // se o comercial liberou antes, vale ela) até a coleta (saída registrada; sem ela, a data da coleta ou a emissão do CT-e).
+  const ETAPAS = [['e0', 'Pedido → liberação comercial'], ['e1', 'Liberação → início da separação'], ['e2', 'Separação'], ['e3', 'Separação → fim da conferência'],
+    ['e4', 'Conferência → nota fiscal'], ['e5', 'Nota fiscal → coleta']];
+  const comHora = (d) => (d && String(d).length <= 10 ? `${d} 12:00` : d || null);
+  const antes = (a, b) => (!a ? b : !b ? a : a <= b ? a : b);
+  // Com uma das pontas só com o dia (NF, coleta sem hora), o mesmo dia conta 0 h em vez de ficar sem valor.
+  const horasDia = (a, b) => horas(a, b) ?? (a && b && String(a).slice(0, 10) === String(b).slice(0, 10) ? 0 : null);
   async function ciclo(req, q, de, ate) {
     const linhas = (await lista(req, q, de, ate)).filter((p) => p.situacao !== 'Cancelado').map((p) => {
       const lib = liberado(p);
-      const e1 = horas(lib, p.sep_inicio); const e2 = horas(p.sep_inicio, p.sep_fim); const e3 = horas(p.sep_fim, p.conf_fim);
-      const e4 = p.emissao_nf ? horas(String(p.conf_fim || p.sep_fim || '').slice(0, 10) || null, p.emissao_nf) : null;
-      const total = horas(lib, p.emissao_nf ? `${p.emissao_nf} 12:00` : null);
-      const etapas = { 'Liberação até a separação': e1, Separação: e2, 'Separação até o fim da conferência': e3 };
-      const maior = Object.entries(etapas).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1])[0];
-      return { ...base(p), situacao: p.situacao, lib, sep_inicio: p.sep_inicio, sep_fim: p.sep_fim, conf_fim: p.conf_fim, emissao_nf: p.emissao_nf,
-        e1, e2, e3, e4: e4 == null ? null : Math.round(e4 / 24), total_dias: total == null ? null : Math.round(total / 2.4) / 10, gargalo: maior ? maior[0] : null };
+      const pedido = antes(p.liberado_em || null, p.lib_comercial || null) || comHora(p.data_pedido);
+      const coleta = p.saida_em || comHora(p.data_coleta) || comHora(p.emissao_cte);
+      const nf = comHora(p.emissao_nf);
+      const fimConf = p.conf_fim || p.sep_fim;
+      const h = { e0: p.lib_comercial ? horas(pedido, lib) : null, e1: horas(lib, p.sep_inicio), e2: horas(p.sep_inicio, p.sep_fim), e3: horas(p.sep_fim, p.conf_fim),
+        e4: horasDia(fimConf, nf), e5: horasDia(nf, coleta) };
+      const maior = ETAPAS.map(([k, nome]) => [nome, h[k]]).filter(([, v]) => v != null && v > 0).sort((a, b) => b[1] - a[1])[0];
+      const dias = (x) => (x == null ? null : Math.round(x / 2.4) / 10);
+      return { ...base(p), situacao: p.situacao, pedido_em: pedido, lib, data_inicial: p.data_inicial, etiquetas_em: p.etiquetas_em, sep_inicio: p.sep_inicio, sep_fim: p.sep_fim,
+        conf_fim: p.conf_fim, emissao_nf: p.emissao_nf, coleta, coleta_como: p.saida_em ? 'saída' : p.data_coleta ? 'data da coleta' : p.emissao_cte ? 'emissão do CT-e' : null,
+        transportadora: p.transportadora || null, ...h, total_nf_dias: dias(horasDia(pedido, nf)), total_dias: dias(horasDia(pedido, coleta)), gargalo: maior ? maior[0] : null };
     });
     const conta = (k) => linhas.filter((l) => l.gargalo === k).length;
+    const mais = ETAPAS.map(([, n]) => n).filter((n) => conta(n)).sort((a, b) => conta(b) - conta(a))[0];
+    const coletados = linhas.filter((l) => l.coleta);
     return {
-      colunas: [...COL_BASE, ['situacao', 'Situação'], ['lib', 'Liberado pelo comercial', 'datahora'], ['sep_inicio', 'Início separação', 'datahora'], ['sep_fim', 'Fim separação', 'datahora'],
-        ['conf_fim', 'Fim conferência', 'datahora'], ['emissao_nf', 'Emissão NF', 'data'], ['e1', 'Liberação → separação (h)', 'dec'], ['e2', 'Separação (h)', 'dec'],
-        ['e3', 'Separação → fim conferência (h)', 'dec'], ['e4', 'Conferência → NF (dias)', 'num'], ['total_dias', 'Liberação → NF (dias)', 'dec'], ['gargalo', 'Etapa mais demorada'], ['peso', 'Peso (kg)', 'dec']],
+      colunas: [...COL_BASE, ['situacao', 'Situação'], ['pedido_em', 'Pedido no ERP', 'datahora'], ['lib', 'Liberado pelo comercial', 'datahora'], ['data_inicial', 'Integrado no WMS', 'datahora'],
+        ['etiquetas_em', 'Etiquetas impressas', 'datahora'], ['sep_inicio', 'Início separação', 'datahora'], ['sep_fim', 'Fim separação', 'datahora'], ['conf_fim', 'Fim conferência', 'datahora'],
+        ['emissao_nf', 'Emissão NF', 'data'], ['coleta', 'Coleta', 'datahora'], ['coleta_como', 'Coleta pela'], ['transportadora', 'Transportadora'],
+        ['e0', 'Pedido → lib. comercial (h)', 'dec'], ['e1', 'Liberação → separação (h)', 'dec'], ['e2', 'Separação (h)', 'dec'], ['e3', 'Separação → fim conferência (h)', 'dec'],
+        ['e4', 'Conferência → NF (h)', 'dec'], ['e5', 'NF → coleta (h)', 'dec'], ['total_nf_dias', 'Pedido → NF (dias)', 'dec'], ['total_dias', 'Pedido → coleta (dias)', 'dec'],
+        ['gargalo', 'Etapa mais demorada'], ['peso', 'Peso (kg)', 'dec']],
       linhas,
-      resumo: [['Pedidos', linhas.length], ['Média liberação → separação (h)', media(linhas.map((l) => l.e1)), 'dec'], ['Média da separação (h)', media(linhas.map((l) => l.e2)), 'dec'],
-        ['Média separação → fim conferência (h)', media(linhas.map((l) => l.e3)), 'dec'], ['Média conferência → NF (dias)', media(linhas.map((l) => l.e4)), 'dec'],
-        ['Média liberação → NF (dias)', media(linhas.map((l) => l.total_dias)), 'dec'],
-        ['Gargalo mais comum', ['Liberação até a separação', 'Separação', 'Separação até o fim da conferência'].sort((a, b) => conta(b) - conta(a))[0] || '—']],
+      resumo: [['Pedidos', linhas.length], ['Coletados', coletados.length], ['Média pedido → coleta (dias)', media(linhas.map((l) => l.total_dias)), 'dec'],
+        ['Média pedido → NF (dias)', media(linhas.map((l) => l.total_nf_dias)), 'dec'],
+        ['Média pedido → lib. comercial (h)', media(linhas.map((l) => l.e0)), 'dec'], ['Média liberação → separação (h)', media(linhas.map((l) => l.e1)), 'dec'],
+        ['Média da separação (h)', media(linhas.map((l) => l.e2)), 'dec'], ['Média separação → fim conferência (h)', media(linhas.map((l) => l.e3)), 'dec'],
+        ['Média conferência → NF (h)', media(linhas.map((l) => l.e4)), 'dec'], ['Média NF → coleta (h)', media(linhas.map((l) => l.e5)), 'dec'],
+        ['Gargalo mais comum', mais || null, 'texto']],
     };
   }
 
@@ -251,8 +270,8 @@ module.exports = function criar() {
       desc: 'Pedidos liberados pelo comercial que ainda não começaram a ser separados: os já integrados no WMS (status INTEGRADO) e os que nem chegaram ao WMS, por tempo de espera. Para priorizar a fila do armazém.' },
     112: { titulo: 'Pedidos parados além do limite', grupo: G1, tela: T, semPeriodo: true, rodar: parados,
       desc: 'Cada pedido em aberto pela etapa em que está e há quanto tempo: aguardando ou integrado no WMS sem separar acima de 24 h, em separação ou conferência acima de 4 h, separado sem nota acima de 8 h.' },
-    110: { titulo: 'Tempo de cada etapa (ciclo do pedido)', grupo: G2, tela: T, rodar: ciclo,
-      desc: 'Da liberação comercial à nota fiscal: horas até começar a separar, tempo de separação, até o fim da conferência e dias até a NF; as médias mostram onde está o gargalo.' },
+    110: { titulo: 'Tempo de cada etapa (do pedido à coleta)', grupo: G2, tela: T, rodar: ciclo,
+      desc: 'Do pedido no ERP até a coleta: liberação comercial, separação, conferência, nota fiscal e coleta, com as horas de cada etapa, o tempo total (pedido → NF e pedido → coleta) e onde está o gargalo.' },
     111: { titulo: 'Produtividade por separador', grupo: G2, tela: T, rodar: produtividade, detalhe: produtividadeDetalhe,
       desc: 'Pedidos, etiquetas, peso e tempo médio de separação de cada separador no período (clique para ver os pedidos). Ajuda a dimensionar a equipe e a treinar.' },
     116: { titulo: 'Entrada × saída por dia', grupo: G2, tela: T, rodar: porDia, detalhe: porDiaDetalhe,

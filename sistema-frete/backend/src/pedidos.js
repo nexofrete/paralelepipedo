@@ -156,7 +156,7 @@ async function pedidos(req, q = {}) {
       f.cliente, f.cliente_documento AS cnpj, f.cliente_nome_curto AS nome_curto, f.cubagem_m3::float AS cubagem, f.expedicao,
       to_char(f.pedido_liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, f.cidade, f.uf, f.qtd_volumes AS volumes, COALESCE(f.peso_bruto, f.peso_kg)::float AS peso, f.valor_faturado::float AS valor,
       COALESCE(f.transportadora_cte, f.transportadora, f.transportadora_nfe) AS transportadora, LTRIM(f.numero_nf, '0') AS nf, to_char(f.data_emissao_nf, 'YYYY-MM-DD') AS emissao_nf,
-      f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
+      f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_saida, 'YYYY-MM-DD HH24:MI') AS saida_em, to_char(f.data_coleta, 'YYYY-MM-DD') AS data_coleta, to_char(f.data_emissao_cte, 'YYYY-MM-DD') AS emissao_cte, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
       (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado' OR UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C') AS cancelado, UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C' AS cancelado_erp
     FROM fretes f WHERE f.frete_principal_id IS NULL AND NULLIF(TRIM(f.numero_pedido), '') IS NOT NULL AND f.nf_entrada IS NOT TRUE
       AND COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) BETWEEN $1::date AND $2::date

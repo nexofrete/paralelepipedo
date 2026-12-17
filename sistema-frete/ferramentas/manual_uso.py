@@ -782,6 +782,17 @@ def parte_uso(g):
         'as datas. Nas listas da Mesa aparecem os dois selos: o roxo (liberado de novo pelo e-mail do comercial) e o laranja (nova '
         'integração no WMS); a caixa <b>Só 2a liberação</b> mostra só os pedidos com um dos dois, em todas as abas. O DTH_INICIO do Dados de Expedição '
         '(início da expedição) não conta, e as datas só começam a ser guardadas a partir desta versão.',
+        '<b>Liberado de novo pelo WMS (nova expedição)</b>: o sistema também guarda o número da <b>expedição</b> de cada pedido no WMS. '
+        'Quando a atualização do WMS (automática, o botão ou a planilha) traz o pedido numa expedição diferente da que estava gravada, ele '
+        'foi liberado de novo: a expedição nova passa a valer (a antiga fica no histórico, marcada como cancelada quando o WMS diz) e o que '
+        'era da expedição antiga é limpo (quem imprimiu e quando, mapa ou etiquetas, separador, início e fim da separação e da '
+        'conferência, Box e etiquetas conferidas), para o pedido seguir o fluxo de novo pela expedição nova; o Emiti da Mesa também é '
+        'desfeito. Se o WMS trouxer as duas expedições, vale a ativa (entre as ativas, a de número maior), e a antiga cancelada nunca volta '
+        'por cima da nova. O pedido ganha o selo laranja <b>"2a lib."</b>; ao passar o mouse aparece cada expedição com a data, qual foi '
+        'cancelada e qual é a atual. Na ficha da Mesa, cada expedição vira um passo ("1a integração no WMS - expedição N (cancelada)", '
+        '"2a integração no WMS - expedição N (liberado de novo)"); na aba 2 da Mesa, o "Liberado há" conta da expedição nova; a caixa '
+        '<b>Só 2a liberação</b> e a exceção <b>Liberado de novo</b> do Fluxo em colunas também pegam esses pedidos. As expedições que já '
+        'estavam gravadas entram como a 1a de cada pedido; a troca só é percebida a partir desta versão.',
         'Pedido ainda sem nota que <b>não veio em nenhum e-mail de liberação</b> mostra o aviso "sem e-mail de liberação" na coluna Liberação comercial; na Mesa de operação, o mesmo aviso aparece em cada exceção do pedido e na ficha.',
         'Os PDFs dos e-mails de liberação também podem ir pelo <b>Carregar planilhas</b> ou ficar na <b>Pasta das planilhas</b>: o '
         'Nexofrete reconhece o PDF e lê a liberação sozinho.',

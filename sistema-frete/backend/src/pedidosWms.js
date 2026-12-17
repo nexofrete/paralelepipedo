@@ -163,8 +163,52 @@ function lerPlanilha(buffer) {
     integracoes: [...integracoes].flatMap(([n, ds]) => [...ds].map((d) => [n, d])) };
 }
 
+// Expedição nova (2ª liberação pelo WMS): o pedido que já tinha uma expedição e aparece numa outra foi liberado de novo.
+// Cada par pedido/expedição fica em pedidos_wms_expedicoes. Na mesma leitura, a expedição que vale é a ativa (não cancelada) e,
+// entre elas, a de número maior (a mais nova).
+const expNum = (x) => Number(String(x || '').replace(/\D/g, '')) || 0;
+const melhor = (a, b) => (!!a.cancelado !== !!b.cancelado ? (a.cancelado ? b : a) : expNum(b.expedicao_numero) > expNum(a.expedicao_numero) ? b : a);
+// Campos da expedição antiga que não valem para a nova (impressão, separação, conferência, OS e apontamento).
+const DA_EXPEDICAO = ['usuario', 'etiquetas_impressas_em', 'impressao_tipo', 'qtd_etiquetas', 'separacao_inicio', 'separacao_fim', 'separador', 'conferente',
+  'conferencia_inicio', 'conferencia_fim', 'conferencia_pct', 'expedicao_fim', 'imprimir', 'box', 'etq_conferidas', 'etq_pendentes', 'etq_pendentes_lista',
+  'conf_lida_em', 'os_consultada_em', 'apont_consultado_em', 'placa', 'motorista', 'itinerario'];
+async function registrarExpedicoes(linhas) {
+  const pares = linhas.filter((l) => l.numero_pedido && l.expedicao_numero);
+  if (!pares.length) return { novas: [] };
+  // O que estava gravado antes desta leitura.
+  const { rows: antes } = await pool.query('SELECT numero_pedido, expedicao_numero, cancelado FROM pedidos_wms WHERE numero_pedido = ANY($1::text[])',
+    [[...new Set(pares.map((l) => String(l.numero_pedido)))]]).catch(() => ({ rows: [] }));
+  const { rows } = await pool.query(`INSERT INTO pedidos_wms_expedicoes (numero_pedido, expedicao_numero, data_inicial, cancelada)
+      SELECT * FROM UNNEST($1::text[], $2::text[], $3::timestamp[], $4::boolean[])
+    ON CONFLICT (numero_pedido, expedicao_numero) DO UPDATE SET cancelada = COALESCE(EXCLUDED.cancelada, pedidos_wms_expedicoes.cancelada),
+      data_inicial = COALESCE(pedidos_wms_expedicoes.data_inicial, EXCLUDED.data_inicial)
+    RETURNING numero_pedido, expedicao_numero, (xmax = 0) AS nova`,
+  [pares.map((l) => String(l.numero_pedido)), pares.map((l) => String(l.expedicao_numero)), pares.map((l) => l.data_inicial ?? null), pares.map((l) => l.cancelado ?? null)])
+    .catch((e) => { console.error('[pedidos WMS] expedições:', e.message); return { rows: [] }; });
+  return { antes: new Map(antes.map((r) => [String(r.numero_pedido), r])), novas: rows.filter((r) => r.nova) };
+}
+
 // Grava (célula vazia não apaga o que já estava).
-async function gravar(linhas, origem = 'planilha') {
+async function gravar(linhasTodas, origem = 'planilha') {
+  if (!linhasTodas.length) return 0;
+  const reg = await registrarExpedicoes(linhasTodas);
+  // Um pedido por vez no INSERT (o WMS pode trazer a expedição cancelada e a nova do mesmo pedido).
+  const porPedido = new Map();
+  for (const l of linhasTodas) { const k = String(l.numero_pedido); porPedido.set(k, porPedido.has(k) ? melhor(porPedido.get(k), l) : l); }
+  let linhas = [...porPedido.values()];
+  if (reg.antes?.size) {
+    // A expedição antiga cancelada não volta por cima da nova que já está gravada.
+    linhas = linhas.filter((l) => { const a = reg.antes.get(String(l.numero_pedido)); return !(l.cancelado && a?.expedicao_numero && l.expedicao_numero && String(a.expedicao_numero) !== String(l.expedicao_numero) && !a.cancelado); });
+    // Trocou de expedição (2ª liberação): limpa o que era da expedição anterior antes de gravar a nova.
+    const trocou = linhas.filter((l) => { const a = reg.antes.get(String(l.numero_pedido)); return a?.expedicao_numero && l.expedicao_numero && String(a.expedicao_numero) !== String(l.expedicao_numero) && !l.cancelado; })
+      .map((l) => String(l.numero_pedido));
+    if (trocou.length) {
+      await pool.query(`UPDATE pedidos_wms SET ${DA_EXPEDICAO.map((c) => `${c} = NULL`).join(', ')}, cancelado = FALSE WHERE numero_pedido = ANY($1::text[])`, [trocou]);
+      // O "Emiti" da Mesa era da expedição anterior: o pedido volta a esperar as etiquetas.
+      await pool.query('DELETE FROM mesa_emissoes WHERE numero_pedido = ANY($1::text[])', [trocou]).catch(() => null);
+      console.log(`[pedidos WMS] ${trocou.length} pedido(s) em nova expedição (liberados de novo): ${trocou.slice(0, 20).join(', ')}`);
+    }
+  }
   if (!linhas.length) return 0;
   const arr = (c) => linhas.map((l) => l[c] ?? null);
   const tipos = { status: 'text', data_inicial: 'timestamp', usuario: 'text', etiquetas_impressas_em: 'timestamp', qtd_etiquetas: 'int', separacao_inicio: 'timestamp',
@@ -220,4 +264,14 @@ async function importar(buffer) {
   return { total: r.total, pedidos: r.linhas.length, gravados, colunas: r.colunas, invalidos: r.invalidos, reintegrados: novas };
 }
 
-module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, lerTabela, gravar, importar, tipoDaPlanilha, integracoesDos, registrarIntegracoes, COLUNAS };
+// Expedições de cada pedido no WMS, na ordem (mais de uma = liberado de novo pelo WMS).
+async function expedicoesDos(numeros) {
+  const ids = [...new Set((numeros || []).filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const { rows } = await pool.query(`SELECT numero_pedido, json_agg(json_build_object('exp', expedicao_numero, 'em', to_char(COALESCE(data_inicial, visto_em), 'YYYY-MM-DD HH24:MI'),
+      'cancelada', cancelada) ORDER BY COALESCE(data_inicial, visto_em), expedicao_numero) AS lista
+    FROM pedidos_wms_expedicoes WHERE numero_pedido = ANY($1::text[]) GROUP BY numero_pedido`, [ids]).catch(() => ({ rows: [] }));
+  return new Map(rows.map((r) => [r.numero_pedido, r.lista]));
+}
+
+module.exports = { dataHora, numeroBr, lerPlanilha, lerCsv, lerTabela, gravar, importar, tipoDaPlanilha, integracoesDos, registrarIntegracoes, expedicoesDos, registrarExpedicoes, COLUNAS };

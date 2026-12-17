@@ -4140,3 +4140,16 @@ CREATE TABLE IF NOT EXISTS mesa_vistos (
 );
 -- Vendedor do pedido (coluna NM_VENDEDOR, VENDEDOR ou REPRESENTANTE da Timeline do ERP, quando vier).
 ALTER TABLE fretes ADD COLUMN IF NOT EXISTS erp_vendedor VARCHAR(120);
+-- Expedições de cada pedido no WMS (src/pedidosWms.js): o pedido que aparece numa expedição diferente da que tinha foi liberado
+-- de novo (2ª liberação pelo WMS). As expedições já gravadas entram como a 1ª de cada pedido.
+CREATE TABLE IF NOT EXISTS pedidos_wms_expedicoes (
+    numero_pedido    VARCHAR(50) NOT NULL,
+    expedicao_numero VARCHAR(40) NOT NULL,
+    data_inicial     TIMESTAMP,
+    cancelada        BOOLEAN,
+    visto_em         TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (numero_pedido, expedicao_numero)
+);
+INSERT INTO pedidos_wms_expedicoes (numero_pedido, expedicao_numero, data_inicial, cancelada)
+  SELECT numero_pedido, expedicao_numero, data_inicial, cancelado FROM pedidos_wms WHERE NULLIF(TRIM(expedicao_numero), '') IS NOT NULL
+  ON CONFLICT DO NOTHING;

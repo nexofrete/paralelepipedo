@@ -52,8 +52,8 @@ const REGRAS = [
     testa: (p) => ['Em separação', 'Em conferência'].includes(p.situacao) && !p.separador },
   { id: 'sem_lib_comercial', nome: 'Sem liberação comercial', grav: 3, acao: 'Conferir com o comercial',
     testa: (p) => ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) && !p.lib_comercial },
-  { id: 'reliberado', nome: 'Liberado de novo pelo comercial', grav: 3, acao: 'Conferir com o comercial o motivo da nova liberação',
-    testa: (p) => p.lib_comercial_qtd > 1 && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) },
+  { id: 'reliberado', nome: 'Liberado de novo (comercial ou nova expedição no WMS)', grav: 3, acao: 'Conferir com o comercial o motivo da nova liberação',
+    testa: (p) => (p.lib_comercial_qtd > 1 || (p.wms_expedicoes || []).length > 1) && ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao) },
   { id: 'agendado', nome: 'Pedido agendado', grav: 3, acao: 'Acompanhar a data do agendamento',
     testa: (p) => /AGEND/.test(norm(p.obs)) && !['Entregue', 'Cancelado'].includes(p.situacao) },
 ];
@@ -125,7 +125,7 @@ async function painel(req, q = {}) {
     const cartoes = lista.filter((p) => c.sits.includes(p.situacao) && (c.id !== 'entregue' || doDia(p.data_entrega))).map((p) => {
       const h = horas(c.desde(p), agora);
       return { id: p.id, pedido: p.pedido, cliente: p.cliente || p.nome_curto, destino: p.destino || null, peso: p.peso, situacao: p.situacao, horas: h, cor: corDoTempo(h, lim),
-        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null, integracoes: p.wms_integracoes || [] };
+        pessoa: c.id === 'conferencia' ? p.conferente : p.separador, transportadora: p.transportadora, prioridade: prio.get(String(p.pedido)) || null, obs: p.obs || null, liberacoes: p.lib_comercial_qtd || 0, volumes: Number(p.qtd_etiquetas) || null, integracoes: p.wms_integracoes || [], expedicoes: p.wms_expedicoes || [] };
     }).sort((a, b) => Number(!!b.prioridade) - Number(!!a.prioridade) || (b.horas ?? -1) - (a.horas ?? -1));
     const tempos = cartoes.map((x) => x.horas).filter((x) => x != null);
     return { id: c.id, nome: c.nome, limite: lim ?? null, total: cartoes.length, fora: cartoes.filter((x) => x.cor === 'vermelho').length, volumes: cartoes.reduce((t, x) => t + (x.volumes || 0), 0),

@@ -198,6 +198,7 @@ async function pedidos(req, q = {}) {
   const libs = await require('./liberacaoComercial').dosPedidos(lista.map((r) => r.pedido));
   const obs = await observacoes(lista.map((r) => r.pedido));
   const integ = await require('./pedidosWms').integracoesDos(lista.map((r) => r.pedido));
+  const exps = await require('./pedidosWms').expedicoesDos(lista.map((r) => r.pedido));
   for (const r of lista) {
     const w = wms.get(String(r.pedido)) || {};
     Object.assign(r, {
@@ -213,7 +214,10 @@ async function pedidos(req, q = {}) {
       lib_comercial_qtd: libs.get(String(r.pedido))?.liberacoes?.length || 0, lib_comercial_lista: libs.get(String(r.pedido))?.liberacoes || [],
       lib_comercial_ultima: (libs.get(String(r.pedido))?.liberacoes || []).slice(-1)[0]?.em || null,
       // Datas de integração no WMS: mais de uma = liberado de novo (2ª liberação pelo WMS).
-      wms_integracoes: integ.get(String(r.pedido)) || [], tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
+      // Datas de integração no WMS (mais de uma = liberado de novo); com mais expedições do que datas (o pedido mudou de expedição),
+      // valem as datas das expedições. wms_expedicoes: cada expedição do pedido (exp, em, cancelada).
+      wms_expedicoes: exps.get(String(r.pedido)) || [],
+      wms_integracoes: (exps.get(String(r.pedido)) || []).length > (integ.get(String(r.pedido)) || []).length ? exps.get(String(r.pedido)).map((x) => x.em) : integ.get(String(r.pedido)) || [], tipo_pedido: w.tipo_pedido || null, placa: w.placa || null, motorista: w.motorista || null, itinerario: w.itinerario || null,
       conferencia_pct: w.conferencia_pct ?? null, box: w.box || null, etq_conferidas: w.etq_conferidas ?? null, etq_pendentes: w.etq_pendentes ?? null,
       etq_pendentes_lista: w.etq_pendentes_lista || null, conf_lida_em: w.conf_lida_em || null, imprimir: w.imprimir ?? null, exp_fim: w.expedicao_fim || null, wms_origem: w.origem || null, wms_atualizado_em: w.wms_atualizado_em || null,
     });

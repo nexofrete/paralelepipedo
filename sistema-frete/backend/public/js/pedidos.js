@@ -110,7 +110,9 @@
   // Cancelado no ERP (ESTATUS_PEDIDO C) e ainda ativo no WMS: alerta vermelho para cancelar lá.
   const alertaCanc = (p) => (p.alerta_cancelado ? ' <span class="mxa-alerta-canc" title="Cancelado no ERP, mas integrado no WMS e não cancelado lá">⚠ ativo no WMS</span>' : (p.cancelado_erp ? ' <small style="color:var(--vermelho);">(ERP)</small>' : ''));
   // Pedido integrado mais de uma vez no WMS (Data Integração nova = liberado de novo): selo laranja "🔁 2ª lib.".
-  const reintPd = (p) => ((p.wms_integracoes || []).length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${p.wms_integracoes.length} vezes no WMS (liberado de novo): ${p.wms_integracoes.map((x) => dia(x)).join(', ')}`)}">🔁 ${p.wms_integracoes.length}ª lib.</span>` : '');
+  const reintPd = (p) => ((p.wms_expedicoes || []).length > 1
+    ? ` <span class="mx-reint" title="${esc(`Liberado de novo no WMS (nova expedição):\n${p.wms_expedicoes.map((x, i) => `${i + 1}ª expedição ${x.exp}${x.em ? ` · ${dia(x.em)}` : ''}${x.cancelada ? ' (cancelada)' : ''}${i === p.wms_expedicoes.length - 1 ? ' (atual)' : ''}`).join('\n')}`)}">🔁 ${p.wms_expedicoes.length}ª lib.</span>`
+    : (p.wms_integracoes || []).length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${p.wms_integracoes.length} vezes no WMS (liberado de novo): ${p.wms_integracoes.map((x) => dia(x)).join(', ')}`)}">🔁 ${p.wms_integracoes.length}ª lib.</span>` : '');
   // Pedido liberado mais de uma vez pelo comercial: selo "2ª lib." (a lista das liberações ao passar o mouse).
   const relib = (p) => (p.lib_comercial_qtd > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${p.lib_comercial_qtd} vezes pelo comercial:\n${p.lib_comercial_lista.map((l, i) => `${i + 1}ª ${dh(l.em)}${l.de ? ` (${l.de})` : ''}`).join('\n')}`)}">${p.lib_comercial_qtd}ª lib. ${dh(p.lib_comercial_ultima)}</span>` : '');
   // Pedido sem dados do WMS: "🔎 buscar" consulta só ele, na hora.

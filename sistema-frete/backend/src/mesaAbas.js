@@ -102,7 +102,7 @@ async function abas(req, q = {}) {
       situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, obs_por: p.obs_por || null, obs_em: p.obs_em || null, obs_qtd: p.obs_qtd || 0, separador: p.separador, conferente: p.conferente,
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje,
-      integracoes: p.wms_integracoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [],
+      integracoes: p.wms_integracoes || [], expedicoes: p.wms_expedicoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [],
       // Liberação do comercial (a última, se liberado de novo) e a impressão das etiquetas no WMS (OS da expedição: data e quem imprimiu).
       lib_comercial: (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || null,
       etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_tipo: p.impressao_tipo || null, etq_qtd: p.qtd_etiquetas ?? null, ...extra };
@@ -121,7 +121,8 @@ async function abas(req, q = {}) {
       // Integrados (e os liberados que ainda não chegaram ao WMS): sem e-mail do comercial numa aba, com e-mail na outra.
       const extra = { agendado: /AGEND/.test(norm(p.obs)), no_wms: p.tem_wms };
       if (!p.lib_comercial) listas.sem_lib.push(linha('sem_lib', p, p.data_inicial || liberado(p), extra));
-      else listas.emitir.push(linha('emitir', p, liberado(p), { ...extra, bloqueio: BLOQUEIO.test(norm(p.obs)) ? (p.obs || 'Bloqueado') : null }));
+      // Liberado de novo pelo WMS (nova expedição): o tempo conta da expedição nova, se ela for mais recente que a liberação.
+      else listas.emitir.push(linha('emitir', p, [liberado(p), (p.wms_expedicoes || []).length > 1 ? p.wms_expedicoes[p.wms_expedicoes.length - 1].em : null].filter(Boolean).sort().pop() || null, { ...extra, bloqueio: BLOQUEIO.test(norm(p.obs)) ? (p.obs || 'Bloqueado') : null }));
     } else if (p.situacao === 'Em separação') {
       // Em separação: sem separador = ninguém deu entrada na separação (apontamento) ainda.
       const aba = p.separador ? 'sep_com' : 'sep_sem';

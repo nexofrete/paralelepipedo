@@ -19,7 +19,10 @@
   const tempo = (h) => (h == null ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${num(h, h < 10 ? 1 : 0)} h` : `${num(h / 24, 1)} d`);
   const erro = (e) => mostrarAlerta(e.message, { tipo: 'erro' });
   // Pedido liberado de novo pelo WMS (mais de uma Data Integração): selo laranja "🔁 2ª lib." com as datas.
-  const reint = (datas) => (datas && datas.length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${datas.length} vezes no WMS (liberado de novo): ${datas.map((x) => `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}`).join(', ')}`)}">🔁 ${datas.length}ª lib.</span>` : '');
+  // Com mais de uma expedição (o pedido mudou de expedição no WMS), o selo lista as expedições.
+  const reint = (datas, exps) => (exps && exps.length > 1
+    ? ` <span class="mx-reint" title="${esc(`Liberado de novo no WMS (nova expedição):\n${exps.map((x, i) => `${i + 1}ª expedição ${x.exp}${x.em ? ` · ${x.em.slice(8, 10)}/${x.em.slice(5, 7)}/${x.em.slice(0, 4)}` : ''}${x.cancelada ? ' (cancelada)' : ''}${i === exps.length - 1 ? ' (atual)' : ''}`).join('\n')}`)}">🔁 ${exps.length}ª lib.</span>`
+    : datas && datas.length > 1 ? ` <span class="mx-reint" title="${esc(`Integrado ${datas.length} vezes no WMS (liberado de novo): ${datas.map((x) => `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}`).join(', ')}`)}">🔁 ${datas.length}ª lib.</span>` : '');
   // Nome curto no cartão: primeiro e último nome ("JANSSEY DA SILVA PEREREIRA LIMA" → "JANSSEY LIMA"); vários, o primeiro e "+N".
   const curto = (nomes) => {
     const ls2 = String(nomes || '').split(',').map((t) => t.trim()).filter(Boolean);
@@ -243,7 +246,7 @@
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
     // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente; e o vendedor.
     const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}${l.vendedor ? `<br><small class="mxa-curto" title="Vendedor (Timeline do ERP)">vend. ${esc(l.vendedor)}</small>` : ''}`;
-    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes)}`;
+    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes, l.expedicoes)}`;
     // Observação: clicar edita (quem edita registros); embaixo, a data, a hora e quem gravou (vermelha se parada há OBS_VELHA dias);
     // 🕘 N abre o histórico. Sem observação: as 3 primeiras frases da aba gravam com um clique.
     const rapidas = (d.motivos?.[abaAtual] || []).slice(0, 3);
@@ -668,7 +671,7 @@
       <div class="mx-col-cab"><b>${esc(c.nome)}</b><span class="mx-qtd">${num(c.total)}</span>${c.volumes ? `<span class="mx-vol" title="Volumes (etiquetas) dos pedidos desta coluna">${num(c.volumes)} vol.</span>` : ''}
         <small>${c.fora ? `<span class="mx-txt-ruim">${c.fora} fora do prazo</span> · ` : ''}${c.media_horas != null ? `média ${tempo(c.media_horas)}` : ''}${c.limite ? ` · limite ${c.limite} h` : ''}</small></div>
       <div class="mx-cartoes">${c.cartoes.map((x) => `<div class="mx-cartao mx-${x.cor}${x.prioridade ? ' mx-prio' : ''}" data-mx-ped="${esc(x.pedido)}" title="${esc([x.cliente, x.destino, x.transportadora, x.obs].filter(Boolean).join(' · '))}">
-          <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}${reint(x.integracoes)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
+          <div class="mx-l1"><b>${x.prioridade ? '⚡ ' : ''}${esc(x.pedido)}${reint(x.integracoes, x.expedicoes)}</b><span class="mx-tempo">${tempo(x.horas)}</span></div>
           <div class="mx-l2">${esc(x.cliente || '—')}</div>
           ${x.peso || x.volumes || x.liberacoes > 1 ? `<div class="mx-l3">${[x.liberacoes > 1 ? `<span class="pd-relib">${x.liberacoes}ª lib.</span>` : '', x.volumes ? `${num(x.volumes)} vol.` : '', x.peso ? `${num(x.peso)} kg` : ''].filter(Boolean).join(' · ')}</div>` : ''}
           ${x.obs ? `<div class="mx-obs" title="${esc(x.obs)}">📝 ${esc(x.obs)}</div>` : ''}
@@ -805,7 +808,9 @@
         : [['Liberação comercial', p.lib_comercial, p.lib_comercial ? (p.lib_comercial_de ? `por ${p.lib_comercial_de}` : '') : '⚠ Sem e-mail de liberação do comercial']]),
       ['Liberado no ERP', p.liberado_em || p.data_pedido, ''],
       // Impressão das etiquetas (OS do WMS): quadro embaixo da situação no WMS, na (última) integração; antes de imprimir, em cinza.
-      ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : '', i === p.wms_integracoes.length - 1 ? etqFicha(p) : ''])
+      // Mudou de expedição no WMS (liberado de novo): um passo por expedição, com o número.
+      ...((p.wms_expedicoes || []).length > 1 ? p.wms_expedicoes.map((x, i) => [`${i + 1}ª integração no WMS · expedição ${x.exp}${x.cancelada ? ' (cancelada)' : ''}${i ? ' (liberado de novo)' : ''}`, x.em, i === p.wms_expedicoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : '', i === p.wms_expedicoes.length - 1 ? etqFicha(p) : ''])
+        : (p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : '', i === p.wms_integracoes.length - 1 ? etqFicha(p) : ''])
         : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '', etqFicha(p)]]),
       // Início da separação: só a data em que o separador começou (lida do WMS), nunca a da impressão das etiquetas.
       ['Início da separação', p.sep_inicio, p.separador ? `👤 separador ${p.separador}` : '', semApontamento(p)],

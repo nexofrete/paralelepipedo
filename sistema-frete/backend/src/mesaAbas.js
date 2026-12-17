@@ -98,7 +98,7 @@ async function abas(req, q = {}) {
     const h = horas(desde, agora); const lim = cfg.limites[aba];
     const pd = pendencia.get(`${aba}:${p.pedido}`);
     return { chave: `${aba}:${p.pedido}`, id: p.id, pedido: p.pedido, // O nome do cliente (NM_CLIENTE); o NM_CURTO da Timeline às vezes é o grupo/rede, vai à parte.
-      cliente: p.cliente || p.nome_curto, nome_curto: p.nome_curto || null, cliente_completo: p.cliente, volumes: vol(p) || null, peso: p.peso,
+      cliente: p.cliente || p.nome_curto, nome_curto: p.nome_curto || null, cliente_completo: p.cliente, volumes: vol(p) || null, peso: p.peso, valor: p.valor ?? null, vendedor: p.vendedor || null,
       situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, obs_por: p.obs_por || null, obs_em: p.obs_em || null, obs_qtd: p.obs_qtd || 0, separador: p.separador, conferente: p.conferente,
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje,
@@ -146,13 +146,43 @@ async function abas(req, q = {}) {
   listas.emitir.forEach((l) => { if (!l.bloqueio && !l.emitido) { acum += l.volumes || 0; l.acumulado = acum; l.cabe = podeMandar != null && acum <= podeMandar; } });
   // Resolvido hoje some da lista (volta amanhã se continuar).
   Object.keys(listas).forEach((k) => { listas[k] = listas[k].filter((l) => !l.resolvido_hoje); });
+  // Entraram e saíram hoje de cada aba (sem busca nem filtro: com eles a lista não é a aba inteira).
+  const mov = await movimento(listas, !busca && q.reint !== '1');
+  for (const [aba, ls] of Object.entries(listas)) ls.forEach((l) => { l.entrou_em = mov.entrou.get(`${aba}:${l.pedido}`) || null; });
 
   return {
     agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
     abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
-      volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0) })),
+      volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0),
+      entraram_hoje: mov.valido ? mov.entraram[a.id] || 0 : null, sairam_hoje: mov.valido ? mov.sairam[a.id] || 0 : null })),
+    vistos_desde: mov.desde,
     linhas: listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'sem_lib'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
   };
+}
+
+// Movimento do dia por aba (mesa_vistos): grava o que está em cada aba agora (só a primeira vez que o pedido aparece nela no dia)
+// e devolve os que entraram depois da primeira leitura do dia (selo NOVO) e quantos estiveram na aba hoje e já saíram.
+async function movimento(listas, gravar) {
+  const hoje = hojeSP(); const vazio = { valido: false, entrou: new Map(), entraram: {}, sairam: {}, desde: null };
+  try {
+    if (gravar) {
+      const pares = Object.entries(listas).flatMap(([aba, ls]) => ls.map((l) => [aba, String(l.pedido)]));
+      if (pares.length) {
+        await pool.query(`INSERT INTO mesa_vistos (dia, aba, numero_pedido) SELECT $1::date, x.a, x.p FROM UNNEST($2::text[], $3::text[]) AS x(a, p)
+          ON CONFLICT DO NOTHING`, [hoje, pares.map((x) => x[0]), pares.map((x) => x[1])]);
+      }
+      await pool.query("DELETE FROM mesa_vistos WHERE dia < $1::date - 7", [hoje]);
+    }
+    const { rows } = await pool.query(`SELECT aba, numero_pedido, to_char(primeiro_em, 'YYYY-MM-DD HH24:MI') AS em, primeiro_em > MIN(primeiro_em) OVER () AS depois,
+        to_char(MIN(primeiro_em) OVER (), 'YYYY-MM-DD HH24:MI') AS desde FROM mesa_vistos WHERE dia = $1::date`, [hoje]);
+    const r = { valido: gravar, entrou: new Map(), entraram: {}, sairam: {}, desde: rows[0]?.desde || null };
+    const agora = Object.fromEntries(Object.entries(listas).map(([aba, ls]) => [aba, new Set(ls.map((l) => String(l.pedido)))]));
+    for (const v of rows) {
+      if (v.depois) { r.entrou.set(`${v.aba}:${v.numero_pedido}`, v.em); r.entraram[v.aba] = (r.entraram[v.aba] || 0) + 1; }
+      if (agora[v.aba] && !agora[v.aba].has(String(v.numero_pedido))) r.sairam[v.aba] = (r.sairam[v.aba] || 0) + 1;
+    }
+    return r;
+  } catch (e) { return vazio; }
 }
 
 // [Emiti]: registra (ou desfaz) a emissão das etiquetas de um ou vários pedidos.

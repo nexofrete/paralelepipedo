@@ -70,6 +70,8 @@ function mapearPlanilha(buffer) {
       pedido_mercus: (String(paraTexto(linha.PEDIDO_CLIENTE) || '').match(/\d+/) || [null])[0],
       cliente: paraTexto(linha.NM_CLIENTE),
       cliente_nome_curto: paraTexto(linha.NM_CURTO),
+      // Vendedor (opcional; a Mesa de operação filtra e resume por ele).
+      erp_vendedor: paraTexto(linha.NM_VENDEDOR ?? linha.VENDEDOR ?? linha.NOME_VENDEDOR ?? linha.NM_REPRESENTANTE ?? linha.REPRESENTANTE),
       // Tipo de expedição (EXPEDICAO, ANTECIPADO...) e a hora em que o pedido foi liberado (tela Pedidos).
       expedicao: paraTexto(linha.EXPEDICAO),
       pedido_liberado_em: dataHora(linha.DT_PEDIDO_LIBERADO),
@@ -116,7 +118,7 @@ const CAMPOS_PREENCHIVEIS = [
   'pedido_mercus', 'cliente', 'cliente_documento', 'data_pedido', 'numero_nf', 'data_emissao_nf',
   'cidade', 'bairro', 'uf', 'transportadora', 'frete_cif_fob',
   'redespacho', 'cidade_redespacho', 'valor_faturado', 'qtd_volumes', 'peso_kg', 'cubagem_m3', 'observacoes', 'itens_sem_medida',
-  'cliente_nome_curto', 'expedicao', 'pedido_liberado_em',
+  'cliente_nome_curto', 'expedicao', 'pedido_liberado_em', 'erp_vendedor',
 ];
 
 // Volumes, peso e cubagem do pedido: enquanto não há NF-e, vale sempre a planilha mais nova

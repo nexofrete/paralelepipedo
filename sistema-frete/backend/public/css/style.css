@@ -2654,3 +2654,62 @@ html.tema-claro .mx-exp small { color: #4b5563; }
 html.tema-claro .mx-exp:hover { background: #e0e7ff; }
 .mx-etq { flex-basis: 100%; margin: 3px 0 1px; padding: 5px 9px; border-radius: 7px; background: rgba(59, 104, 232, .08); border: 1px solid rgba(59, 104, 232, .3); color: var(--texto); font-size: 12.5px; }
 .mx-etq.nao { background: transparent; border-style: dashed; border-color: var(--borda); color: var(--texto-fraco); }
+
+/* Mesa de operação (abas) mais dinâmica: ao vivo, aviso do que mudou, movimento das abas, filtros, lote, idade, teclado e ficha ao lado */
+.mxa-vivo { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--texto-fraco); border: 1px solid var(--borda); border-radius: 9px; padding: 5px 10px; background: var(--bg-card); white-space: nowrap; }
+.mxa-vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 0 rgba(31, 157, 92, .5); animation: mxaPulso 2s infinite; }
+.mxa-vivo.pausa i { background: var(--amarelo); animation: none; }
+@keyframes mxaPulso { 0% { box-shadow: 0 0 0 0 rgba(31, 157, 92, .5); } 70% { box-shadow: 0 0 0 7px rgba(31, 157, 92, 0); } 100% { box-shadow: 0 0 0 0 rgba(31, 157, 92, 0); } }
+.mxa-aviso { font-size: 12.5px; border: 1px solid rgba(59, 130, 246, .45); background: rgba(59, 130, 246, .12); border-radius: 9px; padding: 5px 10px; }
+.mxa-aviso a { font-weight: 600; } .mxa-aviso #mxaAvisoX { text-decoration: none; margin-left: 4px; color: var(--texto-fraco); }
+.mxa-aba { position: relative; }
+.mxa-mov { margin-top: 2px; color: var(--texto-fraco); font-style: normal; font-size: 11px; font-weight: 700; display: flex; gap: 5px; }
+.mxa-mov .ent { color: var(--vermelho); } .mxa-mov .sai { color: var(--verde); }
+.mxa-aba.ativa .mxa-mov, .mxa-aba.ativa .mxa-mov span { color: #fff; }
+.mxa-mini { display: block; height: 4px; border-radius: 3px; background: rgba(127, 127, 127, .22); margin-top: 5px; overflow: hidden; }
+.mxa-mini i { display: block; height: 100%; background: var(--vermelho); }
+.mxa-aba.ativa .mxa-mini { background: rgba(255, 255, 255, .3); } .mxa-aba.ativa .mxa-mini i { background: #fff; }
+.mxa-resumo { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--texto-fraco); margin-bottom: 8px; }
+.mxa-resumo b { color: var(--texto); } .mxa-resumo b.mx-txt-ruim { color: var(--vermelho); } .mxa-resumo b.mx-txt-bom { color: var(--verde); }
+.mxa-resumo a { text-decoration: none; } .mxa-resumo a.ativo { font-weight: 700; text-decoration: underline; }
+.mxa-chips-f { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.mxa-chip { border: 1px solid var(--borda); background: var(--bg-card); color: var(--texto); border-radius: 14px; font-size: 12px; padding: 3px 11px; cursor: pointer; white-space: nowrap; }
+.mxa-chip.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+.mxa-chip:disabled { opacity: .45; cursor: default; }
+.mxa-vend { width: 220px; padding: 3px 8px; font-size: 12px; }
+.mxa-filtrando { font-size: 12px; color: var(--texto-fraco); }
+.mxa-lote { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #1e293b; color: #fff; border-radius: 9px; padding: 7px 12px; margin-bottom: 8px; font-size: 12.5px; }
+.mxa-lote button { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 7px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.mxa-lote button:hover { background: #475569; }
+.mxa-lote .mxa-lote-fim { margin-left: auto; background: transparent; color: #cbd5e1; }
+.mxa-idade { width: 80px; height: 5px; border-radius: 3px; background: rgba(127, 127, 127, .2); overflow: hidden; margin-top: 3px; }
+.mxa-idade i { display: block; height: 100%; }
+.mxa-idade.bom i { background: var(--verde); } .mxa-idade.medio i { background: #f59e0b; } .mxa-idade.ruim i { background: var(--vermelho); }
+.mxa-acoes-l { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.mxa-ico { border: 1px solid var(--borda); background: var(--bg-card); border-radius: 6px; font-size: 12px; padding: 1px 6px; cursor: pointer; line-height: 18px; filter: grayscale(1); opacity: .7; }
+.mxa-ico:hover, .mxa-ico.on { filter: none; opacity: 1; } .mxa-ico.on { border-color: #f59e0b; background: rgba(245, 158, 11, .14); }
+.mxa-obsc { flex-wrap: wrap; }
+.mxa-qobs { flex-basis: 100%; display: flex; flex-wrap: nowrap; gap: 3px; overflow: hidden; }
+.mxa-qobs button { max-width: 105px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; border: none; background: rgba(245, 158, 11, .16); color: #b45309; border-radius: 10px; font-size: 10.5px; padding: 1px 7px; cursor: pointer; white-space: nowrap; }
+.mxa-qobs button:hover { background: rgba(245, 158, 11, .3); }
+.mxa-novo-selo { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: var(--verde); border-radius: 5px; padding: 0 5px; vertical-align: middle; }
+.mxa-tab tr.mxa-novo td { background: rgba(31, 157, 92, .08); }
+.mxa-tab tr.mxa-marcada td { background: rgba(99, 102, 241, .1); }
+.mxa-tab tr.mxa-foco td { background: rgba(59, 130, 246, .14) !important; }
+.mxa-tab tr.mxa-foco td:first-child { box-shadow: inset 3px 0 0 var(--azul); }
+.mxa-tab tr.mxa-aberta td { background: rgba(59, 130, 246, .2) !important; }
+.mxa-tab tr[data-ped] { cursor: default; }
+.mxa-teclas { margin-top: 8px; font-size: 11.5px; color: var(--texto-fraco); }
+.mxa-teclas kbd { display: inline-block; border: 1px solid var(--borda); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 11px monospace; background: var(--bg-elevado); margin: 0 1px; }
+/* Ficha ao lado da lista (não cobre os pedidos) */
+.modal-overlay.mx-lateral { background: transparent; pointer-events: none; justify-content: flex-end; align-items: stretch; padding: 0; }
+.modal-overlay.mx-lateral .modal-card { pointer-events: auto; width: 460px !important; max-width: 460px !important; height: 100vh; max-height: 100vh !important; border-radius: 0; border-left: 1px solid var(--borda); box-shadow: -10px 0 30px rgba(0, 0, 0, .28); padding: 16px 18px !important; }
+.mx-lat-dica { font-size: 11px; color: var(--texto-fraco); margin-top: 2px; }
+body.mx-lat-aberta #pagina-mesa-operacao { padding-right: 470px; }
+@media (max-width: 1100px) {
+  body.mx-lat-aberta #pagina-mesa-operacao { padding-right: 0; }
+  .modal-overlay.mx-lateral .modal-card { width: 100% !important; max-width: 100% !important; }
+}
+html.tema-claro .mxa-lote { background: #1e293b; }
+/* Links da Mesa legíveis nos dois temas */
+.mxa-lista a, .mxa-aviso a, .mxa-pode a { color: var(--azul); }

@@ -37,3 +37,12 @@ test('Planilha antiga, sem as colunas do mapa, continua funcionando', () => {
   assert.strictEqual(a.mapa_descricao, null);
   assert.strictEqual(a.mapa_data_referencia, null);
 });
+
+test('Timeline de pedidos: lê o vendedor (NM_VENDEDOR, VENDEDOR ou REPRESENTANTE) para a Mesa de operação', () => {
+  const [a] = mapearPlanilha(planilha([['NR_PEDIDO', 'NM_VENDEDOR'], ['1001', 'VENDEDOR FICTICIO']]));
+  const [b] = mapearPlanilha(planilha([['NR_PEDIDO', 'Representante'], ['1002', 'OUTRO VENDEDOR']]));
+  const [c] = mapearPlanilha(planilha([['NR_PEDIDO'], ['1003']]));
+  assert.strictEqual(a.erp_vendedor, 'VENDEDOR FICTICIO');
+  assert.strictEqual(b.erp_vendedor, 'OUTRO VENDEDOR');
+  assert.strictEqual(c.erp_vendedor, null);
+});

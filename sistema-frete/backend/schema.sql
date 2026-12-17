@@ -4130,3 +4130,13 @@ CREATE TABLE IF NOT EXISTS erp_banco (
     ultima_por VARCHAR(200)
 );
 INSERT INTO erp_banco (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Mesa de operação: o que esteve em cada aba no dia (entraram e saíram hoje; o selo NOVO). Guarda 7 dias.
+CREATE TABLE IF NOT EXISTS mesa_vistos (
+    dia           DATE NOT NULL,
+    aba           VARCHAR(20) NOT NULL,
+    numero_pedido VARCHAR(50) NOT NULL,
+    primeiro_em   TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (dia, aba, numero_pedido)
+);
+-- Vendedor do pedido (coluna NM_VENDEDOR, VENDEDOR ou REPRESENTANTE da Timeline do ERP, quando vier).
+ALTER TABLE fretes ADD COLUMN IF NOT EXISTS erp_vendedor VARCHAR(120);

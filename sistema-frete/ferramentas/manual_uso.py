@@ -840,13 +840,45 @@ def parte_uso(g):
         'pedido da lista (volta no dia seguinte se continuar); clicar no número abre a ficha com a linha do tempo. <b>Limites</b> '
         '(quem edita registros) muda o limite em horas para ficar vermelho (padrão: integrados 24 h, em separação '
         'sem separador 2 h, com separador 4 h, em conferência 4 h, finalizados 8 h).',
-        'Com pedidos marcados nas caixinhas da aba 2, o Excel e o PDF levam <b>só os marcados</b> (os botões mostram quantos, por exemplo "Excel (8)" e "PDF (8)"); '
+        'Com pedidos marcados nas caixinhas (em qualquer aba), o Excel e o PDF levam <b>só os marcados</b> (os botões mostram quantos, por exemplo "Excel (8)" e "PDF (8)"); '
         'sem nenhum marcado, levam a aba inteira. '
         '<b>Excel</b> (no alto): <b>Só esta aba</b> (ou <b>Só os N marcados</b>) ou <b>Todas as abas</b> (sempre tudo) (uma planilha por aba), com os filtros da tela (busca e Só 2a '
         'liberação): pedido, cliente, nome curto, volumes, o tempo em horas, as colunas da aba (situação no WMS, separador, conferente, quem '
         'emitiu, se cabe, NF no ERP, alerta de cancelado), observação, quando e quem a gravou e a 2a liberação. <b>PDF</b>: a aba aberta, em '
         'folha deitada, pronta para imprimir ou "Salvar como PDF", com a data, os filtros e o pode mandar no topo; atrasados em vermelho e '
         'os cancelados ainda ativos no WMS destacados. Para mandar à equipe.',
+        '<b>Ao vivo</b>: no alto, o ponto verde e "Ao vivo - atualiza em N s" mostram quando vem a próxima atualização (a cada 60 segundos). '
+        'A atualização não tira você do lugar na lista e fica pausada ("Pausado enquanto você edita") com uma observação em edição. '
+        'Quando a atualização traz mudanças, aparece o aviso <b>"N novos na aba X - N saíram da aba Y"</b> (o nome da aba é um link para ela; '
+        'some em 2 minutos ou no X), e o pedido que entrou na aba na última hora fica com o fundo verde e o selo <b>NOVO</b>.',
+        '<b>Cartões das abas</b>: além do total e dos atrasados, cada cartão mostra o movimento do dia, "hoje" com a seta para cima '
+        '(quantos entraram na aba, em vermelho) e a seta para baixo (quantos saíram, em verde: foram para a próxima etapa ou foram resolvidos), '
+        'contados desde a primeira vez que a Mesa foi aberta no dia, e uma barrinha com a parte da aba que está atrasada. As teclas 1 a 7 '
+        'trocam de aba.',
+        '<b>Resumo da aba</b> (acima da lista): quantos pedidos e volumes, o <b>valor parado</b> (soma do VALOR_FATURADO da Timeline do ERP, '
+        'quando vem), o mais antigo, quantos estão sem observação, quantos saíram e entraram hoje e a contagem <b>por vendedor</b> (clicar no '
+        'nome filtra). O vendedor vem da coluna NM_VENDEDOR, VENDEDOR, NOME_VENDEDOR, NM_REPRESENTANTE ou REPRESENTANTE da Timeline (também da '
+        'visão do banco do ERP); sem essa coluna, a parte do vendedor não aparece. A coluna <b>Valor</b> só aparece quando a planilha traz o '
+        'valor, e o vendedor aparece embaixo do cliente.',
+        '<b>Filtros de um clique</b> (botões acima da lista, com a quantidade): Todos, Mais de 7 dias, Sem observação, Obs. antiga (3 dias '
+        'ou mais), Prioritários e Entraram hoje, e a lista <b>Todos os vendedores</b>. O filtro escolhido fica lembrado; "limpar" volta a '
+        'mostrar tudo. Na aba 2, com um filtro, a linha "até aqui cabe" some.',
+        '<b>Marcar e agir em lote</b>: todas as abas têm a caixinha de marcar (a do título marca todos os da lista). Com pedidos marcados '
+        'aparece a barra escura: <b>Cobrar o comercial</b> (aba 1), <b>Cobrar o faturamento</b> (aba 6) ou <b>Copiar a lista</b> (as outras) '
+        'copia o texto com o número, o cliente, o vendedor, os volumes, o tempo e a observação, para colar no e-mail ou no WhatsApp; '
+        '<b>Mesma observação</b> (quem edita registros) grava o mesmo texto em todos (a observação anterior fica no histórico); '
+        '<b>Priorizar</b> marca todos como prioritários, com o motivo; <b>Resolvido</b> (fora da aba 2) tira todos da lista; '
+        '<b>Desmarcar</b> limpa.',
+        '<b>Na linha</b>: o tempo parado tem uma <b>barra de idade</b> (verde até a metade do limite da aba, laranja até o limite e vermelha '
+        'depois) e, acima de 30 dias, o aviso "verificar". Sem observação, aparecem embaixo de "+ anotar observação" as três primeiras '
+        'frases prontas da aba: um clique grava. No fim da linha, o botão de copiar (o pedido, para mandar a alguém) e o do raio '
+        '(liga ou desliga a prioridade).',
+        '<b>Teclado</b>: setas para cima e para baixo andam pela lista (a linha fica destacada; clicar na linha também), <b>Espaço</b> marca, '
+        '<b>Enter</b> abre a ficha, <b>O</b> edita a observação, <b>R</b> marca como resolvido (fora da aba 2), <b>1</b> a <b>7</b> trocam de aba, '
+        '<b>/</b> vai para a busca e <b>Esc</b> fecha a ficha. A legenda fica embaixo da lista.',
+        '<b>Ficha ao lado</b>: na visão em abas, a ficha do pedido abre num painel à direita, sem cobrir a lista (a lista encolhe; em telas '
+        'pequenas o painel ocupa a largura). Com ela aberta, as setas trocam o pedido e a ficha acompanha; a Mesa continua atualizando. '
+        'Esc ou o X fecham. Na visão Fluxo em colunas e na tela Pedidos a ficha continua no meio da tela.',
         '<b>Fluxo em colunas</b> (botão no alto) mostra a visão anterior: indicadores do dia, volumes da expedição, o fluxo em colunas e a '
         'fila de exceções; <b>Ver as abas</b> volta. O sistema lembra a visão e a aba escolhidas.',
     ])

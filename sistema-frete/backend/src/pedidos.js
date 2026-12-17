@@ -153,7 +153,7 @@ async function pedidos(req, q = {}) {
   const bate = (r) => !busca || achadosSet.has(String(r.pedido)) || (buscaDig && String(r.cnpj || '').includes(buscaDig))
     || [r.pedido, r.pedido_cliente, r.cliente, r.nome_curto, r.cnpj, r.nf, r.cidade, r.transportadora].some((x) => String(x || '').toUpperCase().includes(busca));
   const { rows } = await consultaCliente(req, `SELECT f.id, f.numero_pedido AS pedido, f.pedido_mercus AS pedido_cliente, to_char(COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date), 'YYYY-MM-DD') AS data_pedido,
-      f.cliente, f.cliente_documento AS cnpj, f.cliente_nome_curto AS nome_curto, f.cubagem_m3::float AS cubagem, f.expedicao,
+      f.cliente, f.cliente_documento AS cnpj, f.cliente_nome_curto AS nome_curto, f.erp_vendedor AS vendedor, f.cubagem_m3::float AS cubagem, f.expedicao,
       to_char(f.pedido_liberado_em, 'YYYY-MM-DD HH24:MI') AS liberado_em, f.cidade, f.uf, f.qtd_volumes AS volumes, COALESCE(f.peso_bruto, f.peso_kg)::float AS peso, f.valor_faturado::float AS valor,
       COALESCE(f.transportadora_cte, f.transportadora, f.transportadora_nfe) AS transportadora, LTRIM(f.numero_nf, '0') AS nf, to_char(f.data_emissao_nf, 'YYYY-MM-DD') AS emissao_nf,
       f.chave_nfe IS NOT NULL AS tem_nota, f.numero_cte, f.chave_cte, to_char(f.data_saida, 'YYYY-MM-DD') AS data_saida, to_char(f.data_saida, 'YYYY-MM-DD HH24:MI') AS saida_em, to_char(f.data_coleta, 'YYYY-MM-DD') AS data_coleta, to_char(f.data_emissao_cte, 'YYYY-MM-DD') AS emissao_cte, to_char(f.data_entrega, 'YYYY-MM-DD') AS data_entrega, to_char(f.data_entrega_prevista, 'YYYY-MM-DD') AS previsao,
@@ -174,7 +174,7 @@ async function pedidos(req, q = {}) {
     const estatusPend = String(d.estatus_pedido || d._estatus_pedido || '').toUpperCase();
     if (!passaFiltro(cfg, estatusPend === 'C' && cfg.filtrar ? cfg.estatus[0] : estatusPend, d.tipo_pedido)) continue;
     lista.push({ id: null, pedido: p.numero_pedido, pedido_cliente: d.pedido_mercus || null, data_pedido: data, cliente: d.cliente || null, cidade: d.cidade || null, uf: d.uf || null,
-      cnpj: d.cliente_documento || null, nome_curto: d.cliente_nome_curto || null, cubagem: numero(d.cubagem_m3), expedicao: d.expedicao || null,
+      cnpj: d.cliente_documento || null, nome_curto: d.cliente_nome_curto || null, vendedor: d.erp_vendedor || null, cubagem: numero(d.cubagem_m3), expedicao: d.expedicao || null,
       liberado_em: d.pedido_liberado_em ? String(d.pedido_liberado_em).slice(0, 16) : null,
       volumes: numero(d.qtd_volumes), peso: numero(d.peso_kg), valor: numero(d.valor_faturado), transportadora: d.transportadora || null, nf: semZeros(p.numero_nf || d.numero_nf),
       emissao_nf: d.data_emissao_nf || null, tem_nota: false, cancelado: estatusPend === 'C' || d._nf_cancelada === 'S', cancelado_erp: estatusPend === 'C', origem: 'planilha' });

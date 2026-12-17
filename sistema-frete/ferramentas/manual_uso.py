@@ -872,7 +872,12 @@ def parte_uso(g):
         'conferidas e pendentes, a % conferida (com uma barra) e quais etiquetas faltam conferir, com a referência do produto e a descrição. '
         'Tudo é lido na hora da OS da expedição no WMS e do Visualizar Etiquetas (no máximo uma vez por minuto por pedido; enquanto lê, aparece '
         '"lendo a conferência no WMS"). Os números são da expedição inteira. O <b>Testar OS</b> da ligação com o WMS mostra o que foi lido e, se a '
-        'lista de pendentes não vier, os endereços tentados.',
+        'lista de pendentes não vier, os endereços tentados. A mesma leitura traz o conferente e o início e o fim da conferência '
+        '(atividade CONF. EXPEDIÇÃO e "Conferencia finalizada" do histórico). Com a conferência finalizada, o quadro mostra só '
+        '"Conferência finalizada em ... por ..." e o Box (o quadro de etiquetas do WMS pode continuar marcando pendentes quando a conferência '
+        'é feita pelo coletor). Se o separador não deu entrada na separação no WMS (tela Definir Equipe de Separação), o passo Início da '
+        'separação avisa: "sem separador apontado" ou, quando a conferência já aconteceu, que ela foi feita sem o apontamento; o pedido segue '
+        'para Separado pela conferência.',
         '<b>Tela cheia</b>: só o painel, sem o menu, para um monitor na expedição (Esc sai).',
         '<b>Esconder a fila</b>: tira a fila de exceções da direita para caber mais colunas em telas menores (o sistema lembra a escolha; Mostrar a fila traz de volta). Nos cartões, o separador ou conferente aparece com o primeiro e o último nome (o nome inteiro ao passar o mouse; vários nomes aparecem como "+N").',
         'Tudo o que é assumido, resolvido, reaberto e priorizado fica na auditoria.',

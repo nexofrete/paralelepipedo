@@ -548,6 +548,12 @@
   let fichaAtual = null;
   const confEmAberto = (p) => !!p.exp_wms && !p.conf_fim && !p.cancelado && (!!p.conf_inicio || !!p.sep_fim || /CONFER/i.test(p.status_wms || ''));
   function blocoConf(p, lendo) {
+    // Conferência finalizada (OS/histórico): o quadro de etiquetas do WMS pode continuar com "pendente" (o coletor não baixa);
+    // mostra só o fim, quem conferiu e o box.
+    if (p.conf_fim) {
+      return `<div class="mx-conf"><div class="mx-conf-num">${p.box ? `<span>📦 Box <b>${esc(p.box)}</b></span>` : ''}<span class="mx-txt-bom">✔ Conferência finalizada em <b>${esc(dh(p.conf_fim))}</b>${p.conferente ? ` por <b>${esc(p.conferente)}</b>` : ''}</span></div>
+        ${p.etq_pendentes > 0 ? `<small class="mx-conf-fonte">O quadro de etiquetas do WMS ainda mostra ${num(p.etq_pendentes)} pendente(s); vale o fim da conferência registrado na OS.</small>` : ''}</div>`;
+    }
     const tem = p.box || p.etq_conferidas != null || p.etq_pendentes != null || p.etq_pendentes_lista;
     if (!tem && !lendo) return '';
     const total = p.etq_conferidas != null && p.etq_pendentes != null ? p.etq_conferidas + p.etq_pendentes : null;
@@ -567,6 +573,10 @@
       <small class="mx-conf-fonte">${lendo ? '⟳ lendo a conferência no WMS…' : `Expedição ${esc(p.exp_wms || '—')}${p.conf_lida_em ? ` · lido do WMS em ${esc(dh(p.conf_lida_em))}` : ''} (os números são da expedição)`}</small></div>`;
   }
 
+  // Sem o apontamento do separador no WMS (tela Definir Equipe de Separação): conferência já feita ou só o status EM SEPARACAO.
+  const semApontamento = (p) => (p.sep_inicio || p.cancelado ? ''
+    : p.conf_inicio || p.conf_fim ? '<div class="mx-etq nao">⚠ O separador não deu entrada na separação no WMS (Definir Equipe de Separação), mas a conferência já foi feita.</div>'
+      : /SEPARA/i.test(p.status_wms || '') ? '<div class="mx-etq nao">⚠ Sem separador apontado no WMS: definir a equipe na tela Definir Equipe de Separação.</div>' : '');
   // Separação por mapa (sem etiqueta): no WMS sai "Mapas Impressos" em vez de "Etiquetas Impressas".
   const etqFicha = (p) => (p.impressao_tipo === 'mapa' && (p.etiquetas_em || p.usuario)
     ? `<div class="mx-etq">🗺 Mapa de separação impresso${p.etiquetas_em ? ` em <b>${esc(dh(p.etiquetas_em))}</b>` : ''}${p.usuario ? ` por <b>${esc(p.usuario)}</b>` : ''} · separado por mapa, sem etiqueta</div>`
@@ -596,7 +606,7 @@
       ...((p.wms_integracoes || []).length > 1 ? p.wms_integracoes.map((d, i) => [`${i + 1}ª integração no WMS${i ? ' (liberado de novo)' : ''}`, d, i === p.wms_integracoes.length - 1 && p.status_wms ? `situação ${p.status_wms}` : '', i === p.wms_integracoes.length - 1 ? etqFicha(p) : ''])
         : [['Integrado no WMS', p.data_inicial, p.status_wms ? `situação ${p.status_wms}` : '', etqFicha(p)]]),
       // Início da separação: só a data em que o separador começou (lida do WMS), nunca a da impressão das etiquetas.
-      ['Início da separação', p.sep_inicio, p.separador ? `👤 separador ${p.separador}` : ''],
+      ['Início da separação', p.sep_inicio, p.separador ? `👤 separador ${p.separador}` : '', semApontamento(p)],
       ['Fim da separação', p.sep_fim, ''],
       ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : '', blocoConf(p, lendo)],
       ['Fim da conferência', p.conf_fim, ''],

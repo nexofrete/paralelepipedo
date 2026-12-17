@@ -565,8 +565,15 @@ async function conferenciaAgora(pedido) {
     await pool.query(`UPDATE pedidos_wms SET usuario = COALESCE(usuario, $2), etiquetas_impressas_em = $3::timestamp, impressao_tipo = $4
       WHERE expedicao_numero = $1 AND etiquetas_impressas_em IS NULL`, [String(w.expedicao_numero), imp.usuario || null, imp.impresso_em, imp.tipo || 'etiquetas']);
   }
+  // Conferente, início e fim da conferência (atividade CONF. EXPEDIÇÃO e "Conferencia finalizada" do histórico) e a separação da OS:
+  // a conferência pode acontecer mesmo sem o separador ter dado entrada no apontamento.
+  const conf = lerConferencia(r.corpo); const sepOs = lerSeparacao(r.corpo);
+  await pool.query(`UPDATE pedidos_wms SET conferente = COALESCE($2, conferente), conferencia_inicio = COALESCE($3::timestamp, conferencia_inicio),
+      conferencia_fim = COALESCE($4::timestamp, conferencia_fim), separador = COALESCE(separador, $5), separacao_inicio = COALESCE(separacao_inicio, $6::timestamp),
+      separacao_fim = COALESCE(separacao_fim, $7::timestamp) WHERE expedicao_numero = $1`,
+  [String(w.expedicao_numero), conf.conferente, conf.conf_inicio, conf.conf_fim, sepOs.separador || null, sepOs.sep_inicio || null, sepOs.sep_fim || null]);
   const and = lerAndamentoConf(r.corpo);
-  const pend = and && and.etq_pendentes === 0 ? { lista: [] } : await etiquetasPendentes(sessao, r.corpo, r.url, w.expedicao_numero);
+  const pend = and && and.etq_pendentes === 0 ? { lista: [] } : conf.conf_fim ? { lista: [] } : await etiquetasPendentes(sessao, r.corpo, r.url, w.expedicao_numero);
   await gravarAndamentoConf(w.expedicao_numero, and, pend.lista);
   // Separação sem início ou sem fim gravado: o separador, o início e o fim pela tela de apontamento de separação (só a busca).
   let separacao = null;

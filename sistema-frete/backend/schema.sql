@@ -4110,3 +4110,23 @@ INSERT INTO pedidos_observacoes_hist (numero_pedido, texto, usuario_nome, em, or
       WHEN 'nao_faturou' THEN 'aguardando nota' WHEN 'cancelados' THEN 'cancelados' ELSE aba END || '): ' || motivo, 500), motivo_por, COALESCE(motivo_em, NOW()), 'motivo'
     FROM mesa_pendencias WHERE motivo IS NOT NULL AND NOT motivo_no_hist;
 UPDATE mesa_pendencias SET motivo_no_hist = TRUE WHERE motivo IS NOT NULL AND NOT motivo_no_hist;
+
+-- Ligação direta com o banco do ERP (SQL Server do Alterdata): o "Atualizar do ERP" lê as visões que o Excel lia (.odc) e carrega
+-- como a planilha. Só leitura (SELECT nas visões cadastradas); senha criptografada.
+CREATE TABLE IF NOT EXISTS erp_banco (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    servidor VARCHAR(200),
+    banco VARCHAR(128),
+    usuario VARCHAR(128),
+    senha TEXT,
+    visoes JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ativo BOOLEAN NOT NULL DEFAULT FALSE,
+    intervalo_min INTEGER NOT NULL DEFAULT 30,
+    hora_inicio INTEGER NOT NULL DEFAULT 7,
+    hora_fim INTEGER NOT NULL DEFAULT 19,
+    ultima_em TIMESTAMP,
+    ultima_status VARCHAR(10),
+    ultima_mensagem TEXT,
+    ultima_por VARCHAR(200)
+);
+INSERT INTO erp_banco (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

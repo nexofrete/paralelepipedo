@@ -291,6 +291,7 @@
           <span class="pd-visao" title="Planilha: cada campo numa coluna. Resumida: campos agrupados.">
             <button class="${visao === 'planilha' ? 'ativo' : ''}" data-pd-visao="planilha">▦ Planilha</button><button class="${visao === 'resumida' ? 'ativo' : ''}" data-pd-visao="resumida">☰ Resumida</button></span>
           ${pode ? '<button class="btn btn-primario pd-btn" id="pdPlanilhas" title="Timeline de pedidos do ERP e/ou planilha exportada do WMS (um ou vários arquivos; também dá para arrastar os arquivos para a tela). Cada arquivo é reconhecido pelos títulos das colunas.">⬆ Carregar planilhas</button>' : ''}
+          ${pode ? '<button class="btn btn-secundario pd-btn" id="pdErpAgora" title="Lê agora a Timeline e as outras consultas direto do banco do ERP (as mesmas do Excel), sem abrir o Excel">⟳ Atualizar do ERP</button>' : ''}
           ${pode ? '<button class="btn btn-secundario pd-btn" id="pdWmsAgora" title="Procura no WMS só os pedidos da lista (período, situação e busca da tela)">⟳ Atualizar do WMS</button>' : ''}
           <button class="btn btn-secundario pd-btn" id="pdExcel" title="Todos os pedidos da lista, com todas as colunas">⬇ Excel</button>
           ${pode || admin ? `<div class="pd-mais"><button class="btn btn-secundario pd-btn" id="pdMaisBtn" title="Mais ações">⋯ Mais</button>
@@ -302,12 +303,13 @@
               ${pode ? '<button id="pdWmsPausar" class="oculto"></button>' : ''}
               <hr>
               ${pode ? '<button id="pdFiltroErp" title="Quais status e tipos do ERP aparecem nesta tela">🔎 Filtro de status do ERP</button>' : ''}
+              ${admin ? '<button id="pdErpCfg" title="Servidor, banco, usuário e as visões do ERP (as mesmas conexões do Excel) para o Atualizar do ERP">🗄 Ligação com o ERP (banco)</button>' : ''}
               ${admin ? '<button id="pdWmsCfg" title="Endereço, usuário e senha do WMS, consulta automática e testes">⚙ Ligação com o WMS</button>' : ''}
             </div></div>` : ''}
           ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv,.pdf" multiple class="oculto">' : ''}
         </div>
       </div>
-      <div class="pd-info"><span>${filtroTxt}</span><span id="pdPastaSit"></span><span id="pdWmsSit"></span></div>
+      <div class="pd-info"><span>${filtroTxt}</span><span id="pdErpSit"></span><span id="pdPastaSit"></span><span id="pdWmsSit"></span></div>
       <div id="pdWmsBarra" class="pd-wms-barra oculto"></div>
       <div id="pdWmsRes" style="font-size:12.5px; margin-top:6px;"></div>
       ${tabelaPedidos(d)}`;
@@ -346,6 +348,14 @@
     });
     $('pdWmsCfg')?.addEventListener('click', () => abrirWms().catch(erro));
     $('pdPasta')?.addEventListener('click', () => abrirPasta().catch(erro));
+    $('pdErpCfg')?.addEventListener('click', () => abrirErp().catch(erro));
+    $('pdErpAgora')?.addEventListener('click', () => atualizarErp().catch(erro));
+    // Situação da ligação com o banco do ERP (última leitura).
+    if (pode) apiFetch('/api/pedidos/erp-banco').then((x) => x.json()).then((c) => {
+      const el = $('pdErpSit'); if (!el || !c?.configurado) return;
+      el.innerHTML = `ERP: ${c.ultima_em ? `lido ${dh(c.ultima_em)} ${c.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}` : 'ainda não lido'}${c.ativo ? ` · automático a cada ${c.intervalo_min} min` : ''}`;
+      el.title = `${c.ultima_por ? `por ${c.ultima_por}\n` : ''}${c.ultima_mensagem || ''}`;
+    }).catch(() => {});
     // Situação da pasta das planilhas.
     if (pode) apiFetch('/api/pedidos/pasta').then((x) => x.json()).then((p) => {
       const el = $('pdPastaSit'); if (!el || !p) return;
@@ -544,6 +554,114 @@
         if ($('ppAtivo') && $('ppAtivo').checked) mostrarAlerta('Pasta salva. Use "Verificar agora" para carregar já, ou espere o intervalo.', { tipo: 'sucesso' });
       } catch (e) { erro(e); }
     });
+  }
+
+  // ---------- Banco do ERP (src/erpBanco.js): "Atualizar do ERP" e a ligação (servidor, banco, usuário, visões) ----------
+  const pedirErp = async (c, op = {}) => { const r = await apiFetch(`/api/pedidos/erp-banco${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro na ligação com o ERP.'); return j; };
+  const jsonErp = (b, method = 'POST') => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  function modalErp(titulo, largura = 680) {
+    let m = $('modalPdErp');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalPdErp';
+      m.innerHTML = '<div class="painel modal-card" style="width:100%; max-height:94vh; overflow-y:auto; padding:22px 24px;" id="pdErpModal"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-pe-fechar]')) m.classList.add('oculto'); });
+    }
+    m.classList.remove('oculto'); $('pdErpModal').style.maxWidth = `${largura}px`;
+    $('pdErpModal').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><h3 style="margin:0;">${titulo}</h3><span style="cursor:pointer; font-size:18px;" data-pe-fechar>✕</span></div><div id="pdErpCorpo"></div>`;
+    return m;
+  }
+  // Atualizar do ERP: lê as visões e carrega como a planilha, com a barra de andamento.
+  async function atualizarErp() {
+    const c = await pedirErp('');
+    if (!c.configurado) {
+      if (usuario?.perfil === 'admin') { await abrirErp(); return; }
+      mostrarAlerta('A ligação com o banco do ERP ainda não foi configurada. Peça ao administrador (⋯ Mais › Ligação com o ERP).', { tipo: 'erro' }); return;
+    }
+    modalErp('⟳ Atualizar do ERP', 620);
+    const corpo = $('pdErpCorpo');
+    const barra = (a) => {
+      const p = a.n ? (a.i - 1 + (a.total ? Math.min(1, a.feitas / a.total) : 0.4)) / a.n : 0.05;
+      const pct = Math.max(3, Math.min(100, Math.round(p * 100))); const seg = Math.round((Date.now() - (a.inicio || Date.now())) / 1000);
+      return `<div class="pp-barra"><div style="width:${pct}%;"></div></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:4px; font-size:12.5px;">
+        <span>${a.n ? `Consulta <b>${a.i}</b> de <b>${a.n}</b>: ${esc(a.arquivo || '')}` : esc(a.etapa || 'Conectando')}</span><span>${pct}% · ${seg}s</span></div>
+        <div style="color:var(--texto-fraco); font-size:12.5px;">${esc(a.etapa || '')}${a.total ? ` — ${num(a.feitas)} de ${num(a.total)} linhas` : ''}</div>`;
+    };
+    corpo.innerHTML = `<p style="font-size:12.5px; color:var(--texto-fraco); margin-top:0;">Lendo do banco do ERP: ${(c.visoes || []).map(esc).join(', ')}.</p><div id="peBarra">${barra({ etapa: 'Conectando ao banco do ERP', inicio: Date.now() })}</div>`;
+    const t = setInterval(async () => { try { const a = await pedirErp('/andamento'); if (a.rodando && $('peBarra')) $('peBarra').innerHTML = barra(a); } catch (e) { /* segue */ } }, 700);
+    try {
+      const r = await pedirErp('/atualizar', jsonErp({}));
+      if (r.ocupado) { corpo.innerHTML = '<p>Já tem uma atualização do ERP rodando; tente de novo em instantes.</p>'; return; }
+      corpo.innerHTML = `<div style="font-size:13px; line-height:1.6;">${(r.resultados || []).map((x) => `<div>${x.erro ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'} ${esc(String(r.mensagem || '').split(' | ').find((m) => m.startsWith(x.arquivo)) || x.arquivo)}</div>`).join('')}</div>
+        <div style="text-align:right; margin-top:12px;"><button class="btn btn-primario" style="width:auto;" data-pe-fechar>Ok</button></div>`;
+      await desenharPedidos();
+    } catch (e) { corpo.innerHTML = `<p style="color:var(--vermelho);">${esc(e.message)}</p>`; } finally { clearInterval(t); }
+  }
+  // Lê um arquivo .odc (conexão do Excel; costuma vir em UTF-16): servidor, banco, usuário, senha e a visão.
+  async function lerOdc(arq) {
+    const b = new Uint8Array(await arq.arrayBuffer());
+    const utf16 = (b[0] === 0xff && b[1] === 0xfe) || b.slice(0, 200).filter((x) => x === 0).length > 40;
+    const t = new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(b).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    const cs = (t.match(/<odc:ConnectionString>([\s\S]*?)<\/odc:ConnectionString>/i) || [])[1] || '';
+    const par = (k) => ((cs.match(new RegExp(`(?:^|;)\\s*${k}\\s*=\\s*([^;]*)`, 'i')) || [])[1] || '').trim();
+    const cmd = ((t.match(/<odc:CommandText>([\s\S]*?)<\/odc:CommandText>/i) || [])[1] || '').trim();
+    return { servidor: par('Data Source'), banco: par('Initial Catalog'), usuario: par('User ID'), senha: par('Password'), visao: cmd.replace(/"/g, '').split('.').slice(-2).join('.') };
+  }
+  async function abrirErp() {
+    const c = await pedirErp('');
+    modalErp('🗄 Ligação com o ERP (banco)', 720);
+    const corpo = $('pdErpCorpo');
+    corpo.innerHTML = `<p style="font-size:12.5px; color:var(--texto-fraco); margin-top:0;">O <b>Atualizar do ERP</b> lê direto do banco do ERP (SQL Server) as mesmas consultas que o Excel lia pelas conexões (.odc), como a
+        <b>vw_IMPO_TIMELINE_PEDIDO</b>, e carrega como se fosse a planilha (Timeline, Antecipados...). <b>Só leitura</b>: o Nexofrete só faz SELECT nas visões cadastradas.
+        Use um <b>usuário do SQL Server só de leitura</b>, criado para o Nexofrete e liberado nessas visões.</p>
+      <label class="btn btn-secundario" style="width:auto; display:inline-block; cursor:pointer; font-size:13px;">📄 Preencher com o arquivo .odc do Excel<input type="file" id="peOdc" accept=".odc" multiple class="oculto"></label>
+      <small style="color:var(--texto-fraco); margin-left:6px;">Documentos › Minhas Fontes de Dados (pode escolher vários: cada um vira uma visão)</small>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; font-size:13px;">
+        <label>Servidor<input style="display:block; width:100%; margin-top:3px;" id="peServidor" value="${esc(c.servidor)}" placeholder="SERVERALTERDATA\\ALTERDATA"></label>
+        <label>Banco<input style="display:block; width:100%; margin-top:3px;" id="peBanco" value="${esc(c.banco)}" placeholder="IMPORIENTE"></label>
+        <label>Usuário<input style="display:block; width:100%; margin-top:3px;" id="peUsuario" value="${esc(c.usuario)}" autocomplete="off"></label>
+        <label>Senha<input style="display:block; width:100%; margin-top:3px;" id="peSenha" type="password" autocomplete="new-password" placeholder="${c.tem_senha ? 'senha cadastrada (deixe em branco para manter)' : ''}"></label></div>
+      <div id="peAvisoSa"></div>
+      <label style="display:block; font-size:13px; margin-top:8px;">Visões (uma por linha; a Timeline é lida primeiro)<textarea id="peVisoes" rows="4" style="display:block; width:100%; margin-top:3px; font-family:monospace;" placeholder="dbo.vw_IMPO_TIMELINE_PEDIDO">${esc((c.visoes || []).join('\n'))}</textarea></label>
+      <fieldset style="border:1px solid var(--borda); border-radius:8px; padding:8px 12px; margin-top:10px; font-size:13px;"><legend style="padding:0 6px;">Automático (opcional)</legend>
+        <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="peAtivo" ${c.ativo ? 'checked' : ''} style="width:auto;"> Ler sozinho, além do botão</label>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px;">
+          <label>A cada <input type="number" id="peIntervalo" min="10" max="720" value="${c.intervalo_min}" style="width:70px;"> min</label>
+          <label>das <input type="number" id="peHoraIni" min="0" max="23" value="${c.hora_inicio}" style="width:60px;"> h</label>
+          <label>até <input type="number" id="peHoraFim" min="1" max="24" value="${c.hora_fim}" style="width:60px;"> h</label></div></fieldset>
+      <div id="peResultado" style="margin-top:10px; padding:8px 10px; background:var(--bg-elevado); border-radius:8px; font-size:12.5px;">${c.ultima_em ? `Última leitura: <b>${dh(c.ultima_em)}</b>${c.ultima_por ? ` por ${esc(c.ultima_por)}` : ''} ${c.ultima_status === 'erro' ? '<span style="color:var(--vermelho);">✗</span>' : '<span style="color:var(--verde);">✓</span>'}<br>${esc(c.ultima_mensagem || '').split(' | ').join('<br>')}` : 'Ainda não lido.'}</div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button class="btn btn-secundario" id="peTestar" style="width:auto;" title="Lê as 3 primeiras linhas de cada visão e mostra as colunas; não grava nada">Testar</button>
+        <button class="btn btn-secundario" id="peSalvar" style="width:auto;">Salvar</button>
+        <button class="btn btn-primario" id="peSalvarAtualizar" style="width:auto;">Salvar e atualizar agora</button></div>`;
+    const avisoSa = () => { $('peAvisoSa').innerHTML = /^sa$/i.test($('peUsuario').value.trim()) ? '<p style="font-size:12.5px; color:var(--vermelho); margin:8px 0 0;">⚠ <b>SA</b> é o administrador do SQL Server (pode tudo no banco). Funciona, mas o certo é pedir ao TI um usuário <b>só de leitura</b> para o Nexofrete e trocar aqui.</p>' : ''; };
+    $('peUsuario').addEventListener('input', avisoSa); avisoSa();
+    const dados = () => ({ servidor: $('peServidor').value, banco: $('peBanco').value, usuario: $('peUsuario').value, senha: $('peSenha').value, visoes: $('peVisoes').value,
+      ativo: $('peAtivo').checked, intervalo_min: $('peIntervalo').value, hora_inicio: $('peHoraIni').value, hora_fim: $('peHoraFim').value });
+    $('peOdc').addEventListener('change', async (e) => {
+      try {
+        const lidos = await Promise.all([...e.target.files].map(lerOdc));
+        const o = lidos.find((x) => x.servidor) || {};
+        if (o.servidor) $('peServidor').value = o.servidor;
+        if (o.banco) $('peBanco').value = o.banco;
+        if (o.usuario) $('peUsuario').value = o.usuario;
+        if (o.senha) $('peSenha').value = o.senha;
+        const vs = new Set($('peVisoes').value.split('\n').map((x) => x.trim()).filter(Boolean));
+        lidos.forEach((x) => { if (x.visao) vs.add(x.visao); });
+        $('peVisoes').value = [...vs].join('\n'); avisoSa();
+        $('peResultado').innerHTML = `Preenchido com ${lidos.length} arquivo(s) .odc. Confira e clique em <b>Testar</b>.`;
+      } catch (x) { erro(x); } finally { e.target.value = ''; }
+    });
+    $('peTestar').addEventListener('click', async () => {
+      $('peResultado').textContent = 'Testando a ligação com o banco do ERP…';
+      try {
+        const r = await pedirErp('/testar', jsonErp(dados()));
+        $('peResultado').innerHTML = `<span style="color:var(--verde);">✓ Conectou</span> em ${(r.ms / 1000).toFixed(1)} s.<br>${r.visoes.map((v) => `<b>${esc(v.visao)}</b>: ${v.linhas_teste ? `${v.colunas.length} colunas · vira <b>${esc(v.tipo || 'não reconhecida (faltam as colunas esperadas)')}</b>` : 'sem linhas'}<br><small style="color:var(--texto-fraco);">${esc(v.colunas.slice(0, 18).join(', '))}${v.colunas.length > 18 ? '…' : ''}</small>`).join('<br>')}`;
+      } catch (x) { $('peResultado').innerHTML = `<span style="color:var(--vermelho);">✗ ${esc(x.message)}</span>`; }
+    });
+    const salvar = async () => { await pedirErp('', jsonErp(dados(), 'PUT')); };
+    $('peSalvar').addEventListener('click', async () => { try { await salvar(); $('modalPdErp').classList.add('oculto'); await desenharPedidos(); } catch (x) { erro(x); } });
+    $('peSalvarAtualizar').addEventListener('click', async () => { try { await salvar(); await atualizarErp(); } catch (x) { erro(x); } });
   }
 
   // ---------- Ligação com o WMS (administrador): cadastro e diagnóstico da conexão (src/wms.js) ----------

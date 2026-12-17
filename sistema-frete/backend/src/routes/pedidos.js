@@ -69,6 +69,17 @@ router.put('/pasta', autenticar, apenasAdminPasta, rota(async (req) => {
 }));
 router.get('/pasta/andamento', autenticar, permitir('pode_editar_registros'), rota(() => require('../pedidosPasta').andamento()));
 router.post('/pasta/verificar', autenticar, permitir('pode_editar_registros'), rota((req) => require('../pedidosPasta').verificar({ manual: true, todos: !!req.body?.todos })));
+// Ligação direta com o banco do ERP (src/erpBanco.js): configurar e testar (admin), "Atualizar do ERP" (quem edita registros).
+const apenasAdminErp = (req, res, next) => (req.usuario?.perfil === 'admin' ? next() : res.status(403).json({ erro: 'Só o administrador configura a ligação com o ERP.' }));
+router.get('/erp-banco', autenticar, permitir('pode_editar_registros'), rota(() => require('../erpBanco').config()));
+router.put('/erp-banco', autenticar, apenasAdminErp, rota(async (req) => {
+  const r = await require('../erpBanco').salvarConfig(req.body || {});
+  registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'config_erp_banco', detalhes: `Ligação com o ERP (banco): ${r.servidor} / ${r.banco}, usuário ${r.usuario}, visões ${r.visoes.join(', ')}${r.ativo ? `, automático a cada ${r.intervalo_min} min` : ''}` });
+  return r;
+}));
+router.post('/erp-banco/testar', autenticar, apenasAdminErp, rota((req) => require('../erpBanco').testar(req.body || null)));
+router.get('/erp-banco/andamento', autenticar, permitir('pode_editar_registros'), rota(() => require('../erpBanco').andamento()));
+router.post('/erp-banco/atualizar', autenticar, permitir('pode_editar_registros'), rota((req) => require('../erpBanco').atualizar({ usuario: req.usuario })));
 // Frases prontas da observação: todos leem; quem edita registros cadastra.
 router.get('/observacao/:pedido/historico', autenticar, rota((req) => p.historicoObservacao(req.params.pedido)));
 router.get('/frases', autenticar, rota(async () => ({ frases: await p.obsProntas() })));

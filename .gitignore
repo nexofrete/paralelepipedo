@@ -6,3 +6,6 @@ node_modules/
 *.log
 sistema-frete/backend/package-lock.json
 __pycache__/
+
+# Conexões do Excel (.odc): têm usuário e senha do banco do ERP
+*.odc

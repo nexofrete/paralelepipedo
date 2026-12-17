@@ -623,6 +623,18 @@ def parte_uso(g):
         'também não (vêm do ERP). O <b>Dados de Expedição</b> traz o número da expedição (COD_EXPEDICAO), a Data Inicial com a hora '
         '(DTH_INICIO), o fim (DTH_FINALIZACAO) e a situação; o nome do produto com ";" dentro não desloca as colunas. Uma data só com o dia '
         'não troca a mesma data já gravada com a hora.',
+        '<b>Atualizar do ERP</b> (direto do banco, sem abrir o Excel): o botão <b>Atualizar do ERP</b>, ao lado de Atualizar do WMS, lê na hora '
+        'do banco do ERP (SQL Server do Alterdata) as mesmas consultas que o Excel lia pelas conexões (.odc), como a vw_IMPO_TIMELINE_PEDIDO e a '
+        'PEDIDO_ANTECIPACAO, e carrega como se fosse a planilha: Timeline, Antecipados e itens por referência são reconhecidos pelas colunas, '
+        'como no Carregar planilhas. Uma barra mostra a consulta e as linhas; no fim, quantos pedidos foram atualizados, quantos aguardam a nota '
+        'e quantos não mudaram. A linha embaixo da barra mostra "ERP: lido dd/mm hh:mm". O administrador configura em <b>⋯ Mais › Ligação com o '
+        'ERP (banco)</b>: servidor (ex.: SERVERALTERDATA\\ALTERDATA), banco, usuário, senha e as visões, uma por linha (a Timeline é lida '
+        'primeiro). O botão <b>Preencher com o arquivo .odc do Excel</b> lê as conexões salvas em Documentos &gt; Minhas Fontes de Dados (pode '
+        'escolher várias; cada uma vira uma visão). <b>Testar</b> lê só as 3 primeiras linhas de cada visão e mostra as colunas e no que ela vira, '
+        'sem gravar nada. Opcional: <b>Ler sozinho</b> a cada X minutos, no horário escolhido. <b>Só leitura</b>: o Nexofrete só faz SELECT nas '
+        'visões cadastradas (o nome aceita só letras, números e _). A senha fica guardada criptografada. Use um <b>usuário do SQL Server só de '
+        'leitura</b>, criado para o Nexofrete e liberado nessas visões; com o usuário SA (administrador do SQL Server) a tela avisa em vermelho. '
+        'O servidor do Nexofrete precisa enxergar o servidor do banco na rede.',
         '<b>Pasta das planilhas</b> (<b>⋯ Mais › Pasta das planilhas</b>): em vez de escolher os arquivos toda vez, salve a Timeline de '
         'pedidos e os dois relatórios do WMS numa pasta e o Nexofrete carrega sozinho cada planilha <b>nova ou salva por cima</b> '
         '<b>logo que ela é salva</b> (cerca de 30 segundos depois, o tempo do arquivo terminar de gravar) e, como garantia, no '

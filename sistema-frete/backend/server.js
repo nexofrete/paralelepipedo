@@ -385,6 +385,7 @@ async function iniciar() {
     require('./src/ferias').agendar();
     require('./src/wms').agendar();
     require('./src/pedidosPasta').agendar();
+    require('./src/erpBanco').agendar();
     require('./src/pastaXml').agendar();
     require('./src/regrasAuditoria').agendar();
     require('./src/resumoAuditoria').agendar();

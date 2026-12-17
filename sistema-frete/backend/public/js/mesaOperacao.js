@@ -619,7 +619,7 @@
     const proximo = ultimoFeito + 1 < passos.length ? ultimoFeito + 1 : -1;
     const prio = f.prioridade;
     $('mxFicha').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-        <div><h3 style="margin:0;">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
+        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
         <span style="cursor:pointer; font-size:18px;" data-mx-fechar>✕</span></div>
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
@@ -643,6 +643,15 @@
         if (fichaAtual === String(pedido) && !$('modalMesa')?.classList.contains('oculto')) abrirFicha(pedido, { lida: true }).catch(() => {});
       });
     }
+    // Selo da expedição: copia o número.
+    $('mxExp')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget; const n = btn.dataset.exp;
+      try { await navigator.clipboard.writeText(n); } catch (x) {
+        const ta = document.createElement('textarea'); ta.value = n; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      // Confirma no próprio selo (sem janela para fechar).
+      const antes = btn.innerHTML; btn.innerHTML = `✓ Expedição ${esc(n)} copiada`; setTimeout(() => { if (btn.isConnected) btn.innerHTML = antes; }, 2000);
+    });
     $('mxPrioBtn')?.addEventListener('click', async () => {
       const motivo = await pedirTexto('Motivo da prioridade (ex.: cliente chave, agendamento amanhã).', { titulo: 'Pedido prioritário', textoOk: '⚡ Priorizar' });
       if (motivo === null) return;

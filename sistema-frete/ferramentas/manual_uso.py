@@ -868,6 +868,8 @@ def parte_uso(g):
         'conferente, nota fiscal, coleta com a transportadora e o CT-e, entrega ou a previsão; com mais de uma liberação comercial, cada uma aparece: 1a, 2a...), a observação, as tratativas com os '
         'comentários (Reabrir) e o botão <b>Marcar como prioritário</b>, com o motivo. A seção <b>Observação</b> da ficha mostra a atual com a data e '
         'quem gravou, o botão <b>Editar</b> e o histórico completo.',
+        'No alto da ficha, ao lado do número do pedido e no mesmo tamanho, aparece o selo <b>Expedição N</b> com o Box (doca) do WMS; '
+        'clicar nele copia o número da expedição, para colar na busca do WMS (o selo só aparece quando o pedido já tem expedição).',
         'Com a conferência em aberto, o passo <b>Início da conferência</b> ganha um quadro com o <b>Box</b> (doca) da expedição, as etiquetas '
         'conferidas e pendentes, a % conferida (com uma barra) e quais etiquetas faltam conferir, com a referência do produto e a descrição. '
         'Tudo é lido na hora da OS da expedição no WMS e do Visualizar Etiquetas (no máximo uma vez por minuto por pedido; enquanto lê, aparece '

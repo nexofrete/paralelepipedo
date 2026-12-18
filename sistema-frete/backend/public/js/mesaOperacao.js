@@ -827,9 +827,17 @@
     const prio = f.prioridade;
     // Pedido do Mercus (PEDIDO_CLIENTE da Timeline): só os números.
     const mercus = (String(p.pedido_cliente || '').match(/\d+/) || [null])[0];
-    $('mxFicha').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}${mercus ? ` <button type="button" class="mx-exp mx-mercus" id="mxMercus" data-num="${esc(mercus)}" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP). Clique para copiar o número">🧾 Mercus ${esc(mercus)}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.vendedor ? ` · <span title="Vendedor (NmCurto da planilha Pedidos Antecipados ou a Timeline do ERP)">👤 ${esc(p.vendedor)}</span>` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
-        <span style="cursor:pointer; font-size:18px;" data-mx-fechar title="Fechar (Esc)">✕</span></div>
+    // Cabeçalho: número e situação; selos da expedição/Box e do Mercus (clique copia); cliente; destino, vendedor e peso.
+    const corSit = /cancel/i.test(p.situacao) ? 'vermelho' : /entregue|faturado|coletado|embarque|coleta pedida/i.test(p.situacao) ? 'verde'
+      : /separa|confer/i.test(p.situacao) ? 'azul' : /aguardando/i.test(p.situacao) ? 'ambar' : 'roxo';
+    $('mxFicha').innerHTML = `<div class="mx-cab">
+        <div class="mx-cab-top"><h3 class="mx-tit">${prio ? '<span class="mx-cab-prio" title="Prioritário">⚡</span>' : ''}Pedido ${esc(p.pedido)}</h3>
+          <span class="mx-sit mx-sit-${corSit}" title="${p.status_wms ? `WMS: ${esc(p.status_wms)}` : 'Situação do pedido'}">${esc(p.situacao || '—')}</span>
+          <button type="button" class="mx-cab-x" data-mx-fechar title="Fechar (Esc)">✕</button></div>
+        ${p.exp_wms || mercus ? `<div class="mx-selos">${p.exp_wms ? `<button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)"><span class="mx-selo-rot">📦 Expedição</span> ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}${mercus ? `<button type="button" class="mx-exp mx-mercus" id="mxMercus" data-num="${esc(mercus)}" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP). Clique para copiar o número"><span class="mx-selo-rot">🧾 Mercus</span> ${esc(mercus)}</button>` : ''}</div>` : ''}
+        <div class="mx-cab-cli" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}</div>
+        <div class="mx-cab-meta">${p.destino ? `<span title="Destino">📍 ${esc(p.destino)}</span>` : ''}${p.vendedor ? `<span title="Vendedor (NmCurto da planilha Pedidos Antecipados ou a Timeline do ERP)">👤 ${esc(p.vendedor)}</span>` : ''}${p.volumes ? `<span title="Volumes">📦 ${num(p.volumes)} vol.</span>` : ''}${p.peso ? `<span title="Peso">⚖️ ${num(p.peso)} kg</span>` : ''}${p.status_wms ? `<span title="Situação no WMS">WMS: ${esc(p.status_wms)}</span>` : ''}</div>
+      </div>
       ${lateral ? '<div class="mx-lat-dica">↑ ↓ trocam o pedido · Esc fecha</div>' : ''}
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}

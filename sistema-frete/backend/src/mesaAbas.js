@@ -69,12 +69,16 @@ async function salvarConfig(b, usuario) {
   return config();
 }
 
-// A visão em abas. q: aba (qual lista devolver inteira), busca (cliente ou nº do pedido).
+// A visão em abas. q: aba (qual lista devolver inteira), busca (cliente, nº do pedido, nº do Mercus ou vendedor).
 async function abas(req, q = {}) {
   const hoje = hojeSP(); const agora = agoraSP();
   const r = await require('./pedidos').pedidos(req, { de: somarDias(hoje, -60), ate: hoje });
   const busca = norm(q.busca);
-  const todos = r.pedidos.filter((p) => (!busca || String(p.pedido) === String(q.busca).trim() || norm(p.cliente).includes(busca) || norm(p.nome_curto).includes(busca))
+  // Também pelo pedido do Mercus (PEDIDO_CLIENTE; o número, sem o texto) e pelo vendedor.
+  const buscaNum = String(q.busca || '').trim().replace(/\D/g, '');
+  const mercusDe = (p) => (String(p.pedido_cliente || '').match(/\d+/) || [''])[0];
+  const todos = r.pedidos.filter((p) => (!busca || String(p.pedido) === String(q.busca).trim() || norm(p.cliente).includes(busca) || norm(p.nome_curto).includes(busca)
+      || (buscaNum && buscaNum === String(q.busca).trim() && mercusDe(p) === buscaNum) || norm(p.vendedor).includes(busca))
     // Só os liberados de novo: mais de um e-mail de liberação do comercial ou mais de uma data de integração no WMS.
     && (q.reint !== '1' || (p.wms_integracoes || []).length > 1 || (p.lib_comercial_qtd || 0) > 1));
   const nums = todos.map((p) => String(p.pedido));
@@ -98,7 +102,7 @@ async function abas(req, q = {}) {
     const h = horas(desde, agora); const lim = cfg.limites[aba];
     const pd = pendencia.get(`${aba}:${p.pedido}`);
     return { chave: `${aba}:${p.pedido}`, id: p.id, pedido: p.pedido, // O nome do cliente (NM_CLIENTE); o NM_CURTO da Timeline às vezes é o grupo/rede, vai à parte.
-      cliente: p.cliente || p.nome_curto, nome_curto: p.nome_curto || null, cliente_completo: p.cliente, volumes: vol(p) || null, peso: p.peso, valor: p.valor ?? null, vendedor: p.vendedor || null,
+      cliente: p.cliente || p.nome_curto, nome_curto: p.nome_curto || null, cliente_completo: p.cliente, volumes: vol(p) || null, peso: p.peso, valor: p.valor ?? null, vendedor: p.vendedor || null, mercus: (String(p.pedido_cliente || '').match(/\d+/) || [null])[0],
       situacao: p.situacao, status_wms: p.status_wms, desde, horas: h, vermelho: lim > 0 && h != null && h > lim, obs: p.obs || null, obs_por: p.obs_por || null, obs_em: p.obs_em || null, obs_qtd: p.obs_qtd || 0, separador: p.separador, conferente: p.conferente,
       nf: p.nf, prioridade: prioridade.get(String(p.pedido))?.motivo ?? (prioridade.has(String(p.pedido)) ? '' : null), emitido: emitido.get(String(p.pedido)) || null,
       motivo: pd?.motivo || null, motivo_por: pd?.motivo_por || null, motivo_em: pd?.motivo_em || null, resolvido_hoje: !!pd?.resolvido_hoje,

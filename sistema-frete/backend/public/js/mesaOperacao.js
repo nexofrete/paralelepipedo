@@ -246,7 +246,7 @@
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
     // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente; e o vendedor.
     const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}${l.vendedor ? `<br><small class="mxa-curto" title="Vendedor (NmCurto da planilha Pedidos Antecipados ou a Timeline do ERP)">vend. ${esc(l.vendedor)}</small>` : ''}`;
-    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes, l.expedicoes)}`;
+    const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes, l.expedicoes)}${l.mercus ? `<br><small class="mxa-curto" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP)">Mercus ${esc(l.mercus)}</small>` : ''}`;
     // Observação: clicar edita (quem edita registros); embaixo, a data, a hora e quem gravou (vermelha se parada há OBS_VELHA dias);
     // 🕘 N abre o histórico. Sem observação: as 3 primeiras frases da aba gravam com um clique.
     const rapidas = (d.motivos?.[abaAtual] || []).slice(0, 3);
@@ -352,7 +352,7 @@
           <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''} · na expedição ${num(d.na_expedicao)} vol. (${num(d.na_expedicao_pedidos)} ped.)</small></div>
         <span class="mxa-vivo" title="Atualizado às ${esc(d.agora.slice(11, 16))}. Atualiza sozinha a cada 60 segundos sem tirar você do lugar; pausa enquanto você edita uma observação."><i></i><span id="mxaVivoTxt">Ao vivo · atualiza em ${segs} s</span></span>
         ${temAviso ? `<span class="mxa-aviso">🔔 ${aviso.html} <a href="#" id="mxaAvisoX" title="Fechar o aviso">✕</a></span>` : ''}
-        <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente ou nº do pedido  ( / )" value="${esc(buscaAbas)}">
+        <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente, pedido, Mercus ou vendedor  ( / )" title="Busca pelo cliente, nº do pedido, nº do pedido do Mercus ou vendedor" value="${esc(buscaAbas)}">
         <label class="mx-check" title="Só os pedidos liberados de novo: mais de um e-mail de liberação do comercial (selo roxo) ou nova Data Integração no WMS (selo laranja)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
         <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="${selExp() ? `Exportar só os ${selExp()} pedido(s) marcados` : 'Exportar para o Excel'}">⬇ Excel${selExp() ? ` (${selExp()})` : ''}</button>
@@ -584,7 +584,7 @@
   const horasN = (l) => (l.horas == null ? null : Math.round(l.horas * 10) / 10);
   const COLS_EXP = (aba) => {
     const base = [['Pedido', (l) => l.pedido], ['Cliente', (l) => l.cliente_completo || l.cliente || ''], ['Nome curto', (l) => l.nome_curto || ''], ['Volumes', (l) => l.volumes ?? '', (l) => l.volumes ?? null],
-      ['Valor', (l) => (l.valor != null ? num(l.valor, 2) : ''), (l) => l.valor ?? null], ['Vendedor', (l) => l.vendedor || '']];
+      ['Valor', (l) => (l.valor != null ? num(l.valor, 2) : ''), (l) => l.valor ?? null], ['Vendedor', (l) => l.vendedor || ''], ['Mercus', (l) => l.mercus || '']];
     const tempoCol = (t) => [t, (l) => tempo(l.horas), horasN];
     const libEtq = [['Liberação comercial', (l) => dh(l.lib_comercial).replace('—', '')], ['Etiquetas impressas em', (l) => dh(l.etq_em).replace('—', '')], ['Impressas por', (l) => l.etq_por || ''], ['Impressão', (l) => (l.etq_tipo === 'mapa' ? 'Mapa' : l.etq_em || l.etq_por ? 'Etiquetas' : '')]];
     const fim = [['Observação', (l) => l.obs || ''], ['Observação em', (l) => (l.obs ? `${dh(l.obs_em).replace('—', '')}${l.obs_por ? ` · ${l.obs_por}` : ''}`.trim() : '')], ['2ª liberação', libTxt]];

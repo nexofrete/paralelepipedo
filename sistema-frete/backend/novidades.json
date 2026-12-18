@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação: a busca (tecla /) também acha pelo número do pedido do Mercus e pelo vendedor; o número do Mercus aparece embaixo do pedido na linha e sai no Excel e no PDF.",
         "Mesa de operação: o vendedor do pedido agora vem da coluna NmCurto da planilha Pedidos Antecipados (sem ela, da Timeline do ERP). Aparece na linha, no filtro e na contagem por vendedor, na ficha do pedido, no Copiar resumo e no WhatsApp, e a busca acha pelo vendedor.",
         {"area": "Pedidos", "texto": "Ficha do pedido: selo com o número do pedido no Mercus (PEDIDO_CLIENTE da Timeline, só os números), ao lado da expedição; clicar copia o número. Ele também vai no resumo do WhatsApp."},
         {"area": "Pedidos", "texto": "Ficha do pedido (Mesa de operação e Pedidos): botões Copiar resumo e WhatsApp. O resumo traz o pedido, a expedição e o Box, o cliente, a situação, cada passo feito com data e hora, o próximo passo, as etiquetas e a observação; o WhatsApp abre já com o texto para escolher o contato."},

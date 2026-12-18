@@ -2715,3 +2715,7 @@ html.tema-claro .mxa-lote { background: #1e293b; }
 .mxa-lista a, .mxa-aviso a, .mxa-pode a { color: var(--azul); }
 .mx-prio-linha .mx-whats { border-color: #25d366; color: #128c4b; font-weight: 600; }
 html:not(.tema-claro) .mx-prio-linha .mx-whats { color: #4ade80; }
+.mx-exp.mx-mercus { color: #fde68a; background: rgba(245, 158, 11, .16); border-color: rgba(245, 158, 11, .45); }
+.mx-exp.mx-mercus:hover { background: rgba(245, 158, 11, .26); }
+html.tema-claro .mx-exp.mx-mercus { color: #92400e; background: #fffbeb; border-color: #fcd34d; }
+html.tema-claro .mx-exp.mx-mercus:hover { background: #fef3c7; }

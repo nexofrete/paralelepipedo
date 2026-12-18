@@ -925,6 +925,9 @@ def parte_uso(g):
         'quem gravou, o botão <b>Editar</b> e o histórico completo.',
         'No alto da ficha, ao lado do número do pedido e no mesmo tamanho, aparece o selo <b>Expedição N</b> com o Box (doca) do WMS; '
         'clicar nele copia o número da expedição, para colar na busca do WMS (o selo só aparece quando o pedido já tem expedição).',
+        'Ao lado, o selo amarelo <b>Mercus N</b> mostra o número do pedido no Mercus (coluna PEDIDO_CLIENTE da Timeline de pedidos), só '
+        'com os números (o texto que vem junto, como "ANTECIPAD", é descartado); clicar nele copia o número. O número do Mercus também '
+        'vai no resumo do Copiar resumo e do WhatsApp. O selo só aparece quando a Timeline traz o PEDIDO_CLIENTE.',
         'Na ficha, <b>Copiar resumo</b> copia o resumo do pedido pronto para mandar: número, expedição e Box, cliente e cidade, a situação '
         '(e a do WMS), a prioridade, cada passo já feito com a data e hora, o próximo passo, o aviso de falta do e-mail do comercial, as '
         'etiquetas (ou o mapa) e a conferência, e a observação com a data e quem gravou (o número do pedido e a situação saem em negrito no '

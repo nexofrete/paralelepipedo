@@ -825,8 +825,10 @@
     const ultimoFeito = passos.map((x) => !!x[1]).lastIndexOf(true);
     const proximo = ultimoFeito + 1 < passos.length ? ultimoFeito + 1 : -1;
     const prio = f.prioridade;
+    // Pedido do Mercus (PEDIDO_CLIENTE da Timeline): só os números.
+    const mercus = (String(p.pedido_cliente || '').match(/\d+/) || [null])[0];
     $('mxFicha').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
+        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}${mercus ? ` <button type="button" class="mx-exp mx-mercus" id="mxMercus" data-num="${esc(mercus)}" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP). Clique para copiar o número">🧾 Mercus ${esc(mercus)}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
         <span style="cursor:pointer; font-size:18px;" data-mx-fechar title="Fechar (Esc)">✕</span></div>
       ${lateral ? '<div class="mx-lat-dica">↑ ↓ trocam o pedido · Esc fecha</div>' : ''}
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
@@ -862,6 +864,11 @@
       // Confirma no próprio selo (sem janela para fechar).
       const antes = btn.innerHTML; btn.innerHTML = `✓ Expedição ${esc(n)} copiada`; setTimeout(() => { if (btn.isConnected) btn.innerHTML = antes; }, 2000);
     });
+    // Selo do pedido do Mercus: copia o número.
+    $('mxMercus')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget; await copiarTexto(btn.dataset.num);
+      const antes = btn.innerHTML; btn.innerHTML = `✓ Mercus ${esc(btn.dataset.num)} copiado`; setTimeout(() => { if (btn.isConnected) btn.innerHTML = antes; }, 2000);
+    });
     $('mxPrioBtn')?.addEventListener('click', async () => {
       const motivo = await pedirTexto('Motivo da prioridade (ex.: cliente chave, agendamento amanhã).', { titulo: 'Pedido prioritário', textoOk: '⚡ Priorizar' });
       if (motivo === null) return;
@@ -875,7 +882,7 @@
         : p.data_inicial && !p.cancelado ? 'Etiquetas (ou mapa) ainda não impressas' : '';
       const conf = !p.conf_fim && (p.etq_conferidas != null || p.conferencia_pct != null) ? `Conferência: ${p.etq_conferidas != null ? `${p.etq_conferidas} conferidas` : ''}${p.etq_pendentes != null ? `, ${p.etq_pendentes} pendentes` : ''}${p.conferencia_pct != null ? ` (${num(p.conferencia_pct, 0)}%)` : ''}` : '';
       return [
-        `*${prio ? '⚡ ' : ''}Pedido ${p.pedido}*${p.exp_wms ? ` · Expedição ${p.exp_wms}${p.box ? ` · Box ${p.box}` : ''}` : ''}`,
+        `*${prio ? '⚡ ' : ''}Pedido ${p.pedido}*${mercus ? ` · Mercus ${mercus}` : ''}${p.exp_wms ? ` · Expedição ${p.exp_wms}${p.box ? ` · Box ${p.box}` : ''}` : ''}`,
         [p.cliente, p.destino].filter(Boolean).join(' · '),
         `Situação: *${p.situacao}*${p.status_wms ? ` (WMS: ${p.status_wms})` : ''}`,
         prio ? `Prioritário${prio.motivo ? `: ${prio.motivo}` : ''}` : '',

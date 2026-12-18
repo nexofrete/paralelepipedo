@@ -935,8 +935,14 @@ def parte_uso(g):
         'Na ficha, <b>Copiar resumo</b> copia o resumo do pedido pronto para mandar: número, expedição e Box, cliente e cidade, a situação '
         '(e a do WMS), a prioridade, cada passo já feito com a data e hora, o próximo passo, o aviso de falta do e-mail do comercial, as '
         'etiquetas (ou o mapa) e a conferência, e a observação com a data e quem gravou (o número do pedido e a situação saem em negrito no '
-        'WhatsApp). <b>WhatsApp</b> copia o mesmo resumo e abre o WhatsApp (o aplicativo ou o WhatsApp Web) para escolher o contato ou o '
-        'grupo, já com o texto; se o texto não aparecer, é só colar.',
+        'WhatsApp). <b>WhatsApp</b> não abre o WhatsApp: abre a <b>Imagem do pedido</b>, '
+        'um cartão em PNG (fundo claro, com o logo da empresa) com o número, a expedição e o Box, o Mercus, o cliente, o destino, o '
+        'vendedor, a situação, os avisos (prioritário, sem e-mail do comercial), as etapas (feitas em verde com a data, o próximo passo em '
+        'azul e as que faltam em cinza), as etiquetas, a conferência e a observação. Na janela: <b>Copiar imagem</b> e colar (Ctrl+V) na '
+        'conversa do WhatsApp Web ou do computador; <b>Compartilhar</b> (no celular e no Windows) e escolher o WhatsApp; <b>Baixar PNG</b> e '
+        'anexar; ou <b>Copiar texto</b>, o mesmo resumo, que aparece em "Texto da mensagem" e dá para ajustar antes. Copiar a imagem só '
+        'aparece quando o sistema é aberto por https ou no próprio computador; sem isso, use Baixar PNG. É a mesma janela da imagem do '
+        'Faturamento do dia.',
         'Com a conferência em aberto, o passo <b>Início da conferência</b> ganha um quadro com o <b>Box</b> (doca) da expedição, as etiquetas '
         'conferidas e pendentes, a % conferida (com uma barra) e quais etiquetas faltam conferir, com a referência do produto e a descrição. '
         'Tudo é lido na hora da OS da expedição no WMS e do Visualizar Etiquetas (no máximo uma vez por minuto por pedido; enquanto lê, aparece '

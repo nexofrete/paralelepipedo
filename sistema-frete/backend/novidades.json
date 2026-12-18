@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Ficha do pedido na Mesa: o botão WhatsApp agora gera a Imagem do pedido (número, expedição, Mercus, cliente, vendedor, situação, etapas e observação), para copiar e colar na conversa, baixar o PNG ou compartilhar, com o texto do resumo para ajustar e copiar. Não abre mais o WhatsApp.",
         "Mesa de operação: a busca (tecla /) também acha pelo número do pedido do Mercus e pelo vendedor; o número do Mercus aparece embaixo do pedido na linha e sai no Excel e no PDF.",
         "Mesa de operação: o vendedor do pedido agora vem da coluna NmCurto da planilha Pedidos Antecipados (sem ela, da Timeline do ERP). Aparece na linha, no filtro e na contagem por vendedor, na ficha do pedido, no Copiar resumo e no WhatsApp, e a busca acha pelo vendedor.",
         {"area": "Pedidos", "texto": "Ficha do pedido: selo com o número do pedido no Mercus (PEDIDO_CLIENTE da Timeline, só os números), ao lado da expedição; clicar copia o número. Ele também vai no resumo do WhatsApp."},

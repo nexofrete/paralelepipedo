@@ -835,7 +835,7 @@
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
         ${p.id && p.nf ? `<button id="mxNota">Abrir a nota</button>` : ''}
         <button id="mxCopiarResumo" title="Copia o resumo do pedido (situação, linha do tempo e observação) para colar onde quiser">📋 Copiar resumo</button>
-        <button id="mxWhats" class="mx-whats" title="Copia o resumo e abre o WhatsApp para escolher o contato">💬 WhatsApp</button></div>
+        <button id="mxWhats" class="mx-whats" title="Imagem do pedido para colar (Ctrl+V) na conversa do WhatsApp, baixar ou compartilhar">💬 WhatsApp</button></div>
       <ol class="mx-linha">${passos.map(([nome, quando, extra, html], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}${html || ''}</li>`).join('')}</ol>
       <h4 style="margin:14px 0 6px;">📝 Observação</h4>
       <div class="mx-obs-ficha" id="mxObsFicha">${p.obs ? `<div class="mx-obs-atual"><span><b>${esc(p.obs)}</b><small>${esc(dh(p.obs_em))}${p.obs_por ? ` · ${esc(p.obs_por)}` : ''}</small></span>` : `<div class="mx-obs-atual"><span class="mxa-obs-add">Sem observação.</span>`}
@@ -877,11 +877,10 @@
     $('mxDesprio')?.addEventListener('click', async () => { await post('/prioridade', { pedido, ligar: false }).catch(erro); reabrir(); carregar().catch(() => {}); });
     $('mxNota')?.addEventListener('click', () => { fecharFicha(); window.abrirNotaDetalhe?.(Number(p.id)); });
     // Resumo do pedido para o WhatsApp (negrito com *): situação, expedição/Box, os passos feitos, o próximo e a observação.
-    const resumoPedido = () => {
-      const etq = p.etiquetas_em || p.usuario ? `${p.impressao_tipo === 'mapa' ? 'Mapa impresso' : 'Etiquetas impressas'}${p.etiquetas_em ? ` em ${dh(p.etiquetas_em)}` : ''}${p.usuario ? ` por ${p.usuario}` : ''}${p.qtd_etiquetas != null && p.impressao_tipo !== 'mapa' ? ` (${p.qtd_etiquetas})` : ''}`
+    const etq = p.etiquetas_em || p.usuario ? `${p.impressao_tipo === 'mapa' ? 'Mapa impresso' : 'Etiquetas impressas'}${p.etiquetas_em ? ` em ${dh(p.etiquetas_em)}` : ''}${p.usuario ? ` por ${p.usuario}` : ''}${p.qtd_etiquetas != null && p.impressao_tipo !== 'mapa' ? ` (${p.qtd_etiquetas})` : ''}`
         : p.data_inicial && !p.cancelado ? 'Etiquetas (ou mapa) ainda não impressas' : '';
-      const conf = !p.conf_fim && (p.etq_conferidas != null || p.conferencia_pct != null) ? `Conferência: ${p.etq_conferidas != null ? `${p.etq_conferidas} conferidas` : ''}${p.etq_pendentes != null ? `, ${p.etq_pendentes} pendentes` : ''}${p.conferencia_pct != null ? ` (${num(p.conferencia_pct, 0)}%)` : ''}` : '';
-      return [
+    const conf = !p.conf_fim && (p.etq_conferidas != null || p.conferencia_pct != null) ? `Conferência: ${p.etq_conferidas != null ? `${p.etq_conferidas} conferidas` : ''}${p.etq_pendentes != null ? `, ${p.etq_pendentes} pendentes` : ''}${p.conferencia_pct != null ? ` (${num(p.conferencia_pct, 0)}%)` : ''}` : '';
+    const resumoPedido = () => [
         `*${prio ? '⚡ ' : ''}Pedido ${p.pedido}*${mercus ? ` · Mercus ${mercus}` : ''}${p.exp_wms ? ` · Expedição ${p.exp_wms}${p.box ? ` · Box ${p.box}` : ''}` : ''}`,
         [p.cliente, p.destino, p.vendedor ? `Vendedor: ${p.vendedor}` : ''].filter(Boolean).join(' · '),
         `Situação: *${p.situacao}*${p.status_wms ? ` (WMS: ${p.status_wms})` : ''}`,
@@ -893,14 +892,19 @@
         etq ? `🏷️ ${etq}` : '', conf,
         p.obs ? `\n📝 *Observação:* ${p.obs}${p.obs_em ? ` (${dh(p.obs_em)}${p.obs_por ? ` · ${p.obs_por}` : ''})` : ''}` : '',
       ].filter((x, i) => x !== '' || i === 4).join('\n').replace(/\n{3,}/g, '\n\n');
-    };
     const copiarResumo = async (btn) => { await copiarTexto(resumoPedido()); confirmar(btn, '✓ Copiado'); };
     $('mxCopiarResumo')?.addEventListener('click', (e) => copiarResumo(e.currentTarget).catch(erro));
-    // WhatsApp: copia também (para colar se o WhatsApp não abrir com o texto) e abre a escolha do contato.
+    // WhatsApp: abre a imagem do pedido (js/pedidoImagem.js) para copiar e colar na conversa, baixar ou compartilhar; não abre o WhatsApp.
+    const dadosImagem = () => ({
+      pedido: p.pedido, mercus, exp: p.exp_wms, box: p.box, cliente: p.cliente, destino: p.destino, vendedor: p.vendedor, situacao: p.situacao, status_wms: p.status_wms,
+      prioridade: prio ? (prio.motivo || '') : null, sem_lib: !p.lib_comercial && !p.cancelado,
+      etapas: passos.map(([nome, quando, extra], i) => ({ nome, quando: quando ? dh(quando) : '', estado: quando ? 'feito' : i === proximo ? 'proximo' : 'pendente',
+        extra: extra && !/^(⚠|situação )/.test(extra) ? extra.replace(/^👤 /, '') : '' })),
+      etiquetas: etq, conferencia: conf, obs: p.obs, obs_meta: p.obs ? [p.obs_em ? dh(p.obs_em) : '', p.obs_por].filter(Boolean).join(' · ') : '',
+    });
     $('mxWhats')?.addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      await copiarResumo(btn).catch(() => {});
-      window.open(`https://wa.me/?text=${encodeURIComponent(resumoPedido())}`, '_blank', 'noopener');
+      const btn = e.currentTarget; btn.disabled = true;
+      try { await window.nexoImagemPedido.abrir(dadosImagem(), resumoPedido()); } catch (err) { erro(err); } finally { btn.disabled = false; }
     });
     $('mxFicha').querySelectorAll('[data-mx-t]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.mxT, b.dataset.chave, async () => { await reabrir(); carregar().catch(() => {}); }).catch(erro)));
   }

@@ -2713,3 +2713,5 @@ body.mx-lat-aberta #pagina-mesa-operacao { padding-right: 470px; }
 html.tema-claro .mxa-lote { background: #1e293b; }
 /* Links da Mesa legíveis nos dois temas */
 .mxa-lista a, .mxa-aviso a, .mxa-pode a { color: var(--azul); }
+.mx-prio-linha .mx-whats { border-color: #25d366; color: #128c4b; font-weight: 600; }
+html:not(.tema-claro) .mx-prio-linha .mx-whats { color: #4ade80; }

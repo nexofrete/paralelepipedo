@@ -214,7 +214,7 @@
     nao_faturou: 'Finalizados (conferidos) no WMS e ainda sem nota fiscal, do mais antigo para o mais novo. Use "Copiar lista para o faturamento" para cobrar o setor.',
     cancelados: 'Pedidos cancelados que já tinham as etiquetas emitidas ou estavam no WMS: verifique as etiquetas e a separação.',
   };
-  // Filtros rápidos (um clique) sobre a lista já carregada da aba; o vendedor, quando a Timeline do ERP traz.
+  // Filtros rápidos (um clique) sobre a lista já carregada da aba; o vendedor (NmCurto dos Antecipados ou a Timeline do ERP).
   const diasObs = (l) => (l.obs_em ? Math.floor((Date.now() - new Date(String(l.obs_em).replace(' ', 'T')).getTime()) / 86400000) : null);
   const FILTROS = {
     velhos: ['⚠ Mais de 7 dias', (l) => (l.horas || 0) > 168],
@@ -245,7 +245,7 @@
     // Selos de 2ª liberação: roxo = e-mail do comercial; laranja 🔁 = nova Data Integração no WMS.
     const relibEmail = (l) => (l.liberacoes > 1 ? ` <span class="pd-relib" title="${esc(`Liberado ${l.liberacoes} vezes pelo comercial (e-mail): ${(l.liberacoes_lista || []).map((x, i) => `${i + 1}ª ${dh(x.em)}`).join(', ')}`)}">${l.liberacoes}ª lib.</span>` : '');
     // Cliente pelo nome completo; o nome curto (NM_CURTO, às vezes o grupo/rede) embaixo, só quando for diferente; e o vendedor.
-    const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}${l.vendedor ? `<br><small class="mxa-curto" title="Vendedor (Timeline do ERP)">vend. ${esc(l.vendedor)}</small>` : ''}`;
+    const cliCel = (l) => `${esc(l.cliente || '—')}${l.nome_curto && !String(l.cliente || '').toUpperCase().includes(String(l.nome_curto).toUpperCase()) ? `<br><small class="mxa-curto" title="Nome curto (NM_CURTO) na Timeline do ERP">${esc(l.nome_curto)}</small>` : ''}${l.vendedor ? `<br><small class="mxa-curto" title="Vendedor (NmCurto da planilha Pedidos Antecipados ou a Timeline do ERP)">vend. ${esc(l.vendedor)}</small>` : ''}`;
     const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes, l.expedicoes)}`;
     // Observação: clicar edita (quem edita registros); embaixo, a data, a hora e quem gravou (vermelha se parada há OBS_VELHA dias);
     // 🕘 N abre o histórico. Sem observação: as 3 primeiras frases da aba gravam com um clique.
@@ -828,7 +828,7 @@
     // Pedido do Mercus (PEDIDO_CLIENTE da Timeline): só os números.
     const mercus = (String(p.pedido_cliente || '').match(/\d+/) || [null])[0];
     $('mxFicha').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}${mercus ? ` <button type="button" class="mx-exp mx-mercus" id="mxMercus" data-num="${esc(mercus)}" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP). Clique para copiar o número">🧾 Mercus ${esc(mercus)}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
+        <div><h3 class="mx-tit">${prio ? '⚡ ' : ''}Pedido ${esc(p.pedido)}${p.exp_wms ? ` <button type="button" class="mx-exp" id="mxExp" data-exp="${esc(p.exp_wms)}" title="Clique para copiar o número da expedição (para a busca do WMS)">📦 Expedição ${esc(p.exp_wms)}${p.box ? ` <small>· ${esc(p.box)}</small>` : ''}</button>` : ''}${mercus ? ` <button type="button" class="mx-exp mx-mercus" id="mxMercus" data-num="${esc(mercus)}" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP). Clique para copiar o número">🧾 Mercus ${esc(mercus)}</button>` : ''}</h3><div style="font-size:13px; color:var(--texto-fraco);">${esc(p.cliente || '—')}${p.destino ? ` · ${esc(p.destino)}` : ''}${p.vendedor ? ` · <span title="Vendedor (NmCurto da planilha Pedidos Antecipados ou a Timeline do ERP)">👤 ${esc(p.vendedor)}</span>` : ''}${p.peso ? ` · ${num(p.peso)} kg` : ''} · <b>${esc(p.situacao)}</b></div></div>
         <span style="cursor:pointer; font-size:18px;" data-mx-fechar title="Fechar (Esc)">✕</span></div>
       ${lateral ? '<div class="mx-lat-dica">↑ ↓ trocam o pedido · Esc fecha</div>' : ''}
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
@@ -883,7 +883,7 @@
       const conf = !p.conf_fim && (p.etq_conferidas != null || p.conferencia_pct != null) ? `Conferência: ${p.etq_conferidas != null ? `${p.etq_conferidas} conferidas` : ''}${p.etq_pendentes != null ? `, ${p.etq_pendentes} pendentes` : ''}${p.conferencia_pct != null ? ` (${num(p.conferencia_pct, 0)}%)` : ''}` : '';
       return [
         `*${prio ? '⚡ ' : ''}Pedido ${p.pedido}*${mercus ? ` · Mercus ${mercus}` : ''}${p.exp_wms ? ` · Expedição ${p.exp_wms}${p.box ? ` · Box ${p.box}` : ''}` : ''}`,
-        [p.cliente, p.destino].filter(Boolean).join(' · '),
+        [p.cliente, p.destino, p.vendedor ? `Vendedor: ${p.vendedor}` : ''].filter(Boolean).join(' · '),
         `Situação: *${p.situacao}*${p.status_wms ? ` (WMS: ${p.status_wms})` : ''}`,
         prio ? `Prioritário${prio.motivo ? `: ${prio.motivo}` : ''}` : '',
         '',

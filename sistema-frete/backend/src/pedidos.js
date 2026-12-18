@@ -199,8 +199,14 @@ async function pedidos(req, q = {}) {
   const obs = await observacoes(lista.map((r) => r.pedido));
   const integ = await require('./pedidosWms').integracoesDos(lista.map((r) => r.pedido));
   const exps = await require('./pedidosWms').expedicoesDos(lista.map((r) => r.pedido));
+  // Vendedor da planilha Pedidos Antecipados (coluna NmCurto, lida em antecipados.js): é o nome curto que a operação conhece;
+  // sem ele, vale o vendedor do ERP.
+  const vendAnt = new Map((await pool.query(`SELECT numero_pedido, NULLIF(TRIM(dados->>'vendedor'), '') AS vendedor FROM pedidos_antecipados
+    WHERE numero_pedido = ANY($1::text[]) AND NULLIF(TRIM(dados->>'vendedor'), '') IS NOT NULL`, [lista.map((r) => String(r.pedido))]).catch(() => ({ rows: [] }))).rows
+    .map((x) => [String(x.numero_pedido), x.vendedor]));
   for (const r of lista) {
     const w = wms.get(String(r.pedido)) || {};
+    r.vendedor = vendAnt.get(String(r.pedido)) || r.vendedor || null;
     Object.assign(r, {
       status_wms: w.status || null, data_inicial: w.data_inicial || null, usuario: w.usuario || null, etiquetas_em: w.etiquetas_impressas_em || null, impressao_tipo: w.impressao_tipo || null,
       qtd_etiquetas: w.qtd_etiquetas ?? null, sep_inicio: w.separacao_inicio || null, sep_fim: w.separacao_fim || null, cancelado_wms: w.cancelado === true,
@@ -235,7 +241,7 @@ async function pedidos(req, q = {}) {
   }
   const todos = lista.map((r) => ({ ...r, situacao: situacaoPedido(r), dias: dias(r.data_pedido, hoje), destino: [r.cidade, r.uf].filter(Boolean).join('/') }))
     // CNPJ digitado com pontuação também acha (compara só os números).
-    .filter((r) => !busca || (busca.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))) || [r.pedido, r.pedido_cliente, r.cliente, r.nome_curto, r.cnpj, r.nf, r.cidade, r.transportadora, r.status_wms, r.usuario, r.separador, r.conferente, r.placa, r.motorista, r.exp_wms, r.obs].some((x) => String(x || '').toUpperCase().includes(busca)))
+    .filter((r) => !busca || (busca.replace(/\D/g, '').length >= 8 && String(r.cnpj || '').includes(busca.replace(/\D/g, ''))) || [r.pedido, r.pedido_cliente, r.cliente, r.nome_curto, r.cnpj, r.nf, r.cidade, r.transportadora, r.status_wms, r.usuario, r.separador, r.conferente, r.placa, r.motorista, r.exp_wms, r.obs, r.vendedor].some((x) => String(x || '').toUpperCase().includes(busca)))
     .sort((a, b) => String(b.data_pedido || '').localeCompare(String(a.data_pedido || '')));
   const contagem = Object.fromEntries(SITUACOES_PEDIDO.map((s) => [s, todos.filter((r) => r.situacao === s).length]));
   const filtro = String(q.situacao || '');

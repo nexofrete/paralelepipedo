@@ -868,8 +868,10 @@ def parte_uso(g):
         'trocam de aba.',
         '<b>Resumo da aba</b> (acima da lista): quantos pedidos e volumes, o <b>valor parado</b> (soma do VALOR_FATURADO da Timeline do ERP, '
         'quando vem), o mais antigo, quantos estão sem observação, quantos saíram e entraram hoje e a contagem <b>por vendedor</b> (clicar no '
-        'nome filtra). O vendedor vem da coluna NM_VENDEDOR, VENDEDOR, NOME_VENDEDOR, NM_REPRESENTANTE ou REPRESENTANTE da Timeline (também da '
-        'visão do banco do ERP); sem essa coluna, a parte do vendedor não aparece. A coluna <b>Valor</b> só aparece quando a planilha traz o '
+        'nome filtra). O vendedor vem primeiro da coluna <b>NmCurto</b> da planilha Pedidos Antecipados (a mesma lida em Antecipados); '
+        'sem ela, da coluna NM_VENDEDOR, VENDEDOR, NOME_VENDEDOR, NM_REPRESENTANTE ou REPRESENTANTE da Timeline (também da '
+        'visão do banco do ERP); sem nenhuma das duas, a parte do vendedor não aparece. O vendedor também aparece na ficha do pedido '
+        '(ao lado do destino), no Copiar resumo e no WhatsApp, e a busca da Mesa acha pelo nome do vendedor. A coluna <b>Valor</b> só aparece quando a planilha traz o '
         'valor, e o vendedor aparece embaixo do cliente.',
         '<b>Filtros de um clique</b> (botões acima da lista, com a quantidade): Todos, Mais de 7 dias, Sem observação, Obs. antiga (3 dias '
         'ou mais), Prioritários e Entraram hoje, e a lista <b>Todos os vendedores</b>. O filtro escolhido fica lembrado; "limpar" volta a '

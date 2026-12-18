@@ -277,6 +277,8 @@
     // Abre a linha: caixinha de marcar (todas as abas), foco do teclado, ficha aberta ao lado, NOVO e marcada.
     const abre = (l, cls = '') => `<tr data-ped="${esc(l.pedido)}" class="${[cls, novo(l) ? 'mxa-novo' : '', focoPed === String(l.pedido) ? 'mxa-foco' : '', fichaLateralAberta() && fichaAtual === String(l.pedido) ? 'mxa-aberta' : '', marcados.has(String(l.pedido)) ? 'mxa-marcada' : ''].filter(Boolean).join(' ')}">
       <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''} title="Marcar (Espaço)"></td>`;
+    // Atualizar só este pedido no WMS (a mesma busca, só de leitura, do "🔎 buscar" da tela Pedidos), no lugar do antigo "Emiti" da linha.
+    const wmsBtn = (l) => (podeEditar() ? `<button class="mxa-btn mxa-wms" data-mxa-wms="${esc(l.pedido)}" title="Busca este pedido no WMS agora e atualiza a linha (situação, expedição, etiquetas)">🔄 WMS</button>` : '');
     let corpo = '';
     if (abaAtual === 'emitir') {
       const livres = vis.filter((l) => !l.bloqueio && !l.emitido); const bloq = vis.filter((l) => l.bloqueio && !l.emitido); const emitidos = vis.filter((l) => l.emitido);
@@ -284,11 +286,11 @@
       const ultimoCabe = ord || filtroRap || vendSel ? -1 : livres.map((l) => !!l.cabe).lastIndexOf(true);
       corpo = livres.map((l, i) => `${abre(l, l.cabe ? '' : 'mxa-nao-cabe')}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
           <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
-          <td><span class="mxa-acoes-l">${icones(l)}<button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}" title="Registra que as etiquetas foram emitidas no WMS">Emiti</button></span></td></tr>
+          <td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="${ncol}">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
         + (bloq.length ? `<tr class="mxa-sep"><td colspan="${ncol}">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `${abre(l, 'mxa-bloq')}
           <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
-          <td><span class="mxa-bloq-tag">⚠ bloqueado</span>${obs(l)}</td><td><span class="mxa-acoes-l">${icones(l)}<button class="mxa-btn mxa-emiti" data-mxa-emiti="${esc(l.pedido)}">Emiti</button></span></td></tr>`).join('') : '')
+          <td><span class="mxa-bloq-tag">⚠ bloqueado</span>${obs(l)}</td><td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>`).join('') : '')
         + (emitidos.length ? `<tr class="mxa-sep"><td colspan="${ncol}">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `${abre(l, 'mxa-bloq')}
           <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
           <td>${obs(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
@@ -398,6 +400,19 @@
   }
   // Confirma no próprio botão (sem janela para fechar).
   const confirmar = (b, txt, ms = 2500) => { if (!b) return; const antes = b.innerHTML; b.innerHTML = txt; b.disabled = true; setTimeout(() => { if (b.isConnected) { b.innerHTML = antes; b.disabled = false; } }, ms); };
+  // Busca um pedido no WMS na hora (POST /api/wms/consultar-carga) e recarrega a aba.
+  async function atualizarWms(btn) {
+    const pedido = btn.dataset.mxaWms; const antes = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '⏳ WMS…';
+    try {
+      const r = await apiFetch('/api/wms/consultar-carga', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ carga: pedido }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Não deu para consultar o WMS.');
+      mostrarAlerta(j.msg || `Pedido ${pedido} atualizado.`, { tipo: j.achou ? 'sucesso' : 'aviso' });
+      await carregar();
+      if (fichaLateralAberta() && String(fichaAtual) === String(pedido)) abrirFicha(pedido).catch(() => {});
+    } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = antes; } }
+  }
   const linhaDe = (pedido) => (dadosAbas?.linhas || []).find((l) => String(l.pedido) === String(pedido));
   // Ações em lote, um pedido por vez; os que derem erro aparecem no fim.
   async function emLote(lista, fn, rotulo, { limpar = false } = {}) {
@@ -454,7 +469,7 @@
     $('mxaLimpar')?.addEventListener('click', () => { marcados.clear(); desenharAbas(); });
     const emitir = async (lista, desfazer = false) => { await post('/emitir', { pedidos: lista, desfazer }); lista.forEach((p) => marcados.delete(String(p))); await carregar(); };
     $('mxaEmitirSel')?.addEventListener('click', () => emitir([...marcados]).catch(erro));
-    cont.querySelectorAll('[data-mxa-emiti]').forEach((b) => b.addEventListener('click', () => emitir([b.dataset.mxaEmiti]).catch(erro)));
+    cont.querySelectorAll('[data-mxa-wms]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); atualizarWms(b).catch(erro); }));
     cont.querySelectorAll('[data-mxa-desfazer]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); emitir([a.dataset.mxaDesfazer], true).catch(erro); }));
     cont.querySelectorAll('[data-mxa-resolver]').forEach((b) => b.addEventListener('click', () => { const l = d.linhas.find((x) => x.chave === b.dataset.mxaResolver); if (l) resolverLinhas([l]).catch(erro); }));
     // Ações na linha: copiar o pedido e ligar/desligar a prioridade.

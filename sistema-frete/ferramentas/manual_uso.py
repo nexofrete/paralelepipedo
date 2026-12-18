@@ -822,7 +822,9 @@ def parte_uso(g):
         'de liberação do comercial, pelo tempo no WMS: cobrar o comercial e anotar na observação.',
         '<b>2 · Integrados liberados pelo comercial</b>: prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais '
         'antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
-        'esses pedidos e <b>Emiti os selecionados</b> (ou o Emiti da linha; marcar um pedido não tira a lista do lugar, ela continua onde você rolou) registra quem emitiu e quando; os emitidos vão para o fim, em '
+        'esses pedidos e <b>Emiti os selecionados</b> (marcar um pedido não tira a lista do lugar, ela continua onde você rolou) registra quem emitiu e quando; '
+        'na linha, no lugar do antigo Emiti, fica o botão <b>WMS</b> (para quem pode editar), que busca só aquele pedido no WMS na hora (a mesma '
+        'busca, só de leitura, do buscar da tela Pedidos) e atualiza a linha: situação, expedição e etiquetas; precisa da integração com o WMS ligada; os emitidos vão para o fim, em '
         '"Etiquetas já emitidas" (desfazer volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. '
         'Pedidos com observação de pagamento, bloqueio ou "segurar" ficam em <b>Bloqueados</b> e não entram no lote.',
         '<b>3 · Em separação sem separador</b>: em separação no WMS e ninguém deu entrada na separação ainda (sem separador no '

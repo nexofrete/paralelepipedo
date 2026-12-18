@@ -2501,6 +2501,8 @@ body.mx-tv .mx-excecoes { max-height: calc(100vh - 160px); }
 .mxa-acoes { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .mxa-btn { font-size: 12px; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--bg-card); color: var(--texto); cursor: pointer; white-space: nowrap; }
 .mxa-emiti { border-color: var(--azul); color: var(--azul); font-weight: 600; }
+.mxa-wms { border-color: var(--azul); color: var(--azul); font-weight: 600; white-space: nowrap; }
+.mxa-wms:disabled { opacity: .6; cursor: wait; }
 .mxa-tab td.n { text-align: right; }
 .mxa-tab .mxa-cli { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .mxa-obs { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 11.5px; color: #92400e; }

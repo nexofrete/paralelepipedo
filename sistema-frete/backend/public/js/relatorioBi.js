@@ -205,7 +205,7 @@
     info.innerHTML = esc(d.agrupado
       ? `${d.linhas.length} grupo(s), ${Number(d.total?.qtd || 0).toLocaleString('pt-BR')} registro(s)${d.linhas.length > primeiras.length ? ` — mostrando os primeiros ${primeiras.length} grupos (a exportação leva todos)` : ''}.`
       : `${d.linhas.length.toLocaleString('pt-BR')} registro(s) encontrado(s)${d.linhas.length > 200 ? ' — mostrando os primeiros 200 na prévia (a exportação leva todos)' : ''}.`)
-      + (d.cortado ? `<b style="color:#b45309;">${esc(avisoCorte(d))}</b>` : '');
+      + (d.cortado ? `<b style="color:var(--amarelo);">${esc(avisoCorte(d))}</b>` : '');
   });
   $('btnBiExportarExcel').addEventListener('click', async () => {
     const info = $('biResultadoInfo');

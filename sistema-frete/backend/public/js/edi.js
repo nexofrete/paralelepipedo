@@ -203,7 +203,7 @@
         <td>${l.frete ? `${esc(l.frete.cliente || '—')}<br><small style="color:var(--texto-fraco);">${esc(l.frete.cidade || '')}${l.frete.uf ? `/${esc(l.frete.uf)}` : ''}</small>` : '<span style="color:var(--vermelho);">NF não encontrada</span>'}</td>
         <td><span style="color:${l.entregue ? 'var(--verde)' : 'inherit'};">${String(l.codigo).padStart(2, '0')} — ${esc(l.descricao)}</span>${l.observacao ? `<br><small>${esc(l.observacao)}</small>` : ''}${l.texto && l.texto.toUpperCase() !== l.descricao.toUpperCase() ? `<br><small style="color:var(--texto-fraco);">${esc(l.texto)}</small>` : ''}</td>
         <td style="white-space:nowrap;">${dataBr(l.data)}${l.hora && l.hora !== '00:00' ? ` ${esc(l.hora)}` : ''}</td>
-        <td>${l.frete?.data_entrega ? `${dataBr(l.frete.data_entrega)}` : l.acao === 'gravar_entrega' ? '<span style="color:var(--azul);">vai gravar</span>' : '—'}</td></tr>`).join('')}
+        <td>${l.frete?.data_entrega ? `${dataBr(l.frete.data_entrega)}` : l.acao === 'gravar_entrega' ? '<span style="color:var(--azul-texto);">vai gravar</span>' : '—'}</td></tr>`).join('')}
       </tbody></table></div>
       ${gravar.length ? (podeGravarEntrega
     ? `<div class="edi-acoes"><button class="btn btn-primario" id="ediGravarEntregas" style="width:auto;">✓ Gravar ${gravar.length} data(s) de entrega</button>
@@ -321,7 +321,7 @@
       <div class="edi-rolagem"><table class="edi-tabela"><thead><tr><th><input type="checkbox" id="ediTodos" checked title="Marcar todos" /></th><th>CT-e</th><th>Emissão</th><th>Destinatário</th><th>NF</th><th class="n">Valor</th><th>Ocorrência (para o OCOREN)</th><th>Data</th><th>Hora</th></tr></thead><tbody>
       ${ctesCliente.map((c) => `<tr>
         <td><input type="checkbox" data-edi-cte="${c.id}" checked /></td>
-        <td><b>${esc(c.serie)}/${esc(c.numero)}</b>${c.demonstracao ? '<br><small style="color:var(--azul);">demonstração</small>' : ''}</td>
+        <td><b>${esc(c.serie)}/${esc(c.numero)}</b>${c.demonstracao ? '<br><small style="color:var(--azul-texto);">demonstração</small>' : ''}</td>
         <td>${dataBr(c.emissao)}</td><td>${esc(c.destinatario)}<br><small style="color:var(--texto-fraco);">${esc(c.cidade)}/${esc(c.uf)}</small></td>
         <td>${c.notas.map((n) => esc(n.numero)).join(', ') || '—'}</td><td class="n">${moeda(c.valor)}</td>
         <td><select data-edi-oco="${c.id}"><option value="">—</option>${OCORRENCIAS.map(([v, t]) => `<option value="${v}">${String(v).padStart(2, '0')} ${esc(t)}</option>`).join('')}</select></td>

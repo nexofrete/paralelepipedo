@@ -161,7 +161,7 @@
       ? `<div style="font-size:11.5px; color:${m.status === 'cancelado' ? 'var(--texto-fraco)' : 'var(--vermelho)'}; max-width:280px;">${esc(m.cstat && m.status !== 'cancelado' ? `${m.cstat} - ` : '')}${esc(m.motivo)}</div>` : '';
     return `<tr>
       <td style="white-space:nowrap;"><b>${m.numero ? `${m.serie}/${m.numero}` : '—'}</b><div style="font-size:11px; color:var(--texto-fraco);">${dataHora(m.autorizado_em || m.criado_em)}</div>
-        ${m.demonstracao ? '<div style="font-size:10.5px; color:var(--azul);">demonstração</div>' : Number(m.ambiente) === 2 ? '<div style="font-size:10.5px; color:var(--amarelo);">homologação</div>' : ''}
+        ${m.demonstracao ? '<div style="font-size:10.5px; color:var(--azul-texto);">demonstração</div>' : Number(m.ambiente) === 2 ? '<div style="font-size:10.5px; color:var(--amarelo);">homologação</div>' : ''}
         ${m.romaneio_id ? `<div style="font-size:10.5px; color:var(--texto-fraco);">romaneio ${m.romaneio_id}</div>` : ''}</td>
       <td><span class="badge badge-cte-${esc(m.status)}">${esc(STATUS[m.status] || m.status)}</span>${motivo}${m.encerrado_em ? `<div style="font-size:11px; color:var(--texto-fraco);">encerrado ${dataHora(m.encerrado_em)}</div>` : ''}
         ${m.averbacao_status === 'averbado' ? `<div class="cte-tipo" title="${esc(m.averbacao_mensagem || '')}">🛡 Declarado · ${esc(m.averbacao_protocolo || '')}</div>` : m.averbacao_status === 'erro' ? `<div class="cte-tipo alerta">⚠ Declaração ao seguro falhou: ${esc(String(m.averbacao_mensagem || '').slice(0, 60))}</div>` : ''}</td>

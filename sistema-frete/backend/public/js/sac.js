@@ -53,7 +53,7 @@
     const pct = ind.resolvidos_30 ? Math.round((ind.no_prazo_30 / ind.resolvidos_30) * 100) : null;
     $('sacConteudo').innerHTML = `
       <div class="oc-resumo">
-        <div>Em aberto<b>${ind.abertos}</b><span>${k.atrasados ? `<b style="display:inline; font-size:inherit; color:#ef4444;">${k.atrasados} fora do prazo</b>` : 'nenhum fora do prazo'}</span></div>
+        <div>Em aberto<b>${ind.abertos}</b><span>${k.atrasados ? `<b style="display:inline; font-size:inherit; color:var(--vermelho);">${k.atrasados} fora do prazo</b>` : 'nenhum fora do prazo'}</span></div>
         <div>Tempo da 1ª resposta<b>${ind.horas_resposta != null ? `${String(ind.horas_resposta).replace('.', ',')} h` : '—'}</b><span>média dos últimos 30 dias</span></div>
         <div>Resolvidos no prazo<b>${pct != null ? `${pct}%` : '—'}</b><span>${ind.resolvidos_30} resolvido(s) em 30 dias</span></div>
         <div>Avaliação dos clientes<b>${ind.nota_media != null ? `${String(ind.nota_media).replace('.', ',')} <span class="sac-estrelas">★</span>` : '—'}</b><span>${ind.avaliacoes} avaliação(ões) em 90 dias</span></div>
@@ -70,7 +70,7 @@
           <td><b>${esc(c.titulo)}</b><br><small style="color:var(--texto-fraco);">${esc(d.assuntos[c.assunto])}${c.cte_numero ? ` · CT-e ${esc(c.cte_serie)}/${esc(c.cte_numero)}` : c.nf ? ` · NF ${esc(c.nf)}` : ''} · ${c.mensagens} msg</small></td>
           <td><b style="color:${COR_PRIO[c.prioridade]};">${esc(d.prioridades[c.prioridade])}</b></td>
           <td>${c.responsavel_nome ? esc(c.responsavel_nome) : '<small style="color:#d97706;">ninguém</small>'}</td>
-          <td><span class="oc-sit ${COR[c.status]}">${esc(d.status[c.status])}</span>${c.ultimo_autor === 'cliente' && !['resolvido', 'cancelado'].includes(c.status) ? '<br><small style="color:var(--azul);">cliente escreveu</small>' : ''}${c.avaliacao ? `<br><small class="sac-estrelas">${'★'.repeat(c.avaliacao)}</small>` : ''}</td>
+          <td><span class="oc-sit ${COR[c.status]}">${esc(d.status[c.status])}</span>${c.ultimo_autor === 'cliente' && !['resolvido', 'cancelado'].includes(c.status) ? '<br><small style="color:var(--azul-texto);">cliente escreveu</small>' : ''}${c.avaliacao ? `<br><small class="sac-estrelas">${'★'.repeat(c.avaliacao)}</small>` : ''}</td>
           <td>${prazoLista(c)}</td></tr>`).join('')}</tbody></table>`
     : `<div class="kanban-vazio">${est.filtro === 'abertos' ? 'Nenhum chamado em aberto. Os chamados chegam pelo portal do cliente, pela caixa de e-mail do SAC e pelo WhatsApp; os de telefone você registra em ＋ Chamado.' : 'Nada aqui.'}</div>`}</div></div>`;
     document.querySelectorAll('[data-sac-filtro]').forEach((b) => b.addEventListener('click', () => { est.filtro = b.dataset.sacFiltro; carregar().catch(erro); }));

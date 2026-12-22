@@ -38,7 +38,7 @@
   window.Doc?.registrar('#plDoc', { razao_social: '#plNome' });
 
   const saldoTxt = (s) => (s > 0 ? `<b style="color:#d97706;">${s}</b><br><small style="color:var(--texto-fraco);">com o cliente (nos deve)</small>`
-    : s < 0 ? `<b style="color:#ef4444;">${-s}</b><br><small style="color:var(--texto-fraco);">devemos a ele</small>` : '<b>0</b><br><small style="color:var(--texto-fraco);">zerado</small>');
+    : s < 0 ? `<b style="color:var(--vermelho);">${-s}</b><br><small style="color:var(--texto-fraco);">devemos a ele</small>` : '<b>0</b><br><small style="color:var(--texto-fraco);">zerado</small>');
 
   async function carregar() {
     const d = await api(`?busca=${encodeURIComponent(est.busca)}`);
@@ -95,7 +95,7 @@
           <td><b>Nº ${v.numero}</b><br><small style="color:var(--texto-fraco);">${dia(v.emissao)}${v.cte_numero ? ` · CT-e ${esc(v.cte_serie)}/${esc(v.cte_numero)}` : ''}${v.recebedor_nome ? `<br>${esc(v.recebedor_nome)}` : ''}</small></td>
           <td>${esc(v.parte_nome)}<br><small style="color:var(--texto-fraco);">${esc(docFmt(v.parte_doc))}</small></td><td title="${esc(v.tipo_nome)}">${esc(v.tipo_nome.split(' ')[0])}</td>
           <td class="n">${v.quantidade}</td><td class="n"><b>${v.pendente}</b>${v.devolvidos ? `<br><small>${v.devolvidos} devolvido(s)</small>` : ''}${v.status === 'aberto' && v.valor_unitario ? `<br><small style="color:var(--texto-fraco);">${brl(v.pendente * v.valor_unitario)}</small>` : ''}</td>
-          <td><span style="${v.vencido ? 'color:#ef4444; font-weight:600;' : ''}">${dia(v.vencimento)}${v.vencido ? ' · vencido' : ''}</span></td>
+          <td><span style="${v.vencido ? 'color:var(--vermelho); font-weight:600;' : ''}">${dia(v.vencimento)}${v.vencido ? ' · vencido' : ''}</span></td>
           <td><span class="oc-sit ${COR_VALE[v.status]}">${NOME_VALE[v.status]}</span>${v.motivo_cancelamento ? `<br><small>${esc(v.motivo_cancelamento)}</small>` : ''}</td>
           <td><div class="oc-linha-acoes"><button data-pl-imp="${v.id}" title="Imprimir para o cliente assinar">🖨</button>${v.status === 'aberto' ? `<button data-pl-vdev="${v.id}">Devolução</button><button data-pl-vcanc="${v.id}" title="Contagem errada ou cortesia: o pendente sai do saldo">Cancelar</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`
       : `<div class="kanban-vazio">${est.vfiltro === 'abertos' ? 'Nenhum vale aberto. O vale sai sozinho na baixa da entrega quando voltam menos vazios do que os paletes deixados.' : 'Nada aqui.'}</div>`}</div></div>

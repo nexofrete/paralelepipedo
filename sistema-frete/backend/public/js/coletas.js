@@ -58,7 +58,7 @@
 
   function desenhar() {
     const s = estado.resumo;
-    $('colResumo').innerHTML = `<div>A programar<b>${s.a_programar}</b>${s.atrasadas ? `<span style="color:#ef4444;">${s.atrasadas} atrasada(s)</span>` : ''}</div>
+    $('colResumo').innerHTML = `<div>A programar<b>${s.a_programar}</b>${s.atrasadas ? `<span style="color:var(--vermelho);">${s.atrasadas} atrasada(s)</span>` : ''}</div>
       <div>No caminhão<b>${s.programadas}</b></div><div>Coletadas hoje<b>${s.coletadas_hoje}</b></div>
       <div>Coletadas sem CT-e<b>${s.sem_cte}</b>${s.sem_cte ? '<span>gere o CT-e ou espere a NF-e</span>' : ''}</div>`;
     $('colFiltros').innerHTML = FILTROS.map(([id, nome, chave]) => `<button class="oc-filtro ${estado.filtro === id ? 'ativo' : ''} ${id === 'sem_cte' || id === 'pendente' ? 'perigo' : ''}" data-col-filtro="${id}">${nome}${chave && s[chave] ? `<span class="n">${s[chave]}</span>` : ''}</button>`).join('');
@@ -70,7 +70,7 @@
       ${estado.lista.map((c) => `<tr>
         <td>${marcavel(c) ? `<input type="checkbox" data-col-marca="${c.id}" aria-label="Marcar coleta ${c.id}" />` : ''}</td>
         <td><b>${c.id}</b></td>
-        <td style="white-space:nowrap;${atrasada(c) ? ' color:#ef4444; font-weight:600;' : ''}">${dia(c.data_coleta)}${c.hora_de || c.hora_ate ? `<br><small>${esc(c.hora_de || '')}–${esc(c.hora_ate || '')}</small>` : ''}</td>
+        <td style="white-space:nowrap;${atrasada(c) ? ' color:var(--vermelho); font-weight:600;' : ''}">${dia(c.data_coleta)}${c.hora_de || c.hora_ate ? `<br><small>${esc(c.hora_de || '')}–${esc(c.hora_ate || '')}</small>` : ''}</td>
         <td><b>${esc(c.remetente_nome)}</b><br><small style="color:var(--texto-fraco);">${esc([c.logradouro, c.numero].filter(Boolean).join(', '))}${c.bairro ? ` — ${esc(c.bairro)}` : ''} · ${esc(c.cidade)}/${esc(c.uf)}</small></td>
         <td>${esc(c.destinatario_nome || '')}${c.destino_cidade ? `<br><small style="color:var(--texto-fraco);">${esc(c.destino_cidade)}/${esc(c.destino_uf || '')}</small>` : ''}</td>
         <td class="n">${c.status === 'coletada' ? `<b>${num(c.volumes_coletados)}</b>` : num(c.volumes)}</td>

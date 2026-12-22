@@ -5,6 +5,8 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Tema escuro mais legível: texto secundário mais claro, azul de links e números mais claro, botões azuis com texto branco mais nítido e as cores feitas para o fundo claro (observações, avisos, vermelho, roxo) com versões claras. Todas as telas e relatórios conferidos pelo contraste recomendado.",
+        "Mesa de operação, aba Integrados liberados pelo comercial: os pedidos sem nada na observação ficam em destaque amarelo.",
         "Mesa de operação: o Pode mandar para a expedição virou Controle de volumetria. Conta os volumes do cartão 3 (etiquetas impressas, em separação) até o pedido ter a nota fiscal e o mapa de carregamento, mostra quanto ainda pode liberar pela capacidade configurada, separa por etapa e lista os pedidos. Novo cartão Coletado hoje: soma os volumes das notas dos mapas de carregamento do dia, com o detalhe por mapa.",
         "Mesa de operação, aba Integrados liberados: o botão Emiti da linha deu lugar ao botão WMS, que atualiza só aquele pedido no WMS na hora. O Emiti continua no lote (Emiti os selecionados).",
         "Ficha do pedido na Mesa: cabeçalho reorganizado, com a situação em destaque ao lado do número, os selos da expedição e do Mercus lado a lado, o cliente em negrito e o destino, o vendedor, os volumes, o peso e o WMS em etiquetas.",

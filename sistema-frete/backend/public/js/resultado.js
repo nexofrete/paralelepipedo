@@ -21,7 +21,7 @@
     if (!r.ok) throw new Error(j.erro || 'Erro ao falar com o servidor.');
     return j;
   };
-  const corMargem = (p, meta) => (p == null ? '' : p < 0 ? 'color:#ef4444; font-weight:700;' : p < meta ? 'color:#d97706; font-weight:700;' : 'color:#16a34a; font-weight:700;');
+  const corMargem = (p, meta) => (p == null ? '' : p < 0 ? 'color:var(--vermelho); font-weight:700;' : p < meta ? 'color:#d97706; font-weight:700;' : 'color:#16a34a; font-weight:700;');
   const estado = { dados: null, filtro: 'todos', busca: '', ordem: 'margem', de: '', ate: '' };
 
   async function carregar(de, ate) {

@@ -62,7 +62,7 @@ window.telaGnre = (() => {
         <div class="edi-rolagem"><table class="edi-tabela"><thead><tr><th><input type="checkbox" data-gn-todos="${u.uf}" checked /></th><th>CT-e</th><th>Emissão</th><th>Início → destino</th><th>Tomador</th><th class="n">Base</th><th class="n">ICMS</th><th>Carga</th></tr></thead><tbody>
         ${u.ctes.map((c) => `<tr><td><input type="checkbox" data-gn-cte="${c.id}" data-uf="${u.uf}" checked /></td><td><b>${esc(c.serie)}/${esc(c.numero)}</b></td><td>${diaTs(c.emissao)}</td>
           <td>${esc(c.origem)} → ${esc(c.destino)}</td><td>${esc(c.tomador)}</td><td class="n">${brl(c.base)}<br><small style="color:var(--texto-fraco);">${c.aliquota ?? ''}%</small></td><td class="n"><b>${brl(c.icms)}</b></td>
-          <td>${c.ja_saiu ? '<small style="color:#ef4444; font-weight:600;">já saiu sem guia</small>' : c.romaneio_id ? `<small>romaneio ${c.romaneio_id}</small>` : '<small style="color:var(--texto-fraco);">no pátio</small>'}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
+          <td>${c.ja_saiu ? '<small style="color:var(--vermelho); font-weight:600;">já saiu sem guia</small>' : c.romaneio_id ? `<small>romaneio ${c.romaneio_id}</small>` : '<small style="color:var(--texto-fraco);">no pátio</small>'}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
     : '<div class="kanban-vazio">Nenhum CT-e esperando GNRE. 👍</div>'}
       ${p.apuracao_na_uf.length ? `<p class="edi-dica">${p.apuracao_na_uf.length} CT-e de ICMS de outra UF em UFs onde a empresa tem inscrição (${esc([...new Set(p.apuracao_na_uf.map((c) => c.uf))].join(', '))}): entram na apuração mensal daquela UF, sem GNRE.</p>` : ''}
       <h4 style="margin:18px 0 8px;">Guias registradas</h4>
@@ -139,7 +139,7 @@ window.telaGnre = (() => {
         if (v.length < 44) { $('gnLinhaInfo').textContent = v ? `${v.length} números` : ''; return; }
         try {
           const r = await api(`/linha?linha=${v}`);
-          $('gnLinhaInfo').innerHTML = r.erro ? `<span style="color:#ef4444;">✗ ${esc(r.erro)}</span>` : `<span style="color:var(--verde);">✓ Linha confere${r.valor != null ? ` · valor ${brl(r.valor)}` : ''}</span>`;
+          $('gnLinhaInfo').innerHTML = r.erro ? `<span style="color:var(--vermelho);">✗ ${esc(r.erro)}</span>` : `<span style="color:var(--verde);">✓ Linha confere${r.valor != null ? ` · valor ${brl(r.valor)}` : ''}</span>`;
           $('gnDifCampo').classList.toggle('oculto', !(r.valor != null && Math.abs(r.valor - f.valor) > 0.009));
         } catch { /* confere ao salvar */ }
       }, 300);

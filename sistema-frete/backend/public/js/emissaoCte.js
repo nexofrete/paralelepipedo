@@ -110,7 +110,7 @@
     const motivo = c.motivo && ['rejeitado', 'erro', 'cancelado'].includes(c.status)
       ? `<div style="font-size:11.5px; color:${c.status === 'cancelado' ? 'var(--texto-fraco)' : 'var(--vermelho)'}; max-width:280px;">${esc(c.cstat && c.status !== 'cancelado' ? `${c.cstat} - ` : '')}${esc(c.motivo)}</div>` : '';
     return `<tr>
-      <td style="white-space:nowrap;"><b>${c.numero ? `${c.serie}/${c.numero}` : '—'}</b><div style="font-size:11px; color:var(--texto-fraco);">${dataHora(c.autorizado_em || c.criado_em)}</div>${c.demonstracao ? '<div style="font-size:10.5px; color:var(--azul);">demonstração</div>' : Number(c.ambiente) === 2 ? '<div style="font-size:10.5px; color:var(--amarelo);">homologação</div>' : ''}</td>
+      <td style="white-space:nowrap;"><b>${c.numero ? `${c.serie}/${c.numero}` : '—'}</b><div style="font-size:11px; color:var(--texto-fraco);">${dataHora(c.autorizado_em || c.criado_em)}</div>${c.demonstracao ? '<div style="font-size:10.5px; color:var(--azul-texto);">demonstração</div>' : Number(c.ambiente) === 2 ? '<div style="font-size:10.5px; color:var(--amarelo);">homologação</div>' : ''}</td>
       <td><span class="badge badge-cte-${esc(c.status)}">${esc(STATUS[c.status] || c.status)}</span>${motivo}
         ${c.tp_cte === '1' ? `<div class="cte-tipo">Complementar do ${esc(nCte(c.chave_referencia))}</div>` : ''}
         ${c.tp_cte === '3' ? `<div class="cte-tipo">Substitui o ${esc(nCte(c.chave_referencia))}</div>` : ''}

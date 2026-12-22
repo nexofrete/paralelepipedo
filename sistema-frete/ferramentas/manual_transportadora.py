@@ -114,6 +114,10 @@ def parte_operacao(g):
         'O navegador lembra se o menu fica aberto ou recolhido. No celular, o menu continua sendo a gaveta do botão Menu.',
         'O menu acompanha o <b>tema</b> escolhido (Tema claro / Tema escuro, no rodapé do menu): claro no tema claro e '
         'escuro no tema escuro, com o logo na cor certa.',
+        'No <b>tema escuro</b>, as letras foram reforçadas para leitura: o texto secundário (rótulos, datas, totais pequenos) ficou mais '
+        'claro, os links e números em azul usam um azul mais claro, os botões e abas azuis ficaram um pouco mais escuros para o texto branco '
+        'aparecer melhor, e as cores pensadas para o fundo claro (laranja-escuro das observações, vermelho, roxo, avisos) ganharam '
+        'versões claras no fundo escuro. Todas as telas e relatórios do menu foram conferidas pelo contraste recomendado para leitura.',
     ])
     s += h2('Tela Hoje (código 000)')
     s.append(P('É a primeira tela de quem emite CT-e ou cuida do financeiro. Mostra, por área, o que precisa de atenção, '

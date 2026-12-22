@@ -372,7 +372,7 @@
       if (!w?.configurado) { el.innerHTML = `WMS: não configurado${usuario?.perfil === 'admin' ? ' (⋯ Mais › Ligação com o WMS)' : ''}`; return; }
       el.innerHTML = `WMS: ${w.ativo ? '<span style="color:var(--verde);">● ligado</span>' : '<span style="color:var(--vermelho);">● pausado</span>'}`
         + (w.ultima_consulta_em ? ` · última consulta ${dh(w.ultima_consulta_em)} ${w.ultima_consulta_ok ? '<span style="color:var(--verde);">✓</span>' : `<span style="color:var(--vermelho);" title="${esc(w.ultima_consulta_msg || '')}">✗ falhou</span>`}` : '')
-        + (w.busca?.rodando ? ' · <span style="color:var(--azul);">⏳ atualizando (barra abaixo)</span>' : '');
+        + (w.busca?.rodando ? ' · <span style="color:var(--azul-texto);">⏳ atualizando (barra abaixo)</span>' : '');
       if (w.busca?.rodando) barraWms(w.busca); else if (w.consulta) barraAuto(w.consulta);
       el.title = w.ativo ? `Consulta automática a cada ${w.intervalo_min} min, das ${w.hora_inicio}h às ${w.hora_fim}h` : 'O Nexofrete não consulta o WMS enquanto estiver pausado';
       const bp = $('pdWmsPausar');

@@ -284,7 +284,7 @@
       const livres = vis.filter((l) => !l.bloqueio && !l.emitido); const bloq = vis.filter((l) => l.bloqueio && !l.emitido); const emitidos = vis.filter((l) => l.emitido);
       // Com outra ordem ou um filtro, a linha "até aqui cabe" não vale (o acumulado é na ordem da aba, com todos).
       const ultimoCabe = ord || filtroRap || vendSel ? -1 : livres.map((l) => !!l.cabe).lastIndexOf(true);
-      corpo = livres.map((l, i) => `${abre(l, l.cabe ? '' : 'mxa-nao-cabe')}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
+      corpo = livres.map((l, i) => `${abre(l, [l.cabe || d.capacidade == null ? '' : 'mxa-nao-cabe', String(l.obs || '').trim() ? '' : 'mxa-sem-obs'].filter(Boolean).join(' '))}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
           <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
           <td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="${ncol}">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
@@ -326,7 +326,7 @@
         <span><b>${num(L.length)}</b> pedido(s)</span><span><b>${num(aba.volumes)}</b> vol.</span>
         ${valorAba ? `<span title="Soma do valor dos pedidos da aba (VALOR_FATURADO da Timeline do ERP)"><b>R$ ${num(valorAba)}</b> parados</span>` : ''}
         ${maisAntigo >= 0 ? `<span>mais antigo <b class="${maisAntigo > lim && lim > 0 ? 'mx-txt-ruim' : ''}">${tempo(maisAntigo)}</b></span>` : ''}
-        <span><b>${num(L.filter((l) => !l.obs).length)}</b> sem observação</span>
+        <span>${abaAtual === 'emitir' ? '<span class="mxa-leg-semobs" title="Na lista, os pedidos sem nada na observação ficam em destaque amarelo"><i></i></span> ' : ''}<b>${num(L.filter((l) => !l.obs).length)}</b> sem observação</span>
         ${aba.sairam_hoje != null ? `<span title="Desde a primeira leitura da Mesa hoje${desde ? ` (${desde})` : ''}. Saíram = foram para a próxima etapa ou resolvidos.">hoje: <b class="mx-txt-bom">${num(aba.sairam_hoje)}</b> saíram · <b>${num(aba.entraram_hoje)}</b> entraram</span>` : ''}
         ${porVend.length ? `<span>por vendedor: ${porVend.slice(0, 6).map(([n, c]) => `<a href="#" data-mxa-vend="${esc(n)}" class="${vendSel === n ? 'ativo' : ''}" title="Filtrar por ${esc(n)}">${esc(curto(n) || n)} ${c}</a>`).join(' · ')}${porVend.length > 6 ? ` · +${porVend.length - 6}` : ''}</span>` : ''}
       </div>`;

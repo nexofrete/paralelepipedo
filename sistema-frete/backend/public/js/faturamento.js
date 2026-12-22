@@ -110,7 +110,7 @@
     const lista = await api(`/?${p}`);
     const b = (acao, texto, id) => `<button class="btn btn-secundario" data-fat-acao="${acao}" data-id="${id}">${texto}</button>`;
     document.querySelector('#fatTabela tbody').innerHTML = lista.map((f) => `<tr>
-      <td><b>${f.numero}</b>${f.demonstracao ? '<div style="font-size:10.5px; color:var(--azul);">demonstração</div>' : ''}</td>
+      <td><b>${f.numero}</b>${f.demonstracao ? '<div style="font-size:10.5px; color:var(--azul-texto);">demonstração</div>' : ''}</td>
       <td><b>${esc(f.tomador_nome)}</b><br><small style="color:var(--texto-fraco);">${esc(docFmt(f.tomador_doc))} · ${f.qtd_ctes} doc.</small></td>
       <td>${dia(f.emissao)}</td>
       <td style="${f.vencida ? 'color:var(--vermelho); font-weight:600;' : ''}">${dia(f.vencimento)}${f.vencida ? `<br><small>${f.dias_atraso} dia(s) de atraso</small>` : ''}</td>
@@ -357,7 +357,7 @@
         <span><b>${moeda(g.valor)}</b> · ${g.ctes.length} doc.</span></summary>
       ${g.doc ? '' : '<div class="cte-aviso erro">Esses CT-e estão sem o CNPJ/CPF do tomador e não podem ser faturados.</div>'}
       <table class="edi-tabela"><thead><tr><th><input type="checkbox" data-af-todos="${i}" checked /></th><th>Documento</th><th>Emissão</th><th>Destinatário</th><th>Destino</th><th style="text-align:right;">Valor</th></tr></thead><tbody>
-      ${g.ctes.map((c) => `<tr><td><input type="checkbox" data-af-cte="${c.tipo || 'cte'}:${c.id}" data-grupo="${i}" checked /></td><td>${rotuloDoc(c)}${c.demonstracao ? ' <small style="color:var(--azul);">demo</small>' : ''}</td>
+      ${g.ctes.map((c) => `<tr><td><input type="checkbox" data-af-cte="${c.tipo || 'cte'}:${c.id}" data-grupo="${i}" checked /></td><td>${rotuloDoc(c)}${c.demonstracao ? ' <small style="color:var(--azul-texto);">demo</small>' : ''}</td>
         <td>${dia(c.autorizado_em)}</td><td>${esc(c.destinatario_nome || '')}</td><td>${esc(c.cidade_fim || '')}/${esc(c.uf_fim || '')}</td><td style="text-align:right;">${moeda(c.valor)}</td></tr>`).join('')}</tbody></table>
       ${g.doc ? `<div style="display:flex; justify-content:flex-end; gap:8px; align-items:center; margin:10px 0 6px;"><span style="font-size:12px; color:var(--texto-fraco);">${g.email ? `e-mail: ${esc(g.email)}` : 'sem e-mail no CT-e'}</span>
         <button class="btn btn-primario" data-af-gerar="${i}" style="width:auto;">🧾 Gerar fatura dos marcados</button></div>` : ''}</details>`).join('')

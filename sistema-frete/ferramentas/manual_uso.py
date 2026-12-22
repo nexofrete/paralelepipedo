@@ -828,7 +828,9 @@ def parte_uso(g):
         '<b>1 · Integrados sem e-mail do comercial</b>: pedidos no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail '
         'de liberação do comercial, pelo tempo no WMS: cobrar o comercial e anotar na observação.',
         '<b>2 · Integrados liberados pelo comercial</b>: prontos para emitir as etiquetas, na ordem: prioritários, agendados e os mais '
-        'antigos, com os volumes e o acumulado. A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
+        'antigos, com os volumes e o acumulado. Os pedidos sem nada escrito na <b>observação</b> ficam em <b>destaque amarelo</b> (fundo '
+        'amarelo claro e uma faixa amarela à esquerda), para ninguém deixar de olhar; ao anotar a observação, o destaque some.'
+        ' A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
         'esses pedidos e <b>Emiti os selecionados</b> (marcar um pedido não tira a lista do lugar, ela continua onde você rolou) registra quem emitiu e quando; '
         'na linha, no lugar do antigo Emiti, fica o botão <b>WMS</b> (para quem pode editar), que busca só aquele pedido no WMS na hora (a mesma '
         'busca, só de leitura, do buscar da tela Pedidos) e atualiza a linha: situação, expedição e etiquetas; precisa da integração com o WMS ligada; os emitidos vão para o fim, em '

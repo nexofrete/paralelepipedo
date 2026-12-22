@@ -1775,7 +1775,7 @@ gridFormRegistro.innerHTML = CAMPOS_REGISTRO_MANUAL.map((f) => {
     campoHtml = `<input type="${f.type}" id="${elId}" />`;
   }
   const rotuloExtra = f.id === 'cidade_redespacho'
-    ? `<button type="button" id="btnBuscarCidadeEndereco" title="Buscar cidade a partir de um endereço (rua/número), quando a nota não trouxer a cidade certa" style="margin-left:8px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid var(--borda); background:var(--bg-elevado); color:var(--azul); cursor:pointer;">🌍 Buscar por endereço</button>`
+    ? `<button type="button" id="btnBuscarCidadeEndereco" title="Buscar cidade a partir de um endereço (rua/número), quando a nota não trouxer a cidade certa" style="margin-left:8px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid var(--borda); background:var(--bg-elevado); color:var(--azul-texto); cursor:pointer;">🌍 Buscar por endereço</button>`
     : '';
   return `<div class="campo" style="margin-bottom:0;"><label>${f.label}${rotuloExtra}</label>${campoHtml}</div>`;
 }).join('');
@@ -3925,7 +3925,7 @@ function renderizarAuditoriaFrete() {
         <div class="kanban-coluna-cabecalho">
           <div>
             <div class="kanban-coluna-titulo">${coluna.titulo}</div>
-            <div class="kanban-coluna-total">${formatoMoeda(somaValores)}${comAlerta ? ` · <span style="color:#ef4444; font-weight:600;" title="Liberados pelo valor, mas com alerta (ICMS, taxa, NF cancelada...): aparecem no topo da coluna">⚠ ${comAlerta} com alerta</span>` : ''}</div>
+            <div class="kanban-coluna-total">${formatoMoeda(somaValores)}${comAlerta ? ` · <span style="color:var(--vermelho); font-weight:600;" title="Liberados pelo valor, mas com alerta (ICMS, taxa, NF cancelada...): aparecem no topo da coluna">⚠ ${comAlerta} com alerta</span>` : ''}</div>
           </div>
           <span class="kanban-coluna-contagem">${itens.length}</span>
         </div>
@@ -10235,7 +10235,7 @@ async function abrirSobre() {
   const porArea = (itens) => {
     const grupos = {};
     (itens || []).forEach((i) => { (grupos[i.area || 'Geral'] = grupos[i.area || 'Geral'] || []).push(i.texto); });
-    return Object.entries(grupos).map(([area, textos]) => `<div style="margin:8px 0 4px; font-weight:700; font-size:12.5px; color:var(--azul);">${cfEsc(area)}</div>
+    return Object.entries(grupos).map(([area, textos]) => `<div style="margin:8px 0 4px; font-weight:700; font-size:12.5px; color:var(--azul-texto);">${cfEsc(area)}</div>
       <ul style="margin:0 0 4px 18px; padding:0; font-size:12.5px; line-height:1.55;">${textos.map((t) => `<li>${cfEsc(t)}</li>`).join('')}</ul>`).join('');
   };
   const fundo = document.createElement('div');
@@ -10280,7 +10280,7 @@ function mtDestino(n) {
   const d = n.destino || { tipo: 'cliente', cidade: n.cidade };
   const cliente = `${cfEsc(n.cidade || '—')}${n.uf ? `/${cfEsc(n.uf)}` : ''}`;
   if (d.tipo === 'cliente') return cliente;
-  return `<b>${cfEsc(d.cidade || '— sem cidade —')}</b><br><small style="color:#8b5cf6;" title="${cfEsc(d.detalhe || '')}">${MT_DESTINO[d.tipo]}${d.detalhe && d.tipo === 'redespacho' ? `: ${cfEsc(d.detalhe)}` : ''}</small>`
+  return `<b>${cfEsc(d.cidade || '— sem cidade —')}</b><br><small style="color:var(--roxo-texto);" title="${cfEsc(d.detalhe || '')}">${MT_DESTINO[d.tipo]}${d.detalhe && d.tipo === 'redespacho' ? `: ${cfEsc(d.detalhe)}` : ''}</small>`
     + `<br><small style="color:var(--texto-fraco);">cliente em ${cliente}</small>`;
 }
 const mtPontual = (p) => (p ? `<span title="${p.entregas} entrega(s) nos últimos 6 meses${p.porUf ? ' para esta UF' : ''}" style="color:${p.pct >= 90 ? 'var(--verde)' : p.pct >= 75 ? '#e8890c' : 'var(--vermelho)'};">${p.pct}%</span>` : '<span style="color:var(--texto-fraco);">—</span>');
@@ -10550,7 +10550,7 @@ async function carregarConsolidacao() {
     }
     caixa.innerHTML = d.grupos.map((g) => {
       const dest = g.destino || {};
-      const ondeTxt = `${cfEsc(dest.cidade || '—')}${dest.uf ? `/${cfEsc(dest.uf)}` : ''}${dest.tipo && dest.tipo !== 'cliente' ? ` <small style="color:#8b5cf6;">${MT_DESTINO_CS[dest.tipo] || ''}${dest.detalhe && dest.tipo === 'redespacho' ? `: ${cfEsc(dest.detalhe)}` : ''}</small>` : ''}`;
+      const ondeTxt = `${cfEsc(dest.cidade || '—')}${dest.uf ? `/${cfEsc(dest.uf)}` : ''}${dest.tipo && dest.tipo !== 'cliente' ? ` <small style="color:var(--roxo-texto);">${MT_DESTINO_CS[dest.tipo] || ''}${dest.detalhe && dest.tipo === 'redespacho' ? `: ${cfEsc(dest.detalhe)}` : ''}</small>` : ''}`;
       const nfs = g.notas.map((n) => n.numero_nf).join(', ');
       return `<div style="border:1px solid var(--borda); border-radius:var(--raio); padding:12px 14px; margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start;">
@@ -10611,7 +10611,7 @@ function linhaCargaCs(g) {
   return `<div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:6px; font-size:12.5px;">
     <span>⚖ <b>${Number(g.peso || 0).toLocaleString('pt-BR')} kg</b></span>
     <span>📦 <b>${g.cubagem ? `${Number(g.cubagem).toLocaleString('pt-BR')} m³` : '— m³'}</b>${g.notas_sem_cubagem ? ` <small style="color:#e8890c;" title="Sem cubagem informada (a NF-e não traz m³; vem do CT-e ou da planilha do ERP)">m³ não informado em ${g.notas_sem_cubagem} nota(s)</small>` : ''}</span>
-    ${v ? `<span style="background:rgba(77,124,255,.12); color:var(--azul); padding:3px 8px; border-radius:999px; font-weight:700;"
+    ${v ? `<span style="background:rgba(77,124,255,.12); color:var(--azul-texto); padding:3px 8px; border-radius:999px; font-weight:700;"
       title="${v.porPeso ? 'Escolhido só pelo peso (falta o m³ de alguma nota)' : 'Menor veículo que comporta o peso e o volume'}">🚚 ${v.quantidade > 1 ? `${v.quantidade}× ` : ''}${cfEsc(v.nome)} <small style="font-weight:400;">(${ocup}${v.porPeso ? ' — só pelo peso' : ''})</small></span>` : ''}
   </div>`;
 }
@@ -11004,7 +11004,7 @@ async function carregarRotas() {
     }
     const rs = d.resumo;
     document.getElementById('crResumo').innerHTML = `
-      <div>Destinos<strong>${rs.destinos}</strong>${rs.pedidos} pedido(s) ${crSoMarcados ? 'marcado(s) — <a href="#" id="crVerTodos" style="color:var(--azul);">ver todos</a>' : 'liberado(s)'}</div>
+      <div>Destinos<strong>${rs.destinos}</strong>${rs.pedidos} pedido(s) ${crSoMarcados ? 'marcado(s) — <a href="#" id="crVerTodos" style="color:var(--azul-texto);">ver todos</a>' : 'liberado(s)'}</div>
       <div style="border-left-color:#f59e0b;">Peso total<strong>${Number(rs.peso || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg</strong>${rs.semPeso ? `<span style="color:#e8890c;">${rs.semPeso} pedido(s) sem peso</span>` : ''}</div>
       <div style="border-left-color:#8b5cf6;">Cubagem total<strong>${Number(rs.cubagem || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</strong>${rs.semCubagem ? `<span style="color:#e8890c;">${rs.semCubagem} pedido(s) sem m³</span>` : ''}</div>
       ${rs.volumes != null ? `<div style="border-left-color:var(--verde);">Volumes<strong>${numVolumes(rs.volumes)}</strong></div>` : ''}`;
@@ -11021,7 +11021,7 @@ async function carregarRotas() {
     // Muitos destinos: começam recolhidos (só o cabeçalho com os totais e o caminhão).
     const recolher = crAbertos === null ? grupos.length > 8 : null;
     caixa.innerHTML = avisoPeso + `<div style="display:flex; gap:10px; justify-content:flex-end; margin-bottom:8px; font-size:12.5px;">
-        <a href="#" id="crExpandirTodos" style="color:var(--azul);">Expandir todos</a><a href="#" id="crRecolherTodos" style="color:var(--azul);">Recolher todos</a></div>`
+        <a href="#" id="crExpandirTodos" style="color:var(--azul-texto);">Expandir todos</a><a href="#" id="crRecolherTodos" style="color:var(--azul-texto);">Recolher todos</a></div>`
       + grupos.map(({ g, gi, t }, k) => {
         const aberto = recolher === null ? crAbertos.has(gi) || g.pedidos.some((p) => crMarcados.has(String(p.id))) : !recolher;
         const veic = t.veiculo ? textoVeiculo(t.veiculo) : '<small style="color:var(--texto-fraco);">sem peso e sem m³ para indicar o caminhão</small>';
@@ -11042,7 +11042,7 @@ async function carregarRotas() {
             <th style="text-align:right;">Volumes</th><th style="text-align:right;">Peso</th><th style="text-align:right;">m³</th></tr></thead><tbody>
             ${g.pedidos.map((p) => `<tr class="cr-linha${crMarcados.has(String(p.id)) ? ' cr-sel' : ''}" data-id="${p.id}" style="cursor:pointer;"><td><input type="checkbox" class="cr-marca" data-id="${p.id}" ${crMarcados.has(String(p.id)) ? 'checked' : ''} /></td>
               <td>${cfEsc(p.cliente || '—')}</td><td style="white-space:nowrap;">${cfEsc(p.pedido)}${p.mercus ? `<br><small style="color:var(--texto-fraco);">Mercus ${cfEsc(p.mercus)}</small>` : ''}</td>
-              <td>${cfEsc(p.cidade || '—')}${p.bairro ? ` — ${cfEsc(p.bairro)}` : ''}${p.redespacho ? `<br><small style="color:#8b5cf6;">🔀 ${cfEsc(p.redespacho)}</small>` : ''}${p.entrega_em ? `<br><small style="color:#8b5cf6;" title="Endereço de entrega informado na observação do pedido">📍 Entrega em ${cfEsc(p.entrega_em)}</small>` : ''}</td>
+              <td>${cfEsc(p.cidade || '—')}${p.bairro ? ` — ${cfEsc(p.bairro)}` : ''}${p.redespacho ? `<br><small style="color:var(--roxo-texto);">🔀 ${cfEsc(p.redespacho)}</small>` : ''}${p.entrega_em ? `<br><small style="color:var(--roxo-texto);" title="Endereço de entrega informado na observação do pedido">📍 Entrega em ${cfEsc(p.entrega_em)}</small>` : ''}</td>
               <td>${cfEsc(p.transportadora || '—')}</td><td style="white-space:nowrap;">${p.data_liberacao ? formatoData(p.data_liberacao) : '—'}</td>
               <td style="text-align:right;">${p.volumes ? numVolumes(p.volumes) : '—'}</td><td style="text-align:right; white-space:nowrap;">${p.peso ? `${p.peso.toLocaleString('pt-BR')} kg` : '<span style="color:#e8890c;">—</span>'}</td>
               <td style="text-align:right; white-space:nowrap;">${p.cubagem ? p.cubagem.toLocaleString('pt-BR') : '<span style="color:#e8890c;">—</span>'}${p.itens_sem_medida > 0
@@ -11116,7 +11116,7 @@ function atualizarBarraRotas() {
     ${semPeso || semVol ? `<div class="cr-aviso">⚠ ${[semPeso ? `${semPeso} pedido(s) sem peso` : '', semVol ? `${semVol} sem volumes` : ''].filter(Boolean).join(' e ')} na planilha do ERP — o caminhão indicado ${semPeso ? 'não considera o peso desses pedidos' : 'pode estar subestimado'}.</div>` : ''}
     ${t.semMedida ? `<div class="cr-aviso">⚠ ${t.semMedida} pedido(s) com ${t.itensSemMedida} item(ns) sem medida — a cubagem real é maior que a mostrada; confira antes de fechar o caminhão.</div>` : ''}
     ${foraDaBusca ? `<div style="font-size:13px; color:var(--texto-fraco); margin-top:8px;">Inclui ${foraDaBusca} pedido(s) marcado(s) em outras buscas —
-      <a href="#" id="crVerMarcados" style="color:var(--azul);">ver só os marcados</a></div>` : ''}`;
+      <a href="#" id="crVerMarcados" style="color:var(--azul-texto);">ver só os marcados</a></div>` : ''}`;
 }
 document.getElementById('crGrupos')?.addEventListener('click', (e) => {
   const tr = e.target.closest('tr.cr-linha');

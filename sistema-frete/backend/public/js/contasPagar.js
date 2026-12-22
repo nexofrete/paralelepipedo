@@ -58,7 +58,7 @@
     const r = await json(`/api/contas-pagar?${new URLSearchParams({ filtro, busca, categoria })}`);
     const s = r.resumo; const f = s.fluxo30 || {};
     $('cpAbaContas').innerHTML = `<div class="oc-resumo">
-        <div>Vencidas<b style="${s.vencidas ? 'color:#ef4444;' : ''}">${brl(s.vencidas)}</b><span>${s.vencidas_qtd} conta(s)</span></div>
+        <div>Vencidas<b style="${s.vencidas ? 'color:var(--vermelho);' : ''}">${brl(s.vencidas)}</b><span>${s.vencidas_qtd} conta(s)</span></div>
         <div>Vence hoje<b>${brl(s.hoje)}</b></div><div>Próximos 7 dias<b>${brl(s.semana)}</b></div>
         <div>Pago no mês<b>${brl(s.pago_mes)}</b></div>
         ${f.receber != null ? `<div>Próximos 30 dias<b style="color:${f.receber - f.pagar >= 0 ? 'var(--verde)' : '#ef4444'};">${brl(f.receber - f.pagar)}</b><span>entra ${brl(f.receber)} (faturas) · sai ${brl(f.pagar)}</span></div>` : ''}
@@ -70,7 +70,7 @@
         ${r.contas.length ? `<div class="edi-rolagem"><table class="edi-tabela"><thead><tr><th>Vencimento</th><th>Descrição</th><th>Fornecedor</th><th>Categoria</th><th class="n">Valor</th><th class="n">Falta</th><th>Situação</th><th></th></tr></thead><tbody>
           ${r.contas.map((c) => {
             const vencida = c.status === 'aberta' && String(c.vencimento).slice(0, 10) < hoje();
-            return `<tr><td style="${vencida ? 'color:#ef4444; font-weight:600;' : ''}">${dia(c.vencimento)}</td>
+            return `<tr><td style="${vencida ? 'color:var(--vermelho); font-weight:600;' : ''}">${dia(c.vencimento)}</td>
               <td style="white-space:normal; min-width:220px; max-width:360px;">${esc(c.descricao)}${c.parcela ? ` <small>(${esc(c.parcela)})</small>` : ''}${c.documento ? `<br><small style="color:var(--texto-fraco);">doc. ${esc(c.documento)}</small>` : ''}</td>
               <td style="white-space:normal; max-width:200px;">${esc(c.fornecedor_nome || '')}</td><td><small>${esc(cat.categorias[c.categoria] || c.categoria)}</small></td>
               <td class="n">${brl(c.valor)}</td><td class="n">${c.status === 'aberta' ? `<b>${brl(c.falta)}</b>` : '—'}</td>

@@ -40,7 +40,7 @@
     estado.config = await api('/config');
     const c = estado.config;
     painel.innerHTML = `<div class="cte-aviso" style="margin-bottom:12px;">Frete com coleta e entrega no <b>mesmo município</b> não leva CT-e: é serviço com <b>ISS</b> e sai em NFS-e (Padrão Nacional).
-        Ambiente: <b>${c.ambiente === 1 ? 'PRODUÇÃO' : 'homologação (produção restrita)'}</b>${c.demonstracao ? ' · <b style="color:var(--azul);">modo demonstração</b> (nada vai ao governo)' : ''} · série ${c.serie} · código ${esc(c.cTribNac)}${c.aliquota ? ` · ISS ${fmt(c.aliquota)}%` : ''}</div>
+        Ambiente: <b>${c.ambiente === 1 ? 'PRODUÇÃO' : 'homologação (produção restrita)'}</b>${c.demonstracao ? ' · <b style="color:var(--azul-texto);">modo demonstração</b> (nada vai ao governo)' : ''} · série ${c.serie} · código ${esc(c.cTribNac)}${c.aliquota ? ` · ISS ${fmt(c.aliquota)}%` : ''}</div>
       <div class="oc-resumo" id="nsResumo"></div>
       <div class="painel oc-painel">
         <div class="oc-barra" style="flex-wrap:wrap; gap:8px;">
@@ -70,7 +70,7 @@
     $('nsFiltros').innerHTML = FILTROS.map(([id, nome]) => `<button class="oc-filtro ${estado.filtro === id ? 'ativo' : ''}" data-ns-filtro="${id}">${nome}</button>`).join('');
     $('nsTabela').innerHTML = r.notas.length ? `<table class="edi-tabela"><thead><tr><th>NFS-e</th><th>Data</th><th>Tomador</th><th class="n">Valor</th><th class="n">ISS</th><th>Situação</th><th></th></tr></thead><tbody>
       ${r.notas.map((n) => `<tr><td><b>${n.numero_nfse ? `Nº ${esc(n.numero_nfse)}` : `Rascunho #${n.id}`}</b>${n.numero_dps ? `<br><small style="color:var(--texto-fraco);">DPS ${n.serie}/${n.numero_dps}</small>` : ''}
-          ${n.demonstracao ? '<br><small style="color:var(--azul);">demonstração</small>' : Number(n.ambiente) === 2 && n.numero_dps ? '<br><small style="color:var(--amarelo);">homologação</small>' : ''}</td>
+          ${n.demonstracao ? '<br><small style="color:var(--azul-texto);">demonstração</small>' : Number(n.ambiente) === 2 && n.numero_dps ? '<br><small style="color:var(--amarelo);">homologação</small>' : ''}</td>
         <td>${dataHora(n.autorizada_em || n.criado_em)}</td>
         <td><b>${esc(n.tomador_nome)}</b><br><small style="color:var(--texto-fraco);">${esc(docFmt(n.tomador_doc))}</small></td>
         <td class="n"><b>${moeda(n.valor)}</b></td>

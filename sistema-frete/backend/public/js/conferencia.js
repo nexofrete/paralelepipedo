@@ -95,7 +95,7 @@
             style="flex:1; font-size:20px; padding:12px 14px; letter-spacing:1px;" />${temCamera ? '<button class="btn btn-secundario" id="bpCamera" style="width:auto;" title="Ler pela câmera">📷</button>' : ''}</div>
           <video id="bpVideo" class="oculto" playsinline muted style="width:100%; max-height:260px; margin-top:8px; border-radius:8px; background:#000;"></video>` : ''}
         <div id="bpFeedback" style="margin-top:12px; padding:14px 16px; border-radius:10px; font-size:17px; font-weight:600; ${estiloFeedback(ultimo?.resultado)}">${ultimo ? esc(ultimo.mensagem) : aberta ? 'Pronto para ler.' : 'Conferência concluída.'}</div>
-        ${c.com_lista ? `<div style="margin-top:14px;"><div style="display:flex; justify-content:space-between; font-size:13px;"><b>${c.totais.lido} de ${c.totais.esperado} volume(s)</b><span>${c.totais.faltam ? `faltam ${c.totais.faltam}` : '✓ todos lidos'}${c.totais.sobras ? ` · <b style="color:#ef4444;">${c.totais.sobras} sobra(s)</b>` : ''}</span></div>
+        ${c.com_lista ? `<div style="margin-top:14px;"><div style="display:flex; justify-content:space-between; font-size:13px;"><b>${c.totais.lido} de ${c.totais.esperado} volume(s)</b><span>${c.totais.faltam ? `faltam ${c.totais.faltam}` : '✓ todos lidos'}${c.totais.sobras ? ` · <b style="color:var(--vermelho);">${c.totais.sobras} sobra(s)</b>` : ''}</span></div>
           <div style="height:12px; background:var(--bg-elevado); border-radius:6px; margin-top:5px;"><div style="height:12px; border-radius:6px; width:${pct}%; background:${c.totais.faltam ? 'var(--azul)' : 'var(--verde)'};"></div></div></div>`
           : `<div style="margin-top:12px; font-size:13px;"><b>${c.totais.lido}</b> volume(s) recebido(s) de <b>${c.itens.length}</b> CT-e${c.totais.faltam ? ` · ${c.totais.faltam} volume(s) desses CT-e ainda não chegaram` : ''}</div>`}
         <table class="edi-tabela" style="margin-top:14px;"><thead><tr><th>CT-e</th><th>Destinatário</th><th>Cidade</th><th class="n">Lidos</th><th>Faltam</th><th></th></tr></thead><tbody>
@@ -138,7 +138,7 @@
   }
   function estiloFeedback(r) {
     if (r === 'ok') return 'background:rgba(52,199,123,.18); color:var(--verde);';
-    if (r === 'sobra' || r === 'invalido') return 'background:rgba(239,68,68,.18); color:#ef4444;';
+    if (r === 'sobra' || r === 'invalido') return 'background:rgba(239,68,68,.18); color:var(--vermelho);';
     if (r === 'repetido') return 'background:rgba(245,158,11,.18); color:#d97706;';
     return 'background:var(--bg-elevado); color:var(--texto-fraco);';
   }

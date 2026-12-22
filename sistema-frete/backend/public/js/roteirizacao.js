@@ -71,7 +71,7 @@
     $('rtNotas').innerHTML = notas.length ? notas.map((n) => `<tr data-id="${n.id}" class="${marcadas.includes(n.id) ? 'rt-sel' : ''}">
       <td><input type="checkbox" class="rt-marca" data-id="${n.id}" ${marcadas.includes(n.id) ? 'checked' : ''} /></td>
       <td style="white-space:nowrap;"><b>${esc(n.numero_nf || '—')}</b>${n.numero_pedido ? `<small class="rt-sub">ped. ${esc(n.numero_pedido)}</small>` : ''}</td>
-      <td>${esc(n.cliente || '—')}${n.redespacho ? `<small class="rt-sub" style="color:#8b5cf6;">🔀 ${esc(String(n.redespacho).slice(0, 50))}</small>` : ''}</td>
+      <td>${esc(n.cliente || '—')}${n.redespacho ? `<small class="rt-sub" style="color:var(--roxo-texto);">🔀 ${esc(String(n.redespacho).slice(0, 50))}</small>` : ''}</td>
       <td>${esc(n.cidade || '—')}/${esc(n.uf || '')}${n.bairro ? `<small class="rt-sub">${esc(n.bairro)}</small>` : ''}</td>
       <td style="text-align:right; white-space:nowrap;">${n.qtd_volumes ? `${num(n.qtd_volumes, 2)} vol` : '—'}${n.peso_kg ? `<small class="rt-sub">${num(n.peso_kg, 1)} kg</small>` : ''}</td></tr>`).join('')
       : '<tr><td colspan="5" style="color:var(--texto-fraco); padding:12px;">Nenhuma nota em aberto com esses filtros.</td></tr>';
@@ -157,7 +157,7 @@
       const pos = entregas.indexOf(p);
       return `<tr>
         <td><span class="rt-num${ehRetorno ? ' rt-num-volta' : ''}">${ehRetorno ? '↩' : pos + 1}</span></td>
-        <td><b>${esc(p.nome)}</b>${p.redespacho ? ' <small style="color:#8b5cf6;">redespacho</small>' : ''}<small class="rt-sub">${esc(p.endereco)}</small>
+        <td><b>${esc(p.nome)}</b>${p.redespacho ? ' <small style="color:var(--roxo-texto);">redespacho</small>' : ''}<small class="rt-sub">${esc(p.endereco)}</small>
           ${p.precisao === 'cidade' ? '<small class="rt-sub" style="color:#e8890c;">≈ localizado pelo centro da cidade</small>' : ''}</td>
         <td>${ehRetorno ? '' : `${p.notas.map((n) => esc(n.nf || `ped. ${n.pedido}`)).join(', ')}<small class="rt-sub">${p.volumes ? `${num(p.volumes, 2)} vol` : ''}${p.peso ? ` · ${num(p.peso, 1)} kg` : ''}</small>`}</td>
         <td style="text-align:right; white-space:nowrap;">${km(p.legKm)}<small class="rt-sub">${hm(p.legMin)}${p.pausas ? ` + ${p.pausas}× pausa 30 min` : ''}</small>${p.pernoites ? `<small class="rt-sub" style="color:#e8890c;">🛏 + ${p.pernoites} pernoite(s) de 11h</small>` : ''}</td>
@@ -234,7 +234,7 @@
     fundo.className = 'ep-historico-fundo';
     fundo.innerHTML = `<div class="ep-historico" style="width:min(520px, 100%);"><h3 style="margin-top:0;">🧭 Rota em ${links.length} partes</h3>
       <p style="font-size:13px;">O Google Maps aceita até 10 paradas por link. Abra uma parte de cada vez:</p>
-      ${links.map((l, k) => `<p><a href="${esc(l)}" target="_blank" rel="noopener" style="color:var(--azul);">Parte ${k + 1} (paradas ${k * 10 + 1} a ${Math.min((k + 1) * 10, pts.length - 1)})</a></p>`).join('')}
+      ${links.map((l, k) => `<p><a href="${esc(l)}" target="_blank" rel="noopener" style="color:var(--azul-texto);">Parte ${k + 1} (paradas ${k * 10 + 1} a ${Math.min((k + 1) * 10, pts.length - 1)})</a></p>`).join('')}
       <button class="btn btn-secundario" data-fechar style="width:auto;">Fechar</button></div>`;
     fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.closest('[data-fechar]')) fundo.remove(); });
     document.body.appendChild(fundo);

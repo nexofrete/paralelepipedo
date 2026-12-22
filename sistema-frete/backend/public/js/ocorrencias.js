@@ -109,7 +109,7 @@
         <th><input type="checkbox" id="ocTodos" title="Marcar todos" /></th><th>CT-e</th><th>NF</th><th>Destinatário</th><th>Emissão</th><th>Previsão</th><th>Situação</th><th></th></tr></thead><tbody>
       ${d.linhas.map((l) => `<tr>
         <td>${marcavel(l) ? `<input type="checkbox" data-oc-marca="${l.id}" />` : ''}</td>
-        <td><b>${esc(l.serie)}/${esc(l.numero)}</b>${l.demonstracao ? '<br><small style="color:var(--azul);">demonstração</small>' : ''}</td>
+        <td><b>${esc(l.serie)}/${esc(l.numero)}</b>${l.demonstracao ? '<br><small style="color:var(--azul-texto);">demonstração</small>' : ''}</td>
         <td>${esc(l.nfs.join(', ') || '—')}</td>
         <td>${esc(l.destinatario_nome || '—')}<br><small style="color:var(--texto-fraco);">${esc(l.cidade_fim || '')}${l.uf_fim ? `/${esc(l.uf_fim)}` : ''}</small></td>
         <td>${dia(l.autorizado_em)}</td>
@@ -434,7 +434,7 @@
       })() : ''}
       ${r.itens.length || !r.coletas?.length ? `<table class="edi-tabela" style="margin-top:8px;"><thead><tr><th>#</th><th>CT-e</th><th>Destinatário</th><th>Cidade</th><th>Situação</th></tr></thead><tbody>
       ${r.itens.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.serie)}/${esc(i.numero)}<br><small style="color:var(--texto-fraco);">NF ${esc(i.nfs.join(', '))}</small></td>
-        <td>${esc(i.destinatario)}<br><small style="color:var(--texto-fraco);">${esc(i.endereco)}${i.bairro ? ` — ${esc(i.bairro)}` : ''}</small>${seloAgenda({ situacao_entrega: i.situacao, agendamento: i.agendamento, exige_agendamento: i.exige_agendamento })}${i.agendamento && i.agendamento.data !== String(r.data).slice(0, 10) && !['entregue', 'devolvido'].includes(i.situacao) ? ' <small style="color:#b45309;">⚠ agendado para outro dia</small>' : ''}</td><td>${esc(i.cidade)}/${esc(i.uf)}</td>
+        <td>${esc(i.destinatario)}<br><small style="color:var(--texto-fraco);">${esc(i.endereco)}${i.bairro ? ` — ${esc(i.bairro)}` : ''}</small>${seloAgenda({ situacao_entrega: i.situacao, agendamento: i.agendamento, exige_agendamento: i.exige_agendamento })}${i.agendamento && i.agendamento.data !== String(r.data).slice(0, 10) && !['entregue', 'devolvido'].includes(i.situacao) ? ' <small style="color:var(--amarelo);">⚠ agendado para outro dia</small>' : ''}</td><td>${esc(i.cidade)}/${esc(i.uf)}</td>
         <td><span class="oc-sit ${esc(i.situacao)}">${esc(situacoes[i.situacao] || i.situacao)}</span>${i.situacao === 'entregue' && i.recebedor ? `<br><small>${esc(i.recebedor)}</small>` : i.ultima ? `<br><small style="color:var(--texto-fraco);">${esc(i.ultima.descricao)}</small>` : ''}</td></tr>`).join('')}
       </tbody></table>` : ''}
       ${r.coletas?.length ? `<h4 style="margin:14px 0 6px;">📦 Coletas (${r.coletas.filter((c) => c.status === 'coletada').length}/${r.coletas.length} feitas)</h4>

@@ -519,8 +519,14 @@ def parte_uso(g):
         'No documento aberto: a transportadora e o CT-e, a entrega e a previsão, e os botões <b>Histórico de rastreamento</b> '
         '(as ocorrências da SSW ou do portal) e <b>Abrir o registro do frete</b> (valores, cálculo pela tabela, aprovação, comprovante '
         'de entrega; ao fechar, a lista se atualiza).',
-        '<b>Abrir</b> a nota mostra tudo e os botões <b>DANFE</b> (gerado a partir do XML, pronto para imprimir ou salvar em PDF '
-        'pelo navegador) e <b>XML</b> (o arquivo da nota). Nota que entrou só pela planilha do ERP não tem XML.',
+        '<b>Abrir</b> a nota mostra a ficha dela, organizada em blocos: no alto o número, a série, a data e os selos (situação, '
+        'XML, pedido); a <b>chave de acesso</b> com o botão copiar; <b>Autorização na SEFAZ</b>, com o <b>protocolo de autorização</b> '
+        '(com botão copiar), a data e a hora da autorização e o retorno da SEFAZ (ex.: 100, Autorizado o uso da NF-e); emitente e '
+        'destinatário; entrega (endereço, situação e previsão); os números da nota (valor dos produtos, total, peso e volumes); '
+        'operação e transporte (emissão, saída, natureza/CFOP, pedido, transportadora e CT-e) e os eventos. Embaixo ficam os botões '
+        '<b>DANFE</b> (gerado a partir do XML, pronto para imprimir ou salvar em PDF pelo navegador), <b>XML</b> (o arquivo da '
+        'nota), Etiquetas e Registro do frete. A tecla Esc fecha. O protocolo vem do XML da nota: a nota que entrou só pela '
+        'planilha do ERP não tem XML nem protocolo (ele aparece quando o XML for importado, pelo Enviar XML ou pelo NF-Stock).',
         '<b>XML das notas (.zip)</b>: baixa os XML de todas as notas do filtro num arquivo .zip. <b>Excel</b>: a lista com '
         'todas as colunas.',
         '<b>Imprimir DANFE</b> em lote: marque as notas na lista (a caixinha do cabeçalho marca todas) e clique em <b>Imprimir '
@@ -816,7 +822,7 @@ def parte_uso(g):
         'da tela Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial e observações) e se atualiza sozinha a cada 60 segundos. '
         'Bem no alto ficam dois campos: <b>Abrir pedido pelo número</b> e <b>Consultar nota</b> (a mesma consulta rápida da Visão geral: '
         'digite o número da NF, a chave, o CT-e, o pedido, o cliente ou a transportadora e as notas aparecem na hora, com a entrega; '
-        'clique numa nota para ver os dados dela sem sair da Mesa; Enter, ou "Abrir na Consulta de notas", abre a tela Consulta de notas '
+        'clique numa nota para ver a ficha dela sem sair da Mesa; Enter, ou "Abrir na Consulta de notas", abre a tela Consulta de notas '
         'com a busca). '
         'Logo abaixo ficam o <b>Controle de volumetria</b>, o <b>Coletado hoje</b> e a busca por cliente ou número do pedido. O Controle de '
         'volumetria conta os volumes <b>em processo</b>: o pedido entra quando chega ao cartão 3 (a mesa imprimiu as etiquetas e ele entrou '

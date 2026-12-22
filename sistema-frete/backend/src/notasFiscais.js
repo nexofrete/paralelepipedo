@@ -309,6 +309,8 @@ const COLUNAS = `f.id, f.numero_nf, f.nf_serie, f.chave_nfe, f.data_emissao_nf, 
   f.cidade, f.uf, f.entrega_endereco, f.redespacho_endereco, f.endereco_origem, f.endereco_conferir, f.endereco_conferir_motivo, f.endereco_corrigido, f.redespacho, f.cidade_redespacho,
   f.valor_produtos::float, f.valor_faturado::float, f.peso_bruto::float, f.peso_liquido::float, f.peso_kg::float, f.qtd_volumes,
   f.numero_pedido, f.numero_cte, f.transportadora_nfe, f.status, f.data_entrega, (f.xml_nfe_original IS NOT NULL) AS tem_xml, ${SITUACAO} AS situacao,
+  SUBSTRING(f.xml_nfe_original FROM '<nProt>\\s*(\\d+)\\s*</nProt>') AS nf_protocolo, SUBSTRING(f.xml_nfe_original FROM '<dhRecbto>\\s*([^<]+?)\\s*</dhRecbto>') AS nf_protocolo_em,
+  SUBSTRING(f.xml_nfe_original FROM '<infProt[^>]*>.*<cStat>\\s*(\\d+)\\s*</cStat>') AS nf_protocolo_cstat,
   COALESCE(f.transportadora_cte, f.transportadora) AS transportadora, f.chave_cte, f.data_emissao_cte, f.valor_total_cte::float, f.data_entrega_prevista,
   f.data_entrega_origem, f.canhoto_recebido_por, f.rastreio_ultima_ocorrencia, f.rastreio_ultima_em, f.rastreio_problema, f.nf_devolvida,
   f.status_aprovacao, f.nf_natureza, f.nf_cfops, f.nf_operacao, (SELECT COUNT(*)::int FROM ocorrencias_rastreio o WHERE o.frete_id = f.id) AS qtd_ocorrencias`;

@@ -335,57 +335,82 @@
     const n = nota || (dados?.notas || []).find((x) => x.id === id);
     if (!n) return;
     const e = json(n.entrega_endereco); const r = json(n.redespacho_endereco);
-    const blocoEnd = (titulo, x, qual) => `<tr><td style="color:var(--texto-fraco); width:38%; vertical-align:top; white-space:normal;">${titulo}</td><td style="white-space:normal; word-break:break-word;"><b>${x ? esc([x.nome, endTexto(x)].filter(Boolean).join(' — ')) || '—' : '—'}</b>
-      ${x?.origem ? `<br><small style="color:var(--texto-fraco);">Origem: ${esc(ORIGEM[x.origem] || x.origem)}${x.cnpj ? ` · CNPJ ${doc(x.cnpj)}` : ''}${x.do_cadastro ? ' · endereço completado pelo cadastro do CNPJ (a nota só trazia o nome e o CNPJ)' : ''}${x.cidade_pelo_cep ? ' · cidade achada pelo CEP (o texto não dizia a cidade)' : ''}</small>` : ''}
-      ${x?.conferir ? `<br><small style="color:#d97706;">⚠ Conferir: ${esc((x.motivos || []).join('; ') || n.endereco_conferir_motivo || 'leitura sem certeza')}</small>` : ''}
-      ${x?.texto && x.origem !== 'manual' ? `<br><small style="color:var(--texto-fraco);">Lido do texto: “${esc(x.texto)}”</small>` : ''}
-      ${podeCorrigir() ? `<br><button class="btn btn-secundario" data-nf-corrigir="${qual}" style="width:auto; padding:3px 9px; font-size:11.5px; margin-top:4px;">✏ Corrigir</button>` : ''}</td></tr>`;
-    const linha = (r, v) => `<tr><td style="color:var(--texto-fraco); width:38%; white-space:normal;">${r}</td><td style="white-space:normal; word-break:break-word;"><b>${v}</b></td></tr>`;
-    const corpo = `<table style="width:100%; font-size:13px;"><tbody>
-      ${linha('Chave de acesso', `<span style="font-family:monospace;">${esc(String(n.chave_nfe || '—').replace(/(.{4})/g, '$1 '))}</span>`)}
-      ${linha('Número / série', `${esc(n.numero_nf)} / ${esc(n.nf_serie || '—')}`)}${linha('Situação', SIT[n.situacao][1])}
-      ${linha('Emitente', `${esc(n.emitente_nome || '—')} · ${doc(n.emitente_cnpj)}`)}${linha('Destinatário', `${esc(n.cliente || '—')} · ${doc(n.cliente_documento)}`)}
-      ${r || n.redespacho ? blocoEnd('Redespacho (para onde a transportadora leva)', r || { nome: n.redespacho, cidade: n.cidade_redespacho }, 'redespacho') : ''}
-      ${blocoEnd(e?.local_diferente ? 'Local de entrega (diferente do destinatário)' : 'Endereço de entrega', e, 'entrega')}
-      ${linha('Emissão / saída', `${dia(n.data_emissao_nf)} / ${n.data_saida ? dataHora(n.data_saida) : '—'}`)}
-      ${linha('Valor dos produtos / total da nota', `${moeda(n.valor_produtos)} / ${moeda(n.valor_faturado)}`)}
-      ${linha('Peso bruto / líquido', `${kg(n.peso_bruto)} / ${kg(n.peso_liquido)}`)}${linha('Volumes', n.qtd_volumes ?? '—')}
-      ${linha('Natureza da operação / CFOP', `${esc(n.nf_natureza || '—')}${(n.nf_cfops || []).length ? ` · CFOP ${esc(n.nf_cfops.join(', '))}` : ''}${n.nf_operacao ? ` <small style="color:var(--texto-fraco);">(${({ venda: 'venda', bonificacao: 'bonificação', outra: 'não entra no faturamento' })[n.nf_operacao] || esc(n.nf_operacao)})</small>` : ''}`)}
-      ${linha('Pedido / transportadora da nota', `${esc(n.numero_pedido || '—')} / ${esc(n.transportadora_nfe || '—')}`)}
-      ${linha('Transportadora do CT-e / CT-e', n.numero_cte || n.chave_cte ? `${esc(n.transportadora || '—')} / CT-e ${esc(n.numero_cte || '—')}${n.data_emissao_cte ? ` de ${dia(n.data_emissao_cte)}` : ''}${n.valor_total_cte != null ? ` · ${moeda(n.valor_total_cte)}` : ''}` : 'sem CT-e')}
-      ${linha('Entrega', celulaSituacaoEntrega(n))}
-      ${n.data_entrega_prevista ? linha('Previsão de entrega', dia(n.data_entrega_prevista)) : ''}</tbody></table>`;
+    // Ficha da nota: cabeçalho com situação e entrega, chave com copiar, autorização (protocolo) e blocos em cartões.
+    const blocoEnd = (titulo, x, qual) => `<div class="nfd-campo nfd-largo"><span>${titulo}</span><b>${x ? esc([x.nome, endTexto(x)].filter(Boolean).join(' — ')) || '—' : '—'}</b>
+      ${x?.origem ? `<small>Origem: ${esc(ORIGEM[x.origem] || x.origem)}${x.cnpj ? ` · CNPJ ${doc(x.cnpj)}` : ''}${x.do_cadastro ? ' · endereço completado pelo cadastro do CNPJ (a nota só trazia o nome e o CNPJ)' : ''}${x.cidade_pelo_cep ? ' · cidade achada pelo CEP (o texto não dizia a cidade)' : ''}</small>` : ''}
+      ${x?.conferir ? `<small class="nfd-alerta">⚠ Conferir: ${esc((x.motivos || []).join('; ') || n.endereco_conferir_motivo || 'leitura sem certeza')}</small>` : ''}
+      ${x?.texto && x.origem !== 'manual' ? `<small>Lido do texto: “${esc(x.texto)}”</small>` : ''}
+      ${podeCorrigir() ? `<button class="btn btn-secundario nfd-corrigir" data-nf-corrigir="${qual}">✏ Corrigir</button>` : ''}</div>`;
+    const campo = (rot, v, cls = '') => `<div class="nfd-campo ${cls}"><span>${rot}</span><b>${v}</b></div>`;
+    const cartao = (titulo, html) => `<section class="nfd-cartao"><h4>${titulo}</h4><div class="nfd-grade">${html}</div></section>`;
+    // Data e hora como a SEFAZ gravou no protocolo (hora do emissor, sem converter o fuso do navegador).
+    const quando = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} às ${m[4]}` : esc(v || ''); };
+    const STATUS_PROT = { 100: 'Autorizado o uso da NF-e', 150: 'Autorizado o uso da NF-e (fora de prazo)', 110: 'Uso denegado', 301: 'Uso denegado', 302: 'Uso denegado', 303: 'Uso denegado' };
+    const autorizacao = n.nf_protocolo
+      ? campo('Protocolo de autorização', `<span class="nfd-mono">${esc(n.nf_protocolo)}</span> <button class="nfd-copiar" data-nf-copiar="${esc(n.nf_protocolo)}" title="Copiar o protocolo">⧉</button>`)
+        + campo('Autorizada em', quando(n.nf_protocolo_em) || '—')
+        + campo('Retorno da SEFAZ', n.nf_protocolo_cstat ? `${esc(n.nf_protocolo_cstat)} · ${STATUS_PROT[n.nf_protocolo_cstat] || 'ver no portal da NF-e'}` : '—', 'nfd-largo')
+      : `<div class="nfd-campo nfd-largo"><span>Protocolo de autorização</span><b class="nfd-fraco">${n.tem_xml ? 'O XML desta nota não traz o protocolo (XML sem a parte de autorização).' : 'Não disponível: a nota entrou pela planilha do ERP, sem o XML. O protocolo aparece quando o XML da nota for importado (Enviar XML ou NF-Stock).'}</b></div>`;
+    const cte = n.numero_cte || n.chave_cte;
+    const corpo = `
+      <div class="nfd-chave"><span>Chave de acesso</span><div><b class="nfd-mono">${esc(String(n.chave_nfe || '—').replace(/(.{4})/g, '$1 ').trim())}</b>
+        ${n.chave_nfe ? `<button class="nfd-copiar" data-nf-copiar="${esc(n.chave_nfe)}" title="Copiar a chave">⧉ copiar</button>` : ''}</div></div>
+      ${cartao('🛡 Autorização na SEFAZ', autorizacao)}
+      ${cartao('👥 Emitente e destinatário',
+        campo('Emitente', `${esc(n.emitente_nome || '—')}${n.emitente_cnpj ? `<small>${doc(n.emitente_cnpj)}</small>` : ''}`)
+        + campo('Destinatário', `${esc(n.cliente || '—')}${n.cliente_documento ? `<small>${doc(n.cliente_documento)}</small>` : ''}`))}
+      ${cartao('📍 Entrega',
+        (r || n.redespacho ? blocoEnd('Redespacho (para onde a transportadora leva)', r || { nome: n.redespacho, cidade: n.cidade_redespacho }, 'redespacho') : '')
+        + blocoEnd(e?.local_diferente ? 'Local de entrega (diferente do destinatário)' : 'Endereço de entrega', e, 'entrega')
+        + campo('Situação da entrega', celulaSituacaoEntrega(n))
+        + campo('Previsão de entrega', n.data_entrega_prevista ? dia(n.data_entrega_prevista) : '—'))}
+      <div class="nfd-numeros">
+        <div><span>Valor dos produtos</span><b>${moeda(n.valor_produtos)}</b></div>
+        <div><span>Total da nota</span><b>${moeda(n.valor_faturado)}</b></div>
+        <div><span>Peso bruto / líquido</span><b>${kg(n.peso_bruto)}</b><small>${kg(n.peso_liquido)}</small></div>
+        <div><span>Volumes</span><b>${esc(n.qtd_volumes ?? '—')}</b></div></div>
+      ${cartao('📦 Operação e transporte',
+        campo('Emissão', dia(n.data_emissao_nf)) + campo('Saída', n.data_saida ? dataHora(n.data_saida) : '—')
+        + campo('Natureza da operação / CFOP', `${esc(n.nf_natureza || '—')}${(n.nf_cfops || []).length ? ` · CFOP ${esc(n.nf_cfops.join(', '))}` : ''}${n.nf_operacao ? ` <small>(${({ venda: 'venda', bonificacao: 'bonificação', outra: 'não entra no faturamento' })[n.nf_operacao] || esc(n.nf_operacao)})</small>` : ''}`, 'nfd-largo')
+        + campo('Pedido', esc(n.numero_pedido || '—')) + campo('Transportadora da nota', esc(n.transportadora_nfe || '—'))
+        + campo('CT-e', cte ? `${esc(n.transportadora || '—')}<small>CT-e ${esc(n.numero_cte || '—')}${n.data_emissao_cte ? ` de ${dia(n.data_emissao_cte)}` : ''}${n.valor_total_cte != null ? ` · ${moeda(n.valor_total_cte)}` : ''}</small>` : '<span class="nfd-fraco">sem CT-e</span>', 'nfd-largo'))}`;
     const fundo = document.createElement('div');
     fundo.className = 'modal-overlay';
-    fundo.innerHTML = `<div class="painel modal-card" style="max-width:760px; width:100%; max-height:92vh; overflow-y:auto; padding:20px 22px;">
-      <div style="display:flex; justify-content:space-between;"><h3 style="margin:0;">🧾 NF-e ${esc(n.numero_nf)}</h3><span style="cursor:pointer; font-size:18px;" data-nf-fechar>✕</span></div>
-      <div style="margin-top:12px;">${corpo}</div>
-      <div id="nfEventos" style="margin-top:12px; font-size:12.5px;"></div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
-        ${n.tem_xml ? `<a class="btn btn-secundario" style="width:auto;" href="/api/notas/${n.id}/danfe?token=${encodeURIComponent(token)}" target="_blank" rel="noopener">📄 DANFE (imprimir / PDF)</a>
-        <a class="btn btn-secundario" style="width:auto;" href="/api/notas/${n.id}/xml?token=${encodeURIComponent(token)}">⬇ XML</a>` : '<span style="color:var(--texto-fraco); align-self:center;">Nota sem XML (entrou pela planilha do ERP)</span>'}
-        ${n.qtd_ocorrencias ? '<button class="btn btn-secundario" data-nf-rastreio style="width:auto;">🚚 Histórico de rastreamento</button>' : ''}
-        <button class="btn btn-secundario" data-nf-etiquetas style="width:auto;" title="Etiquetas de volume desta nota (10 × 7 cm)">🏷 Etiquetas</button>
-        <button class="btn btn-secundario" data-nf-registro style="width:auto;" title="O registro completo do frete: valores, cálculo pela tabela, aprovação, comprovante de entrega">✏ Abrir o registro do frete</button>
-        <button class="btn btn-primario" data-nf-fechar style="width:auto;">Fechar</button></div></div>`;
+    fundo.innerHTML = `<div class="painel modal-card nfd" role="dialog" aria-label="NF-e ${esc(n.numero_nf)}">
+      <header class="nfd-topo"><div><small>NF-e${n.nf_serie ? ` · série ${esc(n.nf_serie)}` : ''} · emitida em ${dia(n.data_emissao_nf)}</small>
+        <h3>🧾 ${esc(n.numero_nf)}</h3>
+        <div class="nfd-selos"><span class="nfd-selo nfd-${esc(n.situacao)}">${SIT[n.situacao]?.[1] || esc(n.situacao)}</span>${n.tem_xml ? '<span class="nfd-selo">XML</span>' : '<span class="nfd-selo nfd-selo-fraco">sem XML (planilha do ERP)</span>'}${n.numero_pedido ? `<span class="nfd-selo">pedido ${esc(n.numero_pedido)}</span>` : ''}</div></div>
+        <button class="nfd-x" data-nf-fechar title="Fechar (Esc)">✕</button></header>
+      <div class="nfd-corpo">${corpo}<div id="nfEventos" class="nfd-cartao nfd-eventos"></div></div>
+      <footer class="nfd-rodape">
+        ${n.tem_xml ? `<a class="btn btn-secundario" href="/api/notas/${n.id}/danfe?token=${encodeURIComponent(token)}" target="_blank" rel="noopener">📄 DANFE</a>
+        <a class="btn btn-secundario" href="/api/notas/${n.id}/xml?token=${encodeURIComponent(token)}">⬇ XML</a>` : ''}
+        ${n.qtd_ocorrencias ? '<button class="btn btn-secundario" data-nf-rastreio>🚚 Rastreamento</button>' : ''}
+        <button class="btn btn-secundario" data-nf-etiquetas title="Etiquetas de volume desta nota (10 × 7 cm)">🏷 Etiquetas</button>
+        <button class="btn btn-secundario" data-nf-registro title="O registro completo do frete: valores, cálculo pela tabela, aprovação, comprovante de entrega">✏ Registro do frete</button>
+        <button class="btn btn-primario" data-nf-fechar>Fechar</button></footer></div>`;
     document.body.appendChild(fundo);
     fundo.addEventListener('click', (ev) => {
       if (ev.target === fundo || ev.target.closest('[data-nf-fechar]')) { fundo.remove(); return; }
+      const cp = ev.target.closest('[data-nf-copiar]');
+      if (cp) { navigator.clipboard?.writeText(cp.dataset.nfCopiar).then(() => { const t0 = cp.textContent; cp.textContent = '✓ copiado'; setTimeout(() => { cp.textContent = t0; }, 1400); }).catch(() => {}); return; }
       if (ev.target.closest('[data-nf-etiquetas]')) { abrirEtiquetas([n]); return; }
       if (ev.target.closest('[data-nf-rastreio]')) { if (typeof epVerOcorrencias === 'function') epVerOcorrencias(id); return; }
       if (ev.target.closest('[data-nf-registro]')) { fundo.remove(); if (typeof epAbrirRegistro === 'function') epAbrirRegistro(id); return; }
       const c = ev.target.closest('[data-nf-corrigir]');
       if (c) corrigir(n, c.dataset.nfCorrigir, c.dataset.nfCorrigir === 'redespacho' ? (r || { nome: n.redespacho, cidade: n.cidade_redespacho }) : e, () => { fundo.remove(); carregar(paginaAtual).then(() => detalhe(id)); });
     });
+    const esc0 = (ev) => { if (ev.key === 'Escape' && document.body.contains(fundo)) { fundo.remove(); document.removeEventListener('keydown', esc0); } };
+    document.addEventListener('keydown', esc0);
     // Eventos da nota (cancelamento, Carta de Correção, Comprovante de Entrega...), com o XML de cada um.
     apiFetch(`/api/notas/${id}/eventos`).then((r) => (r.ok ? r.json() : [])).then((evs) => {
       const alvo = fundo.querySelector('#nfEventos');
       if (!alvo) return;
-      alvo.innerHTML = `<p style="margin:0 0 6px;"><strong>🕘 Eventos da nota</strong></p>${evs.length ? `<table style="width:100%; font-size:12px;"><tbody>${evs.map((e) => `<tr>
+      alvo.innerHTML = `<h4>🕘 Eventos da nota</h4>${evs.length ? `<table style="width:100%; font-size:12px;"><tbody>${evs.map((e) => `<tr>
         <td style="white-space:nowrap; vertical-align:top; color:var(--texto-fraco);">${dia(e.dh_evento || e.criado_em)}${e.usuario_nome ? `<br><small>${esc(e.usuario_nome)}</small>` : ''}</td>
         <td>${esc(e.descricao || 'Evento')}${e.detalhe ? ` — ${esc(e.detalhe)}` : ''}${e.protocolo ? ` <small style="color:var(--texto-fraco);">(protocolo ${esc(e.protocolo)})</small>` : ''}
           <a href="${link(`/api/notas/${id}/eventos/${e.id}/xml`)}" style="white-space:nowrap;">⬇ XML do evento</a></td></tr>`).join('')}</tbody></table>`
-        : '<span style="color:var(--texto-fraco);">Nenhum evento importado para esta nota (cancelamento, Carta de Correção, Comprovante de Entrega). Os XML de evento entram pelo Enviar XML.</span>'}`;
+        : '<span class="nfd-fraco" style="font-size:12.5px;">Nenhum evento importado para esta nota (cancelamento, Carta de Correção, Comprovante de Entrega). Os XML de evento entram pelo Enviar XML.</span>'}`;
     }).catch(() => {});
   }
 

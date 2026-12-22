@@ -33,6 +33,18 @@ async function coletadoNoDia(dia) {
     GROUP BY TRIM(f.numero_mapa) ORDER BY TRIM(f.numero_mapa)`, [dia]).catch((e) => { console.error('[mesa coletado]', e.message); return { rows: [] }; });
   return { dia, volumes: rows.reduce((t, x) => t + x.volumes, 0), notas: rows.reduce((t, x) => t + x.notas, 0), peso: Math.round(rows.reduce((t, x) => t + x.peso, 0) * 10) / 10, mapas: rows };
 }
+// Data do agendamento escrita na observação ("AGENDADO 23/12", "agendar p/ 05/01/2027", "agendado hoje"): AAAA-MM-DD ou null.
+function dataAgenda(obs, hoje) {
+  const t = norm(obs); if (!/AGEND/.test(t)) return null;
+  const m = t.match(/AGEND[A-Z]*[^0-9]{0,20}(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?/);
+  if (!m) return /AGEND[A-Z]*\W{0,5}(PARA\W+)?HOJE/.test(t) ? hoje : null;
+  const dd = Number(m[1]); const mm = Number(m[2]); if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+  let aa = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : Number(hoje.slice(0, 4));
+  let d = `${aa}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  // Sem o ano: uma data mais de 2 meses no passado é do ano que vem (ex.: em dezembro, "05/01").
+  if (!m[3] && d < somarDias(hoje, -60)) { aa += 1; d = `${aa}-${d.slice(5)}`; }
+  return d;
+}
 const finalizadoWms = (p) => /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
 
 // As abas: 1 integrados sem e-mail do comercial, 2 integrados liberados pelo comercial (emitir as etiquetas), 3 em separação sem
@@ -60,9 +72,13 @@ const MOTIVOS_PADRAO = {
 // Observação que segura o pedido (não entra no "cabe" da emissão).
 const BLOQUEIO = /PAGAMENTO|BLOQUE|SEGURAR|NAO ENVIAR|NAO EMITIR|AGUARDANDO O CLIENTE|AGUARDANDO CLIENTE/;
 
+// Ajustes: faturado sem mapa há mais de N dias sai da volumetria (e vira alerta; 0 = nunca sai); fim do expediente (hora) para a
+// previsão do dia; aviso "pode liberar" quando cabem pelo menos N volumes.
+const AJUSTES_PADRAO = { dias_sem_mapa: 5, fim_expediente: 18, aviso_liberar: 20 };
+const AJUSTES_FAIXA = { dias_sem_mapa: [0, 60], fim_expediente: [1, 24], aviso_liberar: [1, 100000] };
 async function config() {
-  const { rows: [c] } = await pool.query('SELECT motivos, limites FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
-  return { motivos: { ...MOTIVOS_PADRAO, ...(c?.motivos || {}) }, limites: { ...LIMITES_PADRAO, ...(c?.limites || {}) } };
+  const { rows: [c] } = await pool.query('SELECT motivos, limites, ajustes FROM mesa_config WHERE id = 1').catch(() => ({ rows: [] }));
+  return { motivos: { ...MOTIVOS_PADRAO, ...(c?.motivos || {}) }, limites: { ...LIMITES_PADRAO, ...(c?.limites || {}) }, ajustes: { ...AJUSTES_PADRAO, ...(c?.ajustes || {}) } };
 }
 async function salvarConfig(b, usuario) {
   const atual = await config();
@@ -79,7 +95,14 @@ async function salvarConfig(b, usuario) {
       limites[a.id] = n;
     }
   }
-  await pool.query('UPDATE mesa_config SET motivos = $1, limites = $2, usuario_nome = $3, atualizado_em = NOW() WHERE id = 1', [JSON.stringify(motivos), JSON.stringify(limites), usuario?.nome || null]);
+  const ajustes = { ...atual.ajustes };
+  for (const [k, [mn, mx]] of Object.entries(AJUSTES_FAIXA)) {
+    if (!b.ajustes || !(k in b.ajustes)) continue;
+    const n = Number(String(b.ajustes[k]).replace(',', '.'));
+    if (!Number.isFinite(n) || n < mn || n > mx) throw Object.assign(new Error(`Valor inválido em ${k.replace(/_/g, ' ')} (de ${mn} a ${mx}).`), { status: 400 });
+    ajustes[k] = n;
+  }
+  await pool.query('UPDATE mesa_config SET motivos = $1, limites = $2, ajustes = $3, usuario_nome = $4, atualizado_em = NOW() WHERE id = 1', [JSON.stringify(motivos), JSON.stringify(limites), JSON.stringify(ajustes), usuario?.nome || null]);
   return config();
 }
 
@@ -121,8 +144,16 @@ async function abas(req, q = {}) {
   };
   const ETAPAS_VOL = { separacao: 'Em separação', conferencia: 'Em conferência', nota: 'Aguardando a nota', mapa: 'Com nota, sem mapa' };
   const volumetria = { etapas: Object.fromEntries(Object.keys(ETAPAS_VOL).map((k) => [k, { nome: ETAPAS_VOL[k], volumes: 0, pedidos: 0 }])), pedidos: [] };
+  // Faturado sem mapa há mais de N dias (ajuste): sai da contagem e vai para a lista de alerta (não prende a volumetria).
+  const semMapa = [];
+  const diasSemMapa = Number(cfg.ajustes.dias_sem_mapa) || 0;
   for (const p of r.pedidos) {
     const e = etapaVol(p); if (!e) continue;
+    if (e === 'mapa' && diasSemMapa > 0 && p.emissao_nf && p.emissao_nf <= somarDias(hoje, -diasSemMapa)) {
+      semMapa.push({ pedido: p.pedido, cliente: p.cliente || p.nome_curto, nf: p.nf, emissao_nf: p.emissao_nf, volumes: volVolumetria(p) || null, transportadora: p.transportadora || null,
+        dias: Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${p.emissao_nf}T12:00:00Z`)) / 864e5) });
+      continue;
+    }
     volumetria.etapas[e].volumes += volVolumetria(p); volumetria.etapas[e].pedidos += 1;
     volumetria.pedidos.push({ pedido: p.pedido, cliente: p.cliente || p.nome_curto, etapa: ETAPAS_VOL[e], volumes: volVolumetria(p) || null, nf: p.nf || null, mapa: p.mapa || null });
   }
@@ -142,7 +173,8 @@ async function abas(req, q = {}) {
       integracoes: p.wms_integracoes || [], expedicoes: p.wms_expedicoes || [], liberacoes: p.lib_comercial_qtd || 0, liberacoes_lista: p.lib_comercial_lista || [],
       // Liberação do comercial (a última, se liberado de novo) e a impressão das etiquetas no WMS (OS da expedição: data e quem imprimiu).
       lib_comercial: (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || null,
-      etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_tipo: p.impressao_tipo || null, etq_qtd: p.qtd_etiquetas ?? null, ...extra };
+      etq_em: p.etiquetas_em || null, etq_por: p.usuario || null, etq_tipo: p.impressao_tipo || null, etq_qtd: p.qtd_etiquetas ?? null,
+      transportadora: p.transportadora || null, cidade: p.cidade || null, uf: p.uf || null, agenda: dataAgenda(p.obs, hoje), vol_prev: volVolumetria(p) || null, ...extra };
   };
   const listas = Object.fromEntries(ABAS.map((a) => [a.id, []]));
   for (const p of todos) {
@@ -188,7 +220,51 @@ async function abas(req, q = {}) {
   const mov = await movimento(listas, !busca && q.reint !== '1');
   for (const [aba, ls] of Object.entries(listas)) ls.forEach((l) => { l.entrou_em = mov.entrou.get(`${aba}:${l.pedido}`) || null; });
 
+  // Atrasados de todas as abas (além do limite), o mais parado primeiro: alerta no sino e Modo TV.
+  const nomeAba = Object.fromEntries(ABAS.map((a) => [a.id, a.nome]));
+  const atrasados = Object.entries(listas).flatMap(([aba, ls]) => ls.filter((l) => l.vermelho).map((l) => ({ aba, aba_nome: nomeAba[aba], pedido: l.pedido, cliente: l.cliente, horas: l.horas, limite: cfg.limites[aba], volumes: l.volumes, obs: l.obs, alerta: !!l.alerta })))
+    .sort((a, b) => Number(b.alerta) - Number(a.alerta) || (b.horas ?? 0) - (a.horas ?? 0));
+  // Agendados para hoje (ou já vencidos) que ainda não começaram (abas 1 e 2, sem a emissão das etiquetas).
+  const agendadosHoje = ['sem_lib', 'emitir'].flatMap((aba) => listas[aba].filter((l) => l.agenda && l.agenda <= hoje && !l.emitido)
+    .map((l) => ({ aba, aba_nome: nomeAba[aba], pedido: l.pedido, cliente: l.cliente, agenda: l.agenda, obs: l.obs, vencido: l.agenda < hoje })));
+  // Previsão do dia: o ritmo da separação hoje (volumes com a separação terminada hoje ÷ horas desde a primeira separação do dia)
+  // contra a fila (em separação + liberados pelo comercial ainda não emitidos, sem os bloqueados).
+  const ehHoje = (v) => String(v || '').slice(0, 10) === hoje;
+  const sepHoje = r.pedidos.filter((p) => ehHoje(p.sep_fim) && p.situacao !== 'Cancelado');
+  const confHoje = r.pedidos.filter((p) => ehHoje(p.conf_fim) && p.situacao !== 'Cancelado');
+  const fatHoje = r.pedidos.filter((p) => p.nf && ehHoje(p.emissao_nf) && p.situacao !== 'Cancelado');
+  const somaV = (ps) => ps.reduce((t, p) => t + volVolumetria(p), 0);
+  const inicioDia = [...r.pedidos.map((p) => p.sep_inicio), ...sepHoje.map((p) => p.sep_fim)].filter(ehHoje).sort()[0] || null;
+  const horasDia = inicioDia ? Math.max(0.5, horas(inicioDia, agora) || 0) : null;
+  const ritmo = horasDia && somaV(sepHoje) ? Math.round((somaV(sepHoje) / horasDia) * 10) / 10 : null;
+  const filaSep = volumetria.etapas.separacao.volumes;
+  const filaEmitir = listas.emitir.filter((l) => !l.bloqueio && !l.emitido).reduce((t, l) => t + (l.vol_prev || 0), 0);
+  const fila = filaSep + filaEmitir;
+  const fim = Number(cfg.ajustes.fim_expediente) || 18;
+  const horaAgora = Number(agora.slice(11, 13)) + Number(agora.slice(14, 16)) / 60;
+  let terminaEm = null; let sobra = null;
+  if (ritmo && fila) {
+    const h = fila / ritmo; const fimH = horaAgora + h;
+    if (fimH <= fim) terminaEm = `${String(Math.floor(fimH)).padStart(2, '0')}:${String(Math.floor((fimH % 1) * 60)).padStart(2, '0')}`;
+    else sobra = Math.max(0, Math.round(fila - ritmo * Math.max(0, fim - horaAgora)));
+  }
+  const previsao = { ritmo, horas_dia: horasDia, inicio: inicioDia, fila, fila_separacao: filaSep, fila_emitir: filaEmitir, termina_em: terminaEm, sobra, fim_expediente: fim, encerrado: horaAgora >= fim };
+  // Fechamento do dia (imagem para o grupo).
+  const emitidosHoje = [...emitido.values()].filter((e) => ehHoje(e.em)).length;
+  const fechamento = { dia: hoje, emitidos: emitidosHoje, separados: { pedidos: sepHoje.length, volumes: somaV(sepHoje) }, conferidos: { pedidos: confHoje.length, volumes: somaV(confHoje) },
+    faturados: { pedidos: fatHoje.length, volumes: somaV(fatHoje), valor: fatHoje.reduce((t, p) => t + (Number(p.valor) || 0), 0) }, coletados: { mapas: coletadoHoje.mapas.length, notas: coletadoHoje.notas, volumes: coletadoHoje.volumes },
+    em_processo: emAndamento, fila_emitir: filaEmitir, atrasados: atrasados.length };
+  const podeLiberarAviso = podeMandar != null && podeMandar >= (Number(cfg.ajustes.aviso_liberar) || 1) && listas.emitir.some((l) => !l.bloqueio && !l.emitido);
+  const extras = { atrasados: atrasados.slice(0, 60), atrasados_total: atrasados.length, agendados_hoje: agendadosHoje, sem_mapa: semMapa.sort((a, b) => b.dias - a.dias), previsao, fechamento,
+    ajustes: cfg.ajustes, aviso_liberar: podeLiberarAviso };
+  if (!busca && q.reint !== '1') {
+    ultimoResumo = { em: Date.now(), atrasados: atrasados.length, atrasados_por_aba: Object.fromEntries(ABAS.map((a) => [a.id, listas[a.id].filter((l) => l.vermelho).length])),
+      agendados: agendadosHoje.length, sem_mapa: semMapa.length, pode_mandar: podeMandar, aviso_liberar: podeLiberarAviso,
+      livres: listas.emitir.filter((l) => !l.bloqueio && !l.emitido).length, dias_sem_mapa: diasSemMapa };
+  }
+
   return {
+    ...extras,
     volumetria, coletado_hoje: coletadoHoje,
     agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
     abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
@@ -249,4 +325,11 @@ async function pendencia(chave, b, usuario) {
   return { chave };
 }
 
-module.exports = { abas, emitir, pendencia, config, salvarConfig, ABAS, MOTIVOS_PADRAO, LIMITES_PADRAO, BLOQUEIO };
+// Resumo para o sino (Avisos): o da última leitura da Mesa sem busca, se tiver até 5 minutos; senão lê de novo.
+let ultimoResumo = null;
+async function resumoAvisos(req) {
+  if (!ultimoResumo || Date.now() - ultimoResumo.em > 5 * 60000) await abas(req, { aba: 'emitir' });
+  return ultimoResumo;
+}
+
+module.exports = { resumoAvisos, AJUSTES_PADRAO, dataAgenda, abas, emitir, pendencia, config, salvarConfig, ABAS, MOTIVOS_PADRAO, LIMITES_PADRAO, BLOQUEIO };

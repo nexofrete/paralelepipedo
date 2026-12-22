@@ -1014,6 +1014,8 @@ CREATE TABLE IF NOT EXISTS mesa_capacidade_dia (
 -- Resolvido de cada pendência (chave = aba:pedido).
 ALTER TABLE mesa_config ADD COLUMN IF NOT EXISTS motivos JSONB;
 ALTER TABLE mesa_config ADD COLUMN IF NOT EXISTS limites JSONB;
+-- Ajustes da Mesa em abas: dias para o faturado sem mapa sair da volumetria, fim do expediente (previsão do dia) e o aviso de "pode liberar".
+ALTER TABLE mesa_config ADD COLUMN IF NOT EXISTS ajustes JSONB;
 CREATE TABLE IF NOT EXISTS mesa_emissoes (
     numero_pedido VARCHAR(50) PRIMARY KEY,
     emitido_em    TIMESTAMP NOT NULL DEFAULT NOW(),

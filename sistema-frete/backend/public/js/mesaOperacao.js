@@ -41,6 +41,7 @@
   let abaAtual = ABAS_IDS.includes(ls('aba')) ? ls('aba') : 'sem_lib';
   let soReint = false; let dadosAbas = null; let buscaAbas = ''; const marcados = new Set();
   // Filtro rápido (chips), vendedor, linha com o foco do teclado, aviso do que mudou e a próxima atualização automática.
+  let agrupar = ['transportadora', 'cidade'].includes(ls('agrupar')) ? ls('agrupar') : ''; let tvAberta = false;
   let filtroRap = ['velhos', 'semobs', 'obsvelha', 'prio', 'novos'].includes(ls('filtro')) ? ls('filtro') : ''; let vendSel = ''; let focoPed = null; let aviso = null; let proxima = Date.now() + 60000;
   const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
@@ -54,8 +55,13 @@
         Object.assign(novos, { _chave: chave, _aba: abaAtual });
         // Na atualização automática: avisa o que entrou e saiu de cada aba desde a leitura anterior.
         if (auto && antes && antes._chave === chave) aviso = oQueMudou(antes, novos) || aviso;
+        // Abriu espaço na expedição (passou do mínimo do aviso): avisa na tela e no navegador, uma vez por abertura.
+        if (antes && !antes.aviso_liberar && novos.aviso_liberar) {
+          aviso = { html: `📦 <b>Abriu espaço na expedição:</b> cabem mais <b>${num(novos.pode_mandar)} vol.</b> <a href="#" data-mxa-ir="emitir">ver a aba 2</a>`, em: Date.now() };
+          try { if (window.Notification?.permission === 'granted' && document.hidden) new Notification('Mesa de operação', { body: `Abriu espaço: cabem mais ${novos.pode_mandar} vol. na expedição.` }); } catch (e) { /* sem notificação */ }
+        }
         dadosAbas = novos;
-        desenharAbas(); return;
+        desenharAbas(); if (tvAberta) desenharTv(); return;
       }
       const q = new URLSearchParams({ cliente: filtro.cliente, transportadora: filtro.transportadora, uf: filtro.uf, so_prioridade: filtro.so_prioridade ? '1' : '' });
       dados = await api(`/?${q}`);
@@ -270,7 +276,8 @@
     // Atualizar só este pedido no WMS (a mesma busca, só de leitura, do "🔎 buscar" da tela Pedidos), em todas as abas (na aba emitir, no lugar do antigo "Emiti" da linha).
     const wmsBtn = (l) => (podeEditar() ? `<button class="mxa-btn mxa-wms" data-mxa-wms="${esc(l.pedido)}" title="Busca este pedido no WMS agora e atualiza a linha (situação, expedição, etiquetas)">🔄 WMS</button>` : '');
     const resolver = (l) => `<span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar) · tecla R">✓ Resolvido</button></span>`;
-    const vols = (l) => (l.volumes ? num(l.volumes) : '—');
+    // Sem as etiquetas do WMS ainda: os volumes da nota/planilha do ERP, com "~" (previstos).
+    const vols = (l) => (l.volumes ? num(l.volumes) : l.vol_prev ? `<span class="mxa-prev-vol" title="Previsto (volumes da planilha do ERP); o WMS ainda não tem as etiquetas">~${num(l.vol_prev)}</span>` : '—');
     const vtd = (l) => (temValor ? `<td class="n">${l.valor ? num(l.valor) : '—'}</td>` : '');
     // Data da liberação do comercial e da impressão das etiquetas no WMS (com quem imprimiu); sem a do WMS, o "Emiti" da mesa.
     const libCel = (l) => `<span class="mxa-data">${l.lib_comercial ? esc(dh(l.lib_comercial)) : '—'}</span>`;
@@ -279,12 +286,26 @@
     // Abre a linha: caixinha de marcar (todas as abas), foco do teclado, ficha aberta ao lado, NOVO e marcada.
     const abre = (l, cls = '') => `<tr data-ped="${esc(l.pedido)}" class="${[cls, novo(l) ? 'mxa-novo' : '', focoPed === String(l.pedido) ? 'mxa-foco' : '', fichaLateralAberta() && fichaAtual === String(l.pedido) ? 'mxa-aberta' : '', marcados.has(String(l.pedido)) ? 'mxa-marcada' : ''].filter(Boolean).join(' ')}">
       <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''} title="Marcar (Espaço)"></td>`;
+    // Agendado: com a data lida da observação (vermelho = hoje ou vencido e ainda não começou).
+    const tagAgenda = (l) => (l.agenda ? ` <span class="mxa-tag${l.agenda <= d.agora.slice(0, 10) ? ' mxa-tag-ag' : ''}" title="Data do agendamento lida da observação">📅 ${esc(dia(l.agenda))}</span>` : l.agendado ? ' <span class="mxa-tag">agendado</span>' : '');
     let corpo = '';
     if (abaAtual === 'emitir') {
       const livres = vis.filter((l) => !l.bloqueio && !l.emitido); const bloq = vis.filter((l) => l.bloqueio && !l.emitido); const emitidos = vis.filter((l) => l.emitido);
       // Com outra ordem ou um filtro, a linha "até aqui cabe" não vale (o acumulado é na ordem da aba, com todos).
-      const ultimoCabe = ord || filtroRap || vendSel ? -1 : livres.map((l) => !!l.cabe).lastIndexOf(true);
-      corpo = livres.map((l, i) => `${abre(l, [l.cabe || d.capacidade == null ? '' : 'mxa-nao-cabe', String(l.obs || '').trim() ? '' : 'mxa-sem-obs'].filter(Boolean).join(' '))}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
+      const ultimoCabe = ord || filtroRap || vendSel || agrupar ? -1 : livres.map((l) => !!l.cabe).lastIndexOf(true);
+      // Agrupar por transportadora ou cidade: os grupos (maior volume primeiro) com o total e "marcar o que cabe" do grupo.
+      const chaveGrupo = (l) => (agrupar === 'cidade' ? [l.cidade, l.uf].filter(Boolean).join('/') : l.transportadora) || '(sem ' + (agrupar === 'cidade' ? 'cidade' : 'transportadora') + ')';
+      let cabGrupo = () => '';
+      if (agrupar) {
+        const grupos = new Map(); livres.forEach((l) => { const k = chaveGrupo(l); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(l); });
+        const ordem = [...grupos.entries()].sort((a, b) => b[1].reduce((t, l) => t + (l.vol_prev || 0), 0) - a[1].reduce((t, l) => t + (l.vol_prev || 0), 0));
+        livres.splice(0, livres.length, ...ordem.flatMap(([, ls2]) => ls2));
+        const primeiro = new Map(ordem.map(([k, ls2]) => [ls2[0], [k, ls2]]));
+        cabGrupo = (l) => { const g = primeiro.get(l); if (!g) return ''; const [k, ls2] = g; const v = ls2.reduce((t, x) => t + (x.vol_prev || 0), 0);
+          return `<tr class="mxa-grupo"><td colspan="${ncol}"><b>${agrupar === 'cidade' ? '📍' : '🚚'} ${esc(k)}</b> · ${num(ls2.length)} pedido(s) · ${num(v)} vol.
+            <button class="mxa-btn" data-mxa-grupo="${esc(k)}" title="Marca os pedidos deste grupo, na ordem, até a capacidade livre">Marcar o que cabe do grupo</button></td></tr>`; };
+      }
+      corpo = livres.map((l, i) => `${cabGrupo(l)}${abre(l, [l.cabe || d.capacidade == null ? '' : 'mxa-nao-cabe', String(l.obs || '').trim() ? '' : 'mxa-sem-obs'].filter(Boolean).join(' '))}<td>${ped(l)}${tagAgenda(l)}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
           <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
           <td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="${ncol}">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
@@ -295,7 +316,7 @@
           <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
           <td>${obs(l)}</td><td><span class="mxa-acoes-l"><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a>${wmsBtn(l)}</span></td></tr>`).join('') : '');
     } else if (abaAtual === 'sem_lib') {
-      corpo = vis.map((l) => `${abre(l, l.vermelho ? 'mxa-verm' : '')}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td>${parado(l)}</td>
+      corpo = vis.map((l) => `${abre(l, l.vermelho ? 'mxa-verm' : '')}<td>${ped(l)}${tagAgenda(l)}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td>${parado(l)}</td>
         <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
     } else if (abaAtual === 'sep_sem') {
       corpo = vis.map((l) => `${abre(l, l.vermelho ? 'mxa-verm' : '')}<td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td>${libCel(l)}</td><td>${etqCel(l)}</td><td>${parado(l)}</td>
@@ -350,7 +371,7 @@
     const segs = Math.max(0, Math.ceil((proxima - Date.now()) / 1000));
     cont.innerHTML = `
       <div class="mxa-topo">
-        ${cartaoVolumetria(d, cor)}
+        ${cartaoVolumetria(d, cor)}${cartaoPrevisao(d)}
         <span class="mxa-vivo" title="Atualizado às ${esc(d.agora.slice(11, 16))}. Atualiza sozinha a cada 60 segundos sem tirar você do lugar; pausa enquanto você edita uma observação."><i></i><span id="mxaVivoTxt">Ao vivo · atualiza em ${segs} s</span></span>
         ${temAviso ? `<span class="mxa-aviso">🔔 ${aviso.html} <a href="#" id="mxaAvisoX" title="Fechar o aviso">✕</a></span>` : ''}
         <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente, pedido, Mercus ou vendedor  ( / )" title="Busca pelo cliente, nº do pedido, nº do pedido do Mercus ou vendedor" value="${esc(buscaAbas)}">
@@ -360,8 +381,11 @@
           <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">${selExp() ? `Só os ${selExp()} marcados` : 'Só esta aba'}</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
         <button class="btn btn-secundario mx-btn" id="mxaPdf" title="${selExp() ? `PDF só com os ${selExp()} pedido(s) marcados` : 'Abre a aba pronta para imprimir ou salvar em PDF'}">📄 PDF${selExp() ? ` (${selExp()})` : ''}</button>
         ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Limite de horas de cada aba para o pedido ficar vermelho">⚙ Limites</button>' : ''}
+        <button class="btn btn-secundario mx-btn" id="mxaFechamento" title="O resumo do dia (emitidos, separados, conferidos, faturados, coletados e o que sobra) em imagem para o grupo">🗓 Fechamento do dia</button>
+        <button class="btn btn-secundario mx-btn" id="mxaTv" title="Tela cheia com letras grandes para um monitor na expedição; atualiza sozinha">📺 Modo TV</button>
         <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
       </div>
+      ${alertasMesa(d)}
       <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h. ` : ''}Tecla ${i + 1}.${a.entraram_hoje != null ? ` Hoje${desde ? ` (desde ${desde})` : ''}: entraram ${a.entraram_hoje}, saíram ${a.sairam_hoje}.` : ''}">
           <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} ${a.id === 'cancelados' ? 'ainda ativo(s) no WMS' : 'atrasado(s)'}</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}
           ${a.entraram_hoje || a.sairam_hoje ? `<em class="mxa-mov">hoje ${a.entraram_hoje ? `<span class="ent" title="Entraram hoje">▲${num(a.entraram_hoje)}</span>` : ''}${a.sairam_hoje ? `<span class="sai" title="Saíram hoje">▼${num(a.sairam_hoje)}</span>` : ''}</em>` : ''}
@@ -371,7 +395,9 @@
         ${resumo}
         ${chips}
         ${abaAtual === 'emitir' ? `<div class="mxa-acoes"><button class="mxa-btn" id="mxaCabe" ${cap == null ? 'disabled title="Informe a capacidade (⚙ no alto) para o sistema saber o que cabe"' : ''}>Marcar o que cabe</button><button class="mxa-btn" id="mxaLimpar">Desmarcar</button>
-          <button class="btn btn-primario mx-btn" id="mxaEmitirSel" ${marcados.size ? '' : 'disabled'}>Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button></div>` : ''}
+          <button class="btn btn-primario mx-btn" id="mxaEmitirSel" ${marcados.size ? '' : 'disabled'}>Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button>
+          <label class="mxa-agrupar" title="Junta os pedidos do mesmo carregamento para emitir as etiquetas juntas">Agrupar por <select id="mxaAgrupar" class="cte-entrada"><option value="">— nada —</option><option value="transportadora" ${agrupar === 'transportadora' ? 'selected' : ''}>Transportadora</option><option value="cidade" ${agrupar === 'cidade' ? 'selected' : ''}>Cidade</option></select></label></div>` : ''}
+        ${abaAtual === 'sem_lib' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCobrarTodos" title="Uma imagem e um texto com todos os pedidos desta aba (ou os marcados), para mandar ao comercial">📣 Cobrar o comercial (imagem e texto)</button></div>' : ''}
         ${abaAtual === 'nao_faturou' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCopiar">📋 Copiar lista para o faturamento</button></div>' : ''}
         ${lote}
         <div class="nf-rolagem" style="max-height:calc(100vh - 360px);"><table class="tabela pd-compacta mxa-tab"><thead><tr><th><input type="checkbox" id="mxaTodos" title="Marcar todos os pedidos da lista" ${todosMarc ? 'checked' : ''}></th>${cols.map((c) => (CHAVE_ORD(c) ? `<th class="mxa-ord${ord?.col === c ? ' ativa' : ''}" data-mxa-ord="${esc(c)}" title="Clique para ordenar (de novo para inverter; 3ª vez volta à ordem da aba)">${esc(c)} ${ord?.col === c ? (ord.dir === 'desc' ? '▼' : '▲') : '<span>⇅</span>'}</th>` : `<th>${esc(c)}</th>`)).join('')}</tr></thead>
@@ -384,6 +410,93 @@
     if (foco && $(foco)) { const el = $(foco); el.focus({ preventScroll: true }); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
     ligarAbas();
   }
+
+  // Previsão do dia: o ritmo da separação de hoje contra a fila (em separação + liberados ainda não emitidos).
+  function cartaoPrevisao(d) {
+    const p = d.previsao; if (!p) return '';
+    const txt = !p.fila ? '<b>Fila zerada</b><small>nada em separação nem esperando as etiquetas</small>'
+      : !p.ritmo ? `<b>${num(p.fila)} vol. na fila</b><small>sem separação terminada hoje ainda: sem ritmo para prever</small>`
+        : p.termina_em ? `<b>termina ~${esc(p.termina_em)}</b><small>${num(p.fila)} vol. na fila · ritmo ${num(p.ritmo, 1)} vol./h</small>`
+          : p.encerrado ? `<b class="mx-txt-ruim">~${num(p.sobra)} vol. para amanhã</b><small>o expediente acabou às ${num(p.fim_expediente)}h · ritmo de hoje ${num(p.ritmo, 1)} vol./h</small>`
+            : `<b class="mx-txt-ruim">sobram ~${num(p.sobra)} vol.</b><small>para amanhã (até as ${num(p.fim_expediente)}h) · fila ${num(p.fila)} · ritmo ${num(p.ritmo, 1)} vol./h</small>`;
+    return `<div class="mxa-coletado mxa-prev" title="${esc(`Ritmo = volumes com a separação terminada hoje ÷ horas desde a primeira separação do dia${p.inicio ? ` (${String(p.inicio).slice(11, 16)})` : ''}.\nFila = em separação (${p.fila_separacao} vol.) + liberados pelo comercial ainda não emitidos (${p.fila_emitir} vol.).\nFim do expediente: ${p.fim_expediente}h (⚙ Limites).`)}">
+        <span>📈 Previsão do dia</span>${txt}</div>`;
+  }
+  // Faixa de alertas: atrasados (todas as abas), agendados para hoje sem começar e faturados sem mapa.
+  function alertasMesa(d) {
+    const it = [];
+    if (d.atrasados_total) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="atrasados">⏱ <b>${num(d.atrasados_total)}</b> parado(s) além do limite</a>`);
+    if (d.agendados_hoje?.length) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="agendados">📅 <b>${num(d.agendados_hoje.length)}</b> agendado(s) para hoje sem começar</a>`);
+    if (d.sem_mapa?.length) it.push(`<a href="#" class="mxa-al medio" data-mxa-al="semmapa">🗺 <b>${num(d.sem_mapa.length)}</b> faturado(s) há +${num(d.ajustes?.dias_sem_mapa)} dias sem mapa</a>`);
+    return it.length ? `<div class="mxa-alertas">${it.join('')}</div>` : '';
+  }
+  function verAlerta(qual) {
+    const d = dadosAbas; if (!d) return;
+    const pedLink = (x) => `<a href="#" data-mx-ped="${esc(x.pedido)}"><b>${esc(x.pedido)}</b></a>`;
+    if (qual === 'atrasados') {
+      janelaMesa(`⏱ Parados além do limite (${num(d.atrasados_total)})`, `<p class="mxa-jan-dica">O mais parado primeiro. O limite de cada aba fica em ⚙ Limites.${d.atrasados_total > d.atrasados.length ? ` Mostrando os ${d.atrasados.length} mais parados.` : ''}</p>
+        <table class="tabela pd-compacta"><thead><tr><th>Pedido</th><th>Cliente</th><th>Aba</th><th class="n">Parado</th><th class="n">Limite</th><th>Observação</th></tr></thead><tbody>
+        ${d.atrasados.map((x) => `<tr><td>${pedLink(x)}</td><td>${esc(x.cliente || '—')}</td><td><a href="#" data-mxa-ir-j="${esc(x.aba)}">${esc(x.aba_nome)}</a></td><td class="n mx-txt-ruim"><b>${tempo(x.horas)}</b></td><td class="n">${x.limite ? `${num(x.limite)} h` : '—'}</td><td>${esc(x.obs || '')}</td></tr>`).join('')}</tbody></table>`);
+    } else if (qual === 'agendados') {
+      janelaMesa(`📅 Agendados para hoje sem começar (${num(d.agendados_hoje.length)})`, `<p class="mxa-jan-dica">A data vem da observação do pedido (ex.: "AGENDADO 23/12"). Vencido = a data já passou.</p>
+        <table class="tabela pd-compacta"><thead><tr><th>Pedido</th><th>Cliente</th><th>Agendado</th><th>Onde está</th><th>Observação</th></tr></thead><tbody>
+        ${d.agendados_hoje.map((x) => `<tr><td>${pedLink(x)}</td><td>${esc(x.cliente || '—')}</td><td class="${x.vencido ? 'mx-txt-ruim' : ''}"><b>${esc(dia(x.agenda))}</b>${x.vencido ? ' (vencido)' : ' (hoje)'}</td><td><a href="#" data-mxa-ir-j="${esc(x.aba)}">${esc(x.aba_nome)}</a></td><td>${esc(x.obs || '')}</td></tr>`).join('')}</tbody></table>`);
+    } else if (qual === 'semmapa') {
+      janelaMesa(`🗺 Faturados sem mapa há +${num(d.ajustes?.dias_sem_mapa)} dias (${num(d.sem_mapa.length)})`, `<p class="mxa-jan-dica">Têm nota fiscal e nunca entraram num mapa de carregamento. Saíram da conta do controle de volumetria para não prendê-la: confira se foram coletados, se o mapa não foi importado ou se a nota foi cancelada. O número de dias fica em ⚙ Limites.</p>
+        <table class="tabela pd-compacta"><thead><tr><th>Pedido</th><th>Cliente</th><th>NF</th><th>Emissão</th><th class="n">Dias</th><th class="n">Vol.</th><th>Transportadora</th></tr></thead><tbody>
+        ${d.sem_mapa.map((x) => `<tr><td>${pedLink(x)}</td><td>${esc(x.cliente || '—')}</td><td>${esc(x.nf || '—')}</td><td>${esc(dia(x.emissao_nf))}</td><td class="n mx-txt-ruim"><b>${num(x.dias)}</b></td><td class="n">${num(x.volumes)}</td><td>${esc(x.transportadora || '—')}</td></tr>`).join('')}</tbody></table>`);
+    }
+  }
+  // Imagem e texto para cobrar o comercial (aba 1): os marcados ou todos.
+  function cobrarComercial() {
+    const d = dadosAbas; const ls2 = marcados.size ? d.linhas.filter((l) => marcados.has(String(l.pedido))) : d.linhas;
+    const vol = ls2.reduce((t, l) => t + (l.volumes || l.vol_prev || 0), 0);
+    const valor = ls2.reduce((t, l) => t + (Number(l.valor) || 0), 0);
+    const antigo = ls2.reduce((m, l) => Math.max(m, l.horas || 0), 0);
+    const MAX = 25;
+    window.nexoImagemPedido?.quadro({ arquivo: `cobrar-comercial-${d.agora.slice(0, 10)}`, titulo: 'Pedidos aguardando a liberação do comercial',
+      subtitulo: `Integrados no WMS sem o e-mail de liberação · ${dh(d.agora)}`,
+      numeros: [{ rotulo: 'Pedidos', valor: num(ls2.length), cor: 'vermelho' }, { rotulo: 'Volumes', valor: num(vol) }, valor ? { rotulo: 'Valor parado', valor: `R$ ${num(valor)}`, cor: 'ambar' } : { rotulo: 'Mais antigo', valor: tempo(antigo), cor: 'ambar' }],
+      secoes: [{ titulo: 'Pedidos', linhas: ls2.slice(0, MAX).map((l) => ({ esq: `${l.pedido} · ${l.cliente || ''}`, dir: `há ${tempo(l.horas)}`, cor: l.vermelho ? 'vermelho' : '',
+        sub: [l.vendedor ? `vend. ${l.vendedor}` : '', l.volumes || l.vol_prev ? `${l.volumes || l.vol_prev} vol.` : '', l.obs].filter(Boolean).join(' · ') })), mais: ls2.length > MAX ? `+ ${ls2.length - MAX} pedido(s) no texto` : '' }],
+      rodape: 'Por favor, enviem a liberação para seguirmos com a separação.' }, textoLista(ls2));
+  }
+  // Fechamento do dia em imagem (para o grupo).
+  function fechamentoDia() {
+    const d = dadosAbas; const f = d.fechamento; const p = d.previsao || {};
+    const texto = [`Fechamento da expedição · ${dh(d.agora)}`, `Etiquetas emitidas: ${f.emitidos} pedido(s)`, `Separados: ${f.separados.pedidos} pedido(s), ${f.separados.volumes} vol.`,
+      `Conferidos: ${f.conferidos.pedidos} pedido(s), ${f.conferidos.volumes} vol.`, `Faturados: ${f.faturados.pedidos} pedido(s), ${f.faturados.volumes} vol.${f.faturados.valor ? ` · R$ ${num(f.faturados.valor, 2)}` : ''}`,
+      `Coletados: ${f.coletados.volumes} vol. em ${f.coletados.mapas} mapa(s) (${f.coletados.notas} notas)`, `Em processo na expedição: ${f.em_processo} vol.`, `Liberados esperando as etiquetas: ${f.fila_emitir} vol.`,
+      ...(d.coletado_hoje?.mapas || []).map((m) => `- Mapa ${m.mapa}${m.transportadora ? ` · ${m.transportadora}` : ''}: ${m.volumes} vol. (${m.notas} notas)`),
+      f.atrasados ? `Atenção: ${f.atrasados} pedido(s) parado(s) além do limite.` : ''].filter(Boolean).join('\n');
+    window.nexoImagemPedido?.quadro({ arquivo: `fechamento-${f.dia}`, titulo: 'Fechamento da expedição', subtitulo: `${dia(f.dia)}/${f.dia.slice(0, 4)} · até as ${d.agora.slice(11, 16)}`,
+      numeros: [{ rotulo: 'Emitidos (etiquetas)', valor: num(f.emitidos), sub: 'pedido(s)' }, { rotulo: 'Separados', valor: `${num(f.separados.volumes)} vol.`, sub: `${num(f.separados.pedidos)} pedido(s)`, cor: 'azul' },
+        { rotulo: 'Conferidos', valor: `${num(f.conferidos.volumes)} vol.`, sub: `${num(f.conferidos.pedidos)} pedido(s)` },
+        { rotulo: 'Faturados', valor: `${num(f.faturados.volumes)} vol.`, sub: `${num(f.faturados.pedidos)} pedido(s)${f.faturados.valor ? ` · R$ ${num(f.faturados.valor)}` : ''}`, cor: 'verde' },
+        { rotulo: 'Coletados', valor: `${num(f.coletados.volumes)} vol.`, sub: `${num(f.coletados.mapas)} mapa(s) · ${num(f.coletados.notas)} nota(s)`, cor: 'verde' },
+        { rotulo: 'Fica para amanhã', valor: `${num(f.em_processo + f.fila_emitir)} vol.`, sub: `${num(f.em_processo)} em processo + ${num(f.fila_emitir)} liberados`, cor: 'ambar' }],
+      secoes: [{ titulo: 'Coletado por mapa', linhas: (d.coletado_hoje?.mapas || []).slice(0, 15).map((m) => ({ esq: `Mapa ${m.mapa}${m.transportadora ? ` · ${m.transportadora}` : ''}`, dir: `${m.volumes} vol.`, sub: `${m.notas} nota(s)${m.peso ? ` · ${num(m.peso)} kg` : ''}` })) }],
+      rodape: [f.atrasados ? `Atenção: ${f.atrasados} pedido(s) parado(s) além do limite.` : '', p.ritmo ? `Ritmo da separação hoje: ${num(p.ritmo, 1)} vol./h.` : ''].filter(Boolean).join(' ') }, texto);
+  }
+  // Modo TV: tela cheia com letras grandes (volumetria, pode liberar, coletado, previsão, as abas e os atrasados); atualiza com a Mesa.
+  function desenharTv() {
+    let t = $('mxTv');
+    if (!t) { t = document.createElement('div'); t.id = 'mxTv'; t.className = 'mx-tvp'; document.body.appendChild(t); t.addEventListener('click', (e) => { if (e.target.closest('[data-tv-sair]')) fecharTv(); }); }
+    const d = dadosAbas; const cap = d.capacidade; const pode = d.pode_mandar; const p = d.previsao || {};
+    t.innerHTML = `<div class="mx-tv-topo"><b>🛰 Mesa de operação</b><span>${esc(dh(d.agora))} · atualiza sozinha</span><button data-tv-sair title="Sair (Esc)">✕ Sair</button></div>
+      <div class="mx-tv-num">
+        <div class="${cap == null ? '' : pode <= 0 ? 'ruim' : 'bom'}"><span>Pode liberar</span><b>${cap == null ? '—' : pode <= 0 ? 'CHEIA' : `${num(pode)} vol.`}</b><small>${cap == null ? 'capacidade não informada' : `em processo ${num(d.na_expedicao)} de ${num(cap)} vol.`}</small></div>
+        <div><span>Coletado hoje</span><b>${num(d.coletado_hoje?.volumes || 0)} vol.</b><small>${num(d.coletado_hoje?.mapas?.length || 0)} mapa(s)</small></div>
+        <div class="${p.sobra ? 'ruim' : ''}"><span>Previsão</span><b>${!p.fila ? 'zerada' : !p.ritmo ? '—' : p.termina_em ? `~${esc(p.termina_em)}` : `${num(p.sobra)} vol.`}</b><small>${p.fila && p.ritmo && !p.termina_em ? 'ficam para amanhã · ' : ''}${p.ritmo ? `${num(p.ritmo, 1)} vol./h · fila ${num(p.fila)} vol.` : `fila ${num(p.fila || 0)} vol.`}</small></div>
+        <div class="${d.atrasados_total ? 'ruim' : 'bom'}"><span>Atrasados</span><b>${num(d.atrasados_total || 0)}</b><small>${d.agendados_hoje?.length ? `${num(d.agendados_hoje.length)} agendado(s) hoje sem começar` : 'além do limite das abas'}</small></div>
+      </div>
+      <div class="mx-tv-abas">${d.abas.map((a, i) => `<div class="${a.vermelhos ? 'ruim' : ''}"><span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b><small>${a.vermelhos ? `${num(a.vermelhos)} atrasado(s)` : a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small></div>`).join('')}</div>
+      <div class="mx-tv-lista"><h3>⏱ Mais parados</h3>${(d.atrasados || []).length ? `<table>${d.atrasados.slice(0, 10).map((x) => `<tr><td><b>${esc(x.pedido)}</b></td><td>${esc(x.cliente || '')}</td><td>${esc(x.aba_nome)}</td><td class="n">${tempo(x.horas)}</td></tr>`).join('')}</table>` : '<p class="mx-tv-ok">Nenhum pedido além do limite 👍</p>'}</div>`;
+  }
+  function abrirTv() { tvAberta = true; desenharTv(); document.body.classList.add('mx-tv-on'); document.documentElement.requestFullscreen?.().catch(() => {}); }
+  function fecharTv() { tvAberta = false; $('mxTv')?.remove(); document.body.classList.remove('mx-tv-on'); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }
+  document.addEventListener('keydown', (e) => { if (tvAberta && e.key === 'Escape') { e.stopPropagation(); fecharTv(); } }, true);
+  document.addEventListener('fullscreenchange', () => { if (tvAberta && !document.fullscreenElement) fecharTv(); });
 
   // Texto da lista para colar no e-mail ou WhatsApp (cobrar o comercial, o faturamento ou mandar a alguém).
   // Controle de volumetria: conta do cartão 3 (etiquetas impressas, em separação no WMS) até o pedido ter a nota E o mapa de
@@ -416,7 +529,8 @@
     const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
     const fechar = () => { f.remove(); document.removeEventListener('keydown', tecla, true); };
     document.addEventListener('keydown', tecla, true);
-    f.addEventListener('click', (e) => { if (e.target === f || e.target.closest('[data-fechar]')) fechar(); const a = e.target.closest('[data-mx-ped]'); if (a) { e.preventDefault(); fechar(); abrirFicha(a.dataset.mxPed).catch(erro); } });
+    f.addEventListener('click', (e) => { if (e.target === f || e.target.closest('[data-fechar]')) fechar(); const a = e.target.closest('[data-mx-ped]'); if (a) { e.preventDefault(); fechar(); abrirFicha(a.dataset.mxPed).catch(erro); }
+      const ab = e.target.closest('[data-mxa-ir-j]'); if (ab) { e.preventDefault(); fechar(); trocarAba(ab.dataset.mxaIrJ); } });
   }
   function detalheVolumetria(d) {
     const ps = (d.volumetria?.pedidos || []).slice().sort((a, b) => String(a.etapa).localeCompare(String(b.etapa)) || (b.volumes || 0) - (a.volumes || 0));
@@ -489,6 +603,19 @@
     $('mxaColDet')?.addEventListener('click', (e) => { e.preventDefault(); detalheColetado(d); });
     $('mxaCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade({ capacidade: d.capacidade, capacidade_do_dia: d.capacidade_do_dia, capacidade_motivo: d.capacidade_motivo, capacidade_padrao: d.capacidade_padrao, capacidade_amanha: d.capacidade_amanha }); });
     $('mxaConfig')?.addEventListener('click', () => editarMotivos());
+    $('mxaFechamento')?.addEventListener('click', () => fechamentoDia());
+    $('mxaTv')?.addEventListener('click', () => abrirTv());
+    $('mxaCobrarTodos')?.addEventListener('click', () => cobrarComercial());
+    cont.querySelectorAll('[data-mxa-al]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); verAlerta(a.dataset.mxaAl); }));
+    $('mxaAgrupar')?.addEventListener('change', (e) => { agrupar = e.target.value; ls('agrupar', agrupar); desenharAbas(); });
+    cont.querySelectorAll('[data-mxa-grupo]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.mxaGrupo; let livre = Math.max(0, d.pode_mandar ?? Infinity);
+      const chave = (l) => (agrupar === 'cidade' ? [l.cidade, l.uf].filter(Boolean).join('/') : l.transportadora) || '(sem ' + (agrupar === 'cidade' ? 'cidade' : 'transportadora') + ')';
+      d.linhas.filter((l) => !l.bloqueio && !l.emitido && chave(l) === k).forEach((l) => { const v = l.vol_prev || l.volumes || 0; if (v <= livre) { marcados.add(String(l.pedido)); livre -= v; } });
+      desenharAbas();
+    }));
+    // Pedir permissão de notificação do navegador (aviso "abriu espaço") na primeira vez que a Mesa abre.
+    try { if (window.Notification && Notification.permission === 'default' && !ls('notifPedida')) { ls('notifPedida', '1'); Notification.requestPermission().catch(() => {}); } } catch (e) { /* sem notificação */ }
     $('mxaAvisoX')?.addEventListener('click', (e) => { e.preventDefault(); aviso = null; desenharAbas(); });
     cont.querySelectorAll('[data-mxa-ir]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); trocarAba(a.dataset.mxaIr); }));
     // Exportar: Excel (esta aba ou todas) e PDF (esta aba), com os filtros da tela.
@@ -581,7 +708,7 @@
     const k = e.key;
     const trs = [...cont.querySelectorAll('.mxa-tab tr[data-ped]')];
     const i = trs.findIndex((tr) => tr.dataset.ped === focoPed);
-    if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); const n = trs[Math.min(trs.length - 1, i + 1)]; if (n) focar(n.dataset.ped); } else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); const n = trs[Math.max(0, i - 1)]; if (n) focar(n.dataset.ped); } else if (k === ' ' && focoPed) { e.preventDefault(); alternarMarca(focoPed); } else if (k === 'Enter' && focoPed) { e.preventDefault(); abrirFicha(focoPed).catch(erro); } else if ((k === 'o' || k === 'O') && focoPed && podeEditar()) { e.preventDefault(); trDe(focoPed)?.querySelector('.mxa-obsc.editavel')?.click(); } else if ((k === 'r' || k === 'R') && focoPed && abaAtual !== 'emitir') { e.preventDefault(); const l = linhaDe(focoPed); if (l) resolverLinhas([l]).catch(erro); } else if (/^[1-7]$/.test(k)) { e.preventDefault(); trocarAba(ABAS_IDS[Number(k) - 1]); } else if (k === '/') { e.preventDefault(); $('mxaBusca')?.focus(); } else if (k === 'Escape' && fichaLateralAberta()) { fecharFicha(); }
+    if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); const n = trs[Math.min(trs.length - 1, i + 1)]; if (n) focar(n.dataset.ped); } else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); const n = trs[Math.max(0, i - 1)]; if (n) focar(n.dataset.ped); } else if (k === ' ' && focoPed) { e.preventDefault(); alternarMarca(focoPed); } else if (k === 'Enter' && focoPed) { e.preventDefault(); abrirFicha(focoPed).catch(erro); } else if ((k === 'o' || k === 'O') && focoPed && podeEditar()) { e.preventDefault(); trDe(focoPed)?.querySelector('.mxa-obsc.editavel')?.click(); } else if ((k === 'r' || k === 'R') && focoPed && abaAtual !== 'emitir') { e.preventDefault(); const l = linhaDe(focoPed); if (l) resolverLinhas([l]).catch(erro); } else if (/^[1-7]$/.test(k)) { e.preventDefault(); const ab = ABAS_IDS[Number(k) - 1]; setTimeout(() => { if (Date.now() > leituraAte) trocarAba(ab); }, 90); } else if (k === '/') { e.preventDefault(); $('mxaBusca')?.focus(); } else if (k === 'Escape' && fichaLateralAberta()) { fecharFicha(); }
   });
   // Saiu da Mesa: fecha a ficha ao lado.
   new MutationObserver(() => { if (sec.classList.contains('oculto') && fichaLateralAberta()) fecharFicha(); }).observe(sec, { attributes: true, attributeFilter: ['class'] });
@@ -716,17 +843,24 @@
       m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-cfg-fechar]')) m.classList.add('oculto'); });
     }
     m.classList.remove('oculto');
-    $('mxaCfgCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Limites</h3><span style="cursor:pointer; font-size:18px;" data-cfg-fechar>✕</span></div>
+    $('mxaCfgCard').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">Limites e avisos</h3><span style="cursor:pointer; font-size:18px;" data-cfg-fechar>✕</span></div>
       <p style="font-size:12.5px; color:var(--texto-fraco); margin:6px 0 10px;">Em cada aba, o limite em horas para o pedido ficar vermelho (0 = não fica). As anotações ficam na observação do pedido (frases prontas na janela da observação).</p>
       ${d.abas.map((a) => `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; align-items:center;"><b style="font-size:13.5px;">${esc(a.nome)}</b>
           ${a.id === 'cancelados' ? '' : `<label style="font-size:12.5px;">vermelho depois de <input type="number" min="0" max="720" step="0.5" data-cfg-lim="${a.id}" value="${esc(d.limites[a.id])}" style="width:70px;"> h</label>`}</div>
           </div>`).join('')}
+      <h4 style="margin:16px 0 8px; font-size:13.5px;">Avisos e previsão</h4>
+      <div class="mxa-ajustes">
+        <label>Faturado sem mapa sai do controle de volumetria (e vira alerta) depois de <input type="number" min="0" max="60" data-cfg-aj="dias_sem_mapa" value="${esc(d.ajustes?.dias_sem_mapa ?? 5)}"> dias <small>(0 = conta até ter o mapa)</small></label>
+        <label>Fim do expediente da expedição, para a previsão do dia: <input type="number" min="1" max="24" step="0.5" data-cfg-aj="fim_expediente" value="${esc(d.ajustes?.fim_expediente ?? 18)}"> h</label>
+        <label>Avisar "abriu espaço" quando couberem pelo menos <input type="number" min="1" data-cfg-aj="aviso_liberar" value="${esc(d.ajustes?.aviso_liberar ?? 20)}"> vol.</label>
+      </div>
       <div style="display:flex; gap:8px; justify-content:flex-end;"><button class="btn btn-secundario" data-cfg-fechar style="width:auto;">Cancelar</button><button class="btn btn-primario" id="cfgSalvar" style="width:auto;">Salvar</button></div>`;
     $('cfgSalvar').addEventListener('click', async () => {
       const motivos = {}; const limites = {};
       Object.assign(motivos, d.motivos || {});
       m.querySelectorAll('[data-cfg-lim]').forEach((t) => { limites[t.dataset.cfgLim] = t.value || 0; });
-      try { await api('/abas/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivos, limites }) }); m.classList.add('oculto'); await carregar(); } catch (e) { erro(e); }
+      const ajustes = {}; m.querySelectorAll('[data-cfg-aj]').forEach((t) => { ajustes[t.dataset.cfgAj] = t.value; });
+      try { await api('/abas/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivos, limites, ajustes }) }); m.classList.add('oculto'); await carregar(); } catch (e) { erro(e); }
     });
   }
 
@@ -804,8 +938,36 @@
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('mx-tv'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('mx-tv')) document.body.classList.remove('mx-tv'); });
 
-  // Busca no topo: número do pedido + Enter abre a ficha.
-  $('mxBusca')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) abrirFicha(e.target.value.trim()).catch(erro); });
+  // Busca no topo: número do pedido + Enter abre a ficha; a chave da NF-e (44 dígitos) abre a Consulta de notas.
+  const abrirCodigo = (cod) => {
+    const t = String(cod || '').trim(); const dig = t.replace(/\D/g, '');
+    if (dig.length === 44) { const c = $('mxNotaBusca'); if (c) { c.value = dig; c.dispatchEvent(new Event('input')); c.focus(); } return; }
+    abrirFicha(dig && dig.length <= 12 ? dig.replace(/^0+(?=\d)/, '') : t).catch(erro);
+  };
+  $('mxBusca')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) abrirCodigo(e.target.value); });
+  // Leitor de código de barras: os leitores "digitam" muito rápido e mandam Enter. Com a Mesa aberta e fora de um campo,
+  // a leitura do número do pedido (ou da chave da nota) abre direto, sem clicar na busca.
+  let bip = ''; let bipUlt = 0; let leituraAte = 0;
+  document.addEventListener('keydown', (e) => {
+    if (sec.classList.contains('oculto') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = e.target; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+    const agora = Date.now();
+    if (agora - bipUlt > 60) bip = '';
+    // Segunda tecla em menos de 60 ms: é o leitor; as teclas não valem como atalho (aba, marcar, observação...).
+    else if (bip) { leituraAte = agora + 300; if (e.key !== 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); } }
+    bipUlt = agora;
+    if (e.key === 'Enter') { if (bip.length >= 4) { e.preventDefault(); e.stopImmediatePropagation(); const c = bip; bip = ''; abrirCodigo(c); } bip = ''; return; }
+    if (e.key.length === 1) bip += e.key;
+  }, true);
+  // Avisos do sino: abre a Mesa no ponto do aviso.
+  async function alvo(qual) {
+    if (modo !== 'abas') { modo = 'abas'; ls('modo', 'abas'); }
+    if (qual === 'emitir' || qual === 'atrasados' || qual === 'agendados' || qual === 'semmapa') {
+      if (qual === 'emitir' && abaAtual !== 'emitir') { abaAtual = 'emitir'; ls('aba', abaAtual); }
+      await carregar().catch(erro);
+      if (qual !== 'emitir') verAlerta(qual);
+    }
+  }
 
   // ---------- Ficha do pedido: linha do tempo, prioridade e tratativas ----------
   // Andamento da conferência (lido da OS do WMS): Box, etiquetas conferidas/pendentes, % e as etiquetas pendentes deste pedido.
@@ -982,5 +1144,5 @@
     });
     $('mxFicha').querySelectorAll('[data-mx-t]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.mxT, b.dataset.chave, async () => { await reabrir(); carregar().catch(() => {}); }).catch(erro)));
   }
-  window.nexoMesa = { abrirFicha };
+  window.nexoMesa = { abrirFicha, alvo };
 })();

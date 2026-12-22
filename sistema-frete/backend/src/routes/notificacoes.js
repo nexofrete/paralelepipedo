@@ -292,6 +292,25 @@ router.get('/', autenticar, async (req, res) => {
         if (p?.aviso_pendente.length) notificacoes.push({ tipo: 'aviso', icone: '📝', pagina: 'ferias', texto: `${p.aviso_pendente.length} aviso(s) de férias a entregar (30 dias antes do início)` });
       }
     } catch (e) { console.error('[notificações] férias:', e.message); }
+    // Mesa de operação (408): pedidos parados além do limite, agendados para hoje sem começar, faturados sem mapa e "pode liberar".
+    if (ehAdmin(req) || vePotudo(req) || req.usuario?.pode_editar_registros) {
+      try {
+        const m = await require('../mesaAbas').resumoAvisos(req);
+        if (m?.aviso_liberar) notificacoes.unshift({ tipo: 'aviso', icone: '📦', pagina: 'mesa-operacao', alvo: 'mesa:emitir',
+          texto: `Mesa de operação: a expedição tem espaço, cabem mais <b>${m.pode_mandar} vol.</b> (${m.livres} pedido(s) liberados esperando as etiquetas)` });
+        if (m?.agendados) notificacoes.unshift({ tipo: 'urgente', icone: '📅', pagina: 'mesa-operacao', alvo: 'mesa:agendados',
+          texto: `Mesa de operação: ${m.agendados} pedido(s) agendado(s) para hoje (ou já vencidos) que ainda não começaram` });
+        if (m?.atrasados) {
+          const NOMES = { sem_lib: 'sem e-mail do comercial', emitir: 'para emitir', sep_sem: 'sem separador', sep_com: 'em separação', nao_conferiu: 'em conferência', nao_faturou: 'aguardando nota', cancelados: 'cancelados ativos no WMS' };
+          const partes = Object.entries(m.atrasados_por_aba || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${NOMES[k] || k}`);
+          notificacoes.unshift({ tipo: 'alerta', icone: '⏱', pagina: 'mesa-operacao', alvo: 'mesa:atrasados',
+            texto: `Mesa de operação: ${m.atrasados} pedido(s) parado(s) além do limite (${partes.join(', ')})` });
+        }
+        if (m?.sem_mapa) notificacoes.push({ tipo: 'alerta', icone: '🗺️', pagina: 'mesa-operacao', alvo: 'mesa:semmapa',
+          texto: `Mesa de operação: ${m.sem_mapa} pedido(s) faturado(s) há mais de ${m.dias_sem_mapa} dias sem mapa de carregamento` });
+      } catch (e) { console.error('[notificações mesa]', e.message); }
+    }
+
     res.json(notificacoes);
   } catch (err) {
     console.error(err);

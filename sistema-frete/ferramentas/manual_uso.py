@@ -859,6 +859,36 @@ def parte_uso(g):
         '<b>Copiar lista para o faturamento</b> monta o texto com os pedidos, há quanto tempo e a observação, para o e-mail ou o WhatsApp do setor.',
         '<b>7 · Cancelados</b>: pedidos cancelados no WMS ou no ERP que já tinham as etiquetas emitidas ou estavam no WMS, para conferir '
         'as etiquetas e a separação.',
+        '<b>Previsão do dia</b> (cartão ao lado do Coletado hoje): mede o ritmo da separação de hoje (volumes com a separação terminada '
+        'hoje, divididos pelas horas desde a primeira separação do dia) e compara com a fila (volumes em separação mais os liberados pelo '
+        'comercial que ainda não tiveram as etiquetas emitidas, sem os bloqueados). Mostra "termina perto das 16:40" quando dá para zerar a fila '
+        'até o fim do expediente, ou "sobram cerca de N vol." para o dia seguinte. Sem nenhuma separação terminada hoje, ainda não há ritmo para prever.',
+        '<b>Alertas</b> (faixa logo acima das abas, cada um abre a lista; clique no pedido abre a ficha e no nome da aba vai até ela): '
+        '<b>parados além do limite</b> (de todas as abas, o mais parado primeiro, pelo limite de cada aba em Limites); <b>agendados para hoje '
+        'sem começar</b> (pedidos das abas 1 e 2, sem as etiquetas emitidas, com a data do agendamento escrita na observação, por exemplo '
+        '"AGENDADO 23/12" ou "agendado hoje", que é hoje ou já passou; na linha, o selo com a data fica vermelho); e <b>faturados sem mapa</b> '
+        '(com nota e sem mapa de carregamento há mais dias que o configurado: eles saem da conta do Controle de volumetria, para não prendê-la, '
+        'e ficam nessa lista para conferir se foram coletados, se o mapa não foi importado ou se a nota foi cancelada). Os mesmos avisos '
+        'aparecem no <b>sino</b> (para administradores e quem edita registros), junto com o aviso <b>"a expedição tem espaço"</b> quando '
+        'cabem pelo menos o número de volumes configurado e há pedidos liberados esperando as etiquetas; clicar no aviso abre a Mesa no ponto '
+        'certo. Com a Mesa aberta, quando abre espaço, aparece também o aviso no alto da tela e, se a janela estiver em segundo plano, '
+        'uma notificação do navegador (ele pede a permissão na primeira vez).',
+        '<b>Agrupar por</b> (aba 2): Transportadora ou Cidade junta os pedidos do mesmo carregamento, com o total de pedidos e volumes de '
+        'cada grupo (o maior primeiro) e o botão <b>Marcar o que cabe do grupo</b>, que marca os pedidos do grupo, na ordem, até a '
+        'capacidade livre. Na coluna Volumes, sem as etiquetas do WMS aparece a previsão da planilha do ERP com "~" na frente.',
+        '<b>Cobrar o comercial (imagem e texto)</b> (aba 1): monta uma imagem com o número de pedidos, os volumes e a lista (pedido, '
+        'cliente, vendedor, há quanto tempo e a observação) e o texto, para mandar ao comercial (Copiar imagem, Baixar PNG, Compartilhar, '
+        'Copiar texto). Com pedidos marcados, vão só os marcados.',
+        '<b>Fechamento do dia</b> (no alto): a imagem do dia para o grupo, com as etiquetas emitidas, os separados, os conferidos, os '
+        'faturados e os coletados (volumes por mapa) e o que fica para amanhã (em processo e liberados esperando as etiquetas), mais o texto.',
+        '<b>Modo TV</b> (no alto): tela cheia com letras grandes para um monitor na expedição: pode liberar, coletado hoje, previsão, '
+        'atrasados, as 7 abas e os 10 mais parados. Atualiza sozinha junto com a Mesa; Esc ou Sair fecham.',
+        '<b>Leitor de código de barras</b>: com a Mesa aberta e o cursor fora de um campo, ler o número do pedido abre a ficha direto, e ler a '
+        'chave da NF-e (44 dígitos) faz a consulta da nota. O leitor também funciona no campo Abrir pedido pelo número. As teclas do leitor não '
+        'trocam de aba nem disparam os atalhos.',
+        '<b>Limites e avisos</b> (quem edita registros), além do limite de cada aba: depois de quantos dias o faturado sem mapa sai do '
+        'Controle de volumetria (padrão 5; 0 = conta até ter o mapa), o fim do expediente para a previsão (padrão 18 h) e a partir de quantos '
+        'volumes livres a Mesa avisa que abriu espaço (padrão 20).',
         'O cliente aparece pelo nome completo (NM_CLIENTE da Timeline); quando o nome curto (NM_CURTO) é diferente — às vezes ele é o '
         'grupo ou a rede do cliente —, ele aparece embaixo, menor.',
         'Em todas as abas, a coluna <b>Observação</b> (a mesma da tela Pedidos e da ficha) é editável ali mesmo por quem edita registros: '

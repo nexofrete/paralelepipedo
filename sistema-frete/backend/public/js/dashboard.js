@@ -7134,6 +7134,7 @@ function irParaAlvoNotificacao(alvo) {
     void el.offsetWidth; // reinicia a animação
     el.classList.add('destaque-notificacao');
   };
+  if (String(alvo).startsWith('mesa:')) { window.nexoMesa?.alvo?.(alvo.slice(5)); return; }
   switch (alvo) {
     case 'contestacoes': if (window.abrirContestacoes) window.abrirContestacoes({ vencidas: true }); break;
     case 'backup': destacar(document.getElementById('btnBackupAgora')?.closest('.painel')); break;

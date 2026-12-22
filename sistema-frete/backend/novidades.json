@@ -5,6 +5,12 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação: Previsão do dia (no ritmo da separação de hoje, a que horas a fila zera ou quantos volumes ficam para amanhã).",
+        "Mesa de operação: alertas de pedidos parados além do limite, agendados para hoje sem começar (data lida da observação) e faturados sem mapa há vários dias (que saem do controle de volumetria), na tela e no sino.",
+        "Mesa de operação: aviso de que abriu espaço na expedição (no sino, na tela e no navegador).",
+        "Mesa de operação: Agrupar por transportadora ou cidade na aba 2, com Marcar o que cabe do grupo.",
+        "Mesa de operação: imagem para cobrar o comercial (aba 1) e imagem do Fechamento do dia para o grupo.",
+        "Mesa de operação: Modo TV para um monitor na expedição e leitura por leitor de código de barras (abre a ficha do pedido ou a consulta da nota).",
         "Correção: na Mesa de operação em abas, a engrenagem da capacidade (Controle de volumetria) abria uma janela em branco; agora abre a Capacidade da expedição (padrão, só hoje e só amanhã).",
         "Ficha da nota fiscal com visual novo, organizada em blocos, e com o protocolo de autorização da SEFAZ (número, data e hora e o retorno), com botões para copiar a chave e o protocolo.",
         "Mesa de operação: campo Consultar nota no alto da tela. Digite a NF, a chave, o CT-e, o pedido, o cliente ou a transportadora e veja as notas na hora, com a entrega; o clique abre a nota sem sair da Mesa.",

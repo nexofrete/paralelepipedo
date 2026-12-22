@@ -144,11 +144,75 @@
     ta.remove(); return ok;
   }
 
+  // Quadro (cobrar o comercial, fechamento do dia): q = { titulo, subtitulo, numeros: [{ rotulo, valor, sub, cor }],
+  // secoes: [{ titulo, linhas: [{ esq, sub, dir, cor }], mais }], rodape }. Cores: 'verde', 'ambar', 'vermelho', 'azul'.
+  async function desenharQuadro(q) {
+    const emp = await dadosEmpresa();
+    const logo = await carregarImg(emp.logo);
+    const W = 1080; const P = 64; const ESC = 2;
+    const desenhar = (c, H) => {
+      const f = (tam, peso = 400) => `${peso} ${tam}px ${FONTE}`;
+      const txt = (t, x, y, { tam = 22, peso = 400, cor = COR.texto, alinhar = 'left', max } = {}) => {
+        c.font = f(tam, peso); c.fillStyle = cor; c.textAlign = alinhar; c.textBaseline = 'alphabetic';
+        let s2 = String(t ?? '');
+        if (max) { while (s2.length > 1 && c.measureText(s2).width > max) s2 = s2.slice(0, -1); if (s2 !== String(t ?? '')) s2 = `${s2.trimEnd()}…`; }
+        c.fillText(s2, x, y); return c.measureText(s2).width;
+      };
+      const ret = (x, y, w, h, r, cor, borda) => { c.beginPath(); c.roundRect(x, y, w, h, r); if (cor) { c.fillStyle = cor; c.fill(); } if (borda) { c.strokeStyle = borda; c.lineWidth = 1.5; c.stroke(); } };
+      const corDe = (k) => ({ verde: COR.verde, ambar: COR.ambar, vermelho: COR.vermelho, azul: COR.azul })[k] || COR.texto;
+      c.fillStyle = COR.fundo; c.fillRect(0, 0, W, H); c.fillStyle = COR.azul; c.fillRect(0, 0, W, 10);
+      let y = 64; let xNome = P;
+      if (logo) { const h = 56; const w = Math.min(180, (logo.width / logo.height) * h); c.drawImage(logo, P, y - 6, w, h); xNome = P + w + 20; }
+      const agora = new Date();
+      txt(emp.nome_fantasia || emp.razao_social || '', xNome, y + 30, { tam: 24, peso: 700, max: W - xNome - 260 });
+      txt(agora.toLocaleDateString('pt-BR'), W - P, y + 14, { tam: 22, cor: COR.fraco, alinhar: 'right' });
+      txt(agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), W - P, y + 48, { tam: 32, peso: 700, alinhar: 'right' });
+      y += 110;
+      txt(q.titulo, P, y, { tam: 40, peso: 800, max: W - 2 * P }); y += 40;
+      if (q.subtitulo) { txt(q.subtitulo, P, y, { tam: 22, cor: COR.fraco, max: W - 2 * P }); y += 20; }
+      y += 26;
+      const ns = q.numeros || [];
+      if (ns.length) {
+        const por = Math.min(3, ns.length); const gap = 18; const w = (W - 2 * P - gap * (por - 1)) / por; const h = 130;
+        ns.forEach((n, i) => {
+          const col = i % por; const lin = Math.floor(i / por); const x = P + col * (w + gap); const yy = y + lin * (h + gap);
+          ret(x, yy, w, h, 16, COR.caixa, COR.borda);
+          txt(String(n.rotulo).toUpperCase(), x + 20, yy + 36, { tam: 17, peso: 700, cor: COR.fraco, max: w - 40 });
+          txt(n.valor, x + 20, yy + 86, { tam: 40, peso: 800, cor: corDe(n.cor), max: w - 40 });
+          if (n.sub) txt(n.sub, x + 20, yy + 115, { tam: 18, cor: COR.fraco, max: w - 40 });
+        });
+        y += Math.ceil(ns.length / por) * (h + gap) + 14;
+      }
+      for (const sec of q.secoes || []) {
+        if (!sec.linhas?.length) continue;
+        txt(sec.titulo, P, y + 8, { tam: 26, peso: 800 }); y += 26;
+        sec.linhas.forEach((l, i) => {
+          const h = l.sub ? 70 : 50;
+          if (i % 2 === 0) ret(P - 12, y, W - 2 * P + 24, h, 10, COR.caixa);
+          const larguraDir = l.dir ? txt(l.dir, W - P, y + 33, { tam: 22, peso: 700, cor: corDe(l.cor), alinhar: 'right' }) : 0;
+          txt(l.esq, P, y + 33, { tam: 22, peso: 600, max: W - 2 * P - larguraDir - 24 });
+          if (l.sub) txt(l.sub, P, y + 59, { tam: 18, cor: COR.fraco, max: W - 2 * P });
+          y += h;
+        });
+        if (sec.mais) { txt(sec.mais, P, y + 30, { tam: 19, cor: COR.fraco }); y += 36; }
+        y += 26;
+      }
+      if (q.rodape) { txt(q.rodape, P, y + 10, { tam: 18, cor: COR.fraco, max: W - 2 * P }); y += 20; }
+      return y + 50;
+    };
+    const medir = document.createElement('canvas'); medir.width = W; medir.height = 10;
+    const H = Math.ceil(desenhar(medir.getContext('2d'), 10));
+    const cv = document.createElement('canvas'); cv.width = W * ESC; cv.height = H * ESC;
+    const c = cv.getContext('2d'); c.scale(ESC, ESC); desenhar(c, H);
+    return cv;
+  }
+
   // Abre a janela com a imagem do pedido, o texto (editável) e os botões.
-  async function abrirImagemPedido(d, texto) {
-    const cv = await desenharPedido(d);
+  async function abrirImagemPedido(d, texto) { return abrirJanela(await desenharPedido(d), `pedido-${String(d.pedido).replace(/[^\w-]/g, '')}.png`, `📷 Imagem do pedido ${escH(d.pedido)}`, texto, `Pedido ${d.pedido}`); }
+  async function abrirImagemQuadro(q, texto) { return abrirJanela(await desenharQuadro(q), `${q.arquivo || 'mesa'}.png`, `📷 ${escH(q.titulo)}`, texto, q.titulo); }
+  async function abrirJanela(cv, nome, tituloHtml, texto, tituloShare) {
+    const d = { pedido: tituloShare };
     const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
-    const nome = `pedido-${String(d.pedido).replace(/[^\w-]/g, '')}.png`;
     const url = URL.createObjectURL(blob);
     const arquivo = new File([blob], nome, { type: 'image/png' });
     const podeCopiar = !!(window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem);
@@ -157,9 +221,9 @@
     const fundo = document.createElement('div');
     fundo.className = 'modal-overlay pi-fundo';
     fundo.innerHTML = `<div class="painel modal-card vg-fat-img-card">
-      <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">📷 Imagem do pedido ${escH(d.pedido)}</h3><span style="cursor:pointer; font-size:18px;" data-fechar title="Fechar (Esc)">✕</span></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">${tituloHtml}</h3><span style="cursor:pointer; font-size:18px;" data-fechar title="Fechar (Esc)">✕</span></div>
       <p class="vg-fat-img-dica">${podeCopiar ? '<b>Copiar</b> e colar (Ctrl+V) na conversa do WhatsApp Web ou do WhatsApp do computador' : '<b>Baixar</b> e anexar na conversa do WhatsApp (clipe » Fotos e vídeos)'}${podeCompartilhar ? ', ou <b>Compartilhar</b> e escolher o WhatsApp' : ''}.</p>
-      <div class="vg-fat-img-prev"><img src="${url}" alt="Pedido ${escH(d.pedido)}" /></div>
+      <div class="vg-fat-img-prev"><img src="${url}" alt="${escH(tituloShare)}" /></div>
       <details class="vg-fat-msg"><summary>📝 Texto da mensagem <small>(dá para ajustar antes de copiar)</small></summary>
         <textarea id="piMsg" class="cte-entrada" rows="14" spellcheck="false">${escH(texto)}</textarea></details>
       <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:12px;">
@@ -187,12 +251,12 @@
       }
       if (e.target.closest('[data-compartilhar]')) {
         const t = fundo.querySelector('#piMsg').value;
-        try { await navigator.share({ files: [arquivo], title: `Pedido ${d.pedido}`, text: t }); }
-        catch (err) { if (err?.name !== 'AbortError') { try { await navigator.share({ files: [arquivo], title: `Pedido ${d.pedido}` }); } catch { /* cancelou */ } } }
+        try { await navigator.share({ files: [arquivo], title: d.pedido, text: t }); }
+        catch (err) { if (err?.name !== 'AbortError') { try { await navigator.share({ files: [arquivo], title: d.pedido }); } catch { /* cancelou */ } } }
       }
     });
     return fundo;
   }
 
-  window.nexoImagemPedido = { abrir: abrirImagemPedido, desenhar: desenharPedido };
+  window.nexoImagemPedido = { abrir: abrirImagemPedido, desenhar: desenharPedido, quadro: abrirImagemQuadro, desenharQuadro };
 })();

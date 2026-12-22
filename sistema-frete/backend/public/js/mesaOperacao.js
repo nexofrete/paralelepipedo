@@ -350,8 +350,7 @@
     const segs = Math.max(0, Math.ceil((proxima - Date.now()) / 1000));
     cont.innerHTML = `
       <div class="mxa-topo">
-        <div class="mxa-pode ${cor}"><span>Pode mandar para a expedição</span><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>
-          <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''} · na expedição ${num(d.na_expedicao)} vol. (${num(d.na_expedicao_pedidos)} ped.)</small></div>
+        ${cartaoVolumetria(d, cor)}
         <span class="mxa-vivo" title="Atualizado às ${esc(d.agora.slice(11, 16))}. Atualiza sozinha a cada 60 segundos sem tirar você do lugar; pausa enquanto você edita uma observação."><i></i><span id="mxaVivoTxt">Ao vivo · atualiza em ${segs} s</span></span>
         ${temAviso ? `<span class="mxa-aviso">🔔 ${aviso.html} <a href="#" id="mxaAvisoX" title="Fechar o aviso">✕</a></span>` : ''}
         <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente, pedido, Mercus ou vendedor  ( / )" title="Busca pelo cliente, nº do pedido, nº do pedido do Mercus ou vendedor" value="${esc(buscaAbas)}">
@@ -387,6 +386,54 @@
   }
 
   // Texto da lista para colar no e-mail ou WhatsApp (cobrar o comercial, o faturamento ou mandar a alguém).
+  // Controle de volumetria: conta do cartão 3 (etiquetas impressas, em separação no WMS) até o pedido ter a nota E o mapa de
+  // carregamento. Pode liberar = capacidade − em processo. Ao lado, o que foi coletado no dia (as notas dos mapas do dia).
+  const CORES_VOL = { separacao: '#3b82f6', conferencia: '#8b5cf6', nota: '#f59e0b', mapa: '#14b8a6' };
+  function cartaoVolumetria(d, cor) {
+    const cap = d.capacidade; const pode = d.pode_mandar; const v = d.volumetria || { etapas: {} };
+    const total = d.na_expedicao || 0; const base = Math.max(cap || 0, total) || 1;
+    const barra = Object.entries(v.etapas).filter(([, x]) => x.volumes).map(([k, x]) => `<i style="width:${(x.volumes / base) * 100}%; background:${CORES_VOL[k]}" title="${esc(x.nome)}: ${num(x.volumes)} vol. (${num(x.pedidos)} ped.)"></i>`).join('');
+    const leg = Object.entries(v.etapas).filter(([, x]) => x.pedidos).map(([k, x]) => `<span><i style="background:${CORES_VOL[k]}"></i>${esc(x.nome)} <b>${num(x.volumes)}</b></span>`).join('');
+    const col = d.coletado_hoje;
+    return `<div class="mxa-pode mxa-vol ${cor}">
+        <span class="mxa-vol-tit">📦 Controle de volumetria</span>
+        <div class="mxa-vol-num"><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>${cap != null ? `<em>${pode <= 0 ? `passou ${num(-pode)} vol. da capacidade` : 'ainda pode liberar'}</em>` : ''}</div>
+        <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''}
+          · em processo <b>${num(total)} vol.</b> (${num(d.na_expedicao_pedidos)} ped.) <a href="#" id="mxaVolDet" title="Os pedidos que estão contando, por etapa">ver</a></small>
+        ${cap != null ? `<div class="mxa-vol-barra" title="Em processo ${num(total)} de ${num(cap)} vol.">${barra}</div>` : ''}
+        ${leg ? `<div class="mxa-vol-leg">${leg}</div>` : ''}
+      </div>
+      <div class="mxa-coletado" title="Soma dos volumes das notas de cada mapa de carregamento com a data de hoje">
+        <span>🚚 Coletado hoje</span><b>${num(col?.volumes || 0)} vol.</b>
+        <small>${col?.mapas?.length ? `${num(col.mapas.length)} mapa(s) · ${num(col.notas)} nota(s)${col.peso ? ` · ${num(col.peso)} kg` : ''} <a href="#" id="mxaColDet">ver</a>` : 'nenhum mapa com a data de hoje'}</small>
+      </div>`;
+  }
+  function janelaMesa(titulo, corpo) {
+    const f = document.createElement('div'); f.className = 'modal-overlay mxa-janela';
+    f.innerHTML = `<div class="painel modal-card" style="max-width:760px; width:100%; max-height:88vh; overflow:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">${titulo}</h3><span style="cursor:pointer; font-size:18px;" data-fechar title="Fechar (Esc)">✕</span></div>${corpo}</div>`;
+    document.body.appendChild(f);
+    const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    const fechar = () => { f.remove(); document.removeEventListener('keydown', tecla, true); };
+    document.addEventListener('keydown', tecla, true);
+    f.addEventListener('click', (e) => { if (e.target === f || e.target.closest('[data-fechar]')) fechar(); const a = e.target.closest('[data-mx-ped]'); if (a) { e.preventDefault(); fechar(); abrirFicha(a.dataset.mxPed).catch(erro); } });
+  }
+  function detalheVolumetria(d) {
+    const ps = (d.volumetria?.pedidos || []).slice().sort((a, b) => String(a.etapa).localeCompare(String(b.etapa)) || (b.volumes || 0) - (a.volumes || 0));
+    janelaMesa(`📦 Em processo: ${num(d.na_expedicao)} vol. (${num(ps.length)} ped.)`, `
+      <p style="font-size:13px; color:var(--texto-fraco); margin:6px 0 10px;">Conta desde o cartão 3 (etiquetas impressas, em separação no WMS) até o pedido ter a nota fiscal <b>e</b> o mapa de carregamento.</p>
+      ${ps.length ? `<table class="tabela" style="width:100%; font-size:13px;"><thead><tr><th>Pedido</th><th>Cliente</th><th>Etapa</th><th class="n">Volumes</th><th>NF</th><th>Mapa</th></tr></thead><tbody>
+      ${ps.map((p) => `<tr><td><a href="#" data-mx-ped="${esc(p.pedido)}">${esc(p.pedido)}</a></td><td>${esc(p.cliente || '—')}</td><td>${esc(p.etapa)}</td><td class="n">${p.volumes ? num(p.volumes) : '—'}</td><td>${esc(p.nf || '—')}</td><td>${esc(p.mapa || '—')}</td></tr>`).join('')}
+      </tbody></table>` : '<p>Nenhum pedido em processo.</p>'}`);
+  }
+  function detalheColetado(d) {
+    const c = d.coletado_hoje || { mapas: [] };
+    janelaMesa(`🚚 Coletado hoje: ${num(c.volumes)} vol.`, `
+      <p style="font-size:13px; color:var(--texto-fraco); margin:6px 0 10px;">As notas de cada mapa de carregamento com a data de hoje (a data de referência do mapa), somando os volumes das notas.</p>
+      <table class="tabela" style="width:100%; font-size:13px;"><thead><tr><th>Mapa</th><th>Descrição</th><th>Transportadora</th><th class="n">Notas</th><th class="n">Volumes</th><th class="n">Peso (kg)</th></tr></thead><tbody>
+      ${c.mapas.map((m) => `<tr><td><b>${esc(m.mapa)}</b></td><td>${esc(m.descricao || '—')}</td><td>${esc(m.transportadora || '—')}</td><td class="n">${num(m.notas)}</td><td class="n"><b>${num(m.volumes)}</b></td><td class="n">${num(m.peso, 1)}</td></tr>`).join('')}
+      <tr><td colspan="3"><b>Total</b></td><td class="n"><b>${num(c.notas)}</b></td><td class="n"><b>${num(c.volumes)}</b></td><td class="n"><b>${num(c.peso, 1)}</b></td></tr></tbody></table>`);
+  }
   function textoLista(ls) {
     const d = dadosAbas;
     const cab = abaAtual === 'sem_lib' ? `Pedidos integrados no WMS sem o e-mail de liberação do comercial (${dh(d.agora)}):`
@@ -438,6 +485,8 @@
     $('mxaAtualizar').addEventListener('click', () => carregar().catch(erro));
     $('mxaReint').addEventListener('change', (e) => { soReint = e.target.checked; carregar().catch(erro); });
     $('mxaFluxo').addEventListener('click', () => { fecharFicha(); modo = 'fluxo'; ls('modo', 'fluxo'); carregar().catch(erro); });
+    $('mxaVolDet')?.addEventListener('click', (e) => { e.preventDefault(); detalheVolumetria(d); });
+    $('mxaColDet')?.addEventListener('click', (e) => { e.preventDefault(); detalheColetado(d); });
     $('mxaCap')?.addEventListener('click', (e) => { e.preventDefault(); editarCapacidade({ capacidade: d.capacidade, capacidade_do_dia: d.capacidade_do_dia, capacidade_motivo: d.capacidade_motivo, capacidade_padrao: d.capacidade_padrao, capacidade_amanha: d.capacidade_amanha }); });
     $('mxaConfig')?.addEventListener('click', () => editarMotivos());
     $('mxaAvisoX')?.addEventListener('click', (e) => { e.preventDefault(); aviso = null; desenharAbas(); });
@@ -640,7 +689,7 @@
   function exportarPdf() {
     const d = { ...dadosAbas, linhas: doMarcados(ordenar(dadosAbas.linhas, lerOrdem(abaAtual))) }; const cols = COLS_EXP(abaAtual);
     const w = window.open('', '_blank'); if (!w) { mostrarAlerta('Libere as janelas (pop-ups) deste site para gerar o PDF.', { tipo: 'erro' }); return; }
-    const cap = d.capacidade == null ? '' : `Pode mandar para a expedição: ${num(Math.max(0, d.pode_mandar))} vol. (capacidade ${num(d.capacidade)}, na expedição ${num(d.na_expedicao)} vol.)`;
+    const cap = d.capacidade == null ? '' : `Controle de volumetria: pode liberar ${num(Math.max(0, d.pode_mandar))} vol. (capacidade ${num(d.capacidade)}, em processo ${num(d.na_expedicao)} vol.)${d.coletado_hoje ? ` · coletado hoje ${num(d.coletado_hoje.volumes)} vol. em ${num(d.coletado_hoje.mapas.length)} mapa(s)` : ''}`;
     w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mesa de operação — ${esc(nomeAba(abaAtual))}</title><style>
       @page { size: A4 landscape; margin: 10mm; } body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; margin: 0; }
       @media screen { body { padding: 18px; } } .acoes { margin-bottom: 10px; } @media print { .acoes { display: none; } }

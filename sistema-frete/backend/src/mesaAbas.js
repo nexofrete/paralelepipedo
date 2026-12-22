@@ -1,7 +1,7 @@
 // Mesa de operação (408), visão em abas: as tarefas da mesa, cada uma com uma lista e uma ação.
 //  1 Integrados sem e-mail do comercial — no WMS (ou liberados ainda fora dele) sem a liberação comercial: cobrar o comercial.
-//  2 Integrados liberados pelo comercial — prontos para emitir as etiquetas, na ordem certa, com "até aqui cabe" (capacidade − na
-//    expedição). [Emiti] registra quem emitiu e quando (mesa_emissoes); os volumes só contam na capacidade quando o pedido entra em
+//  2 Integrados liberados pelo comercial — prontos para emitir as etiquetas, na ordem certa, com "até aqui cabe" (capacidade − em
+//    processo no controle de volumetria: do cartão 3 até ter nota e mapa). [Emiti] registra quem emitiu e quando (mesa_emissoes); os volumes só contam na capacidade quando o pedido entra em
 //    separação no WMS. Observação de pagamento/bloqueio/segurar = bloqueado (fora do "cabe").
 //  3 Em separação sem separador — ninguém deu entrada na separação (apontamento) ainda.
 //  4 Em separação com separador — pelo tempo de separação.
@@ -19,6 +19,20 @@ const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTC
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 const liberado = (p) => (p.lib_comercial_qtd > 1 && p.lib_comercial_ultima > (p.lib_comercial || '') ? p.lib_comercial_ultima : p.lib_comercial) || p.liberado_em || null;
 const vol = (p) => Number(p.qtd_etiquetas) || 0;
+// Volumes do pedido na volumetria: as etiquetas do WMS; sem elas, os volumes da nota/planilha.
+const volVolumetria = (p) => Number(p.qtd_etiquetas) || Number(p.volumes) || 0;
+
+// Volumetria coletada no dia: as notas de cada mapa de carregamento com a data do mapa (DT_REFERENCIA_MAPA, que vira a data da
+// coleta) no dia, somando os volumes das notas; um item por mapa.
+async function coletadoNoDia(dia) {
+  const { rows } = await pool.query(`SELECT TRIM(f.numero_mapa) AS mapa, MAX(f.mapa_descricao) AS descricao,
+      MAX(COALESCE(f.mapa_transportadora, f.transportadora_cte, f.transportadora, f.transportadora_nfe)) AS transportadora,
+      COUNT(*)::int AS notas, COALESCE(SUM(f.qtd_volumes), 0)::int AS volumes, COALESCE(SUM(COALESCE(f.peso_bruto, f.peso_kg)), 0)::float AS peso
+    FROM fretes f WHERE f.frete_principal_id IS NULL AND NULLIF(TRIM(f.numero_mapa), '') IS NOT NULL AND f.nf_entrada IS NOT TRUE
+      AND f.nf_cancelada IS NOT TRUE AND COALESCE(f.mapa_data_referencia, f.data_coleta) = $1::date
+    GROUP BY TRIM(f.numero_mapa) ORDER BY TRIM(f.numero_mapa)`, [dia]).catch((e) => { console.error('[mesa coletado]', e.message); return { rows: [] }; });
+  return { dia, volumes: rows.reduce((t, x) => t + x.volumes, 0), notas: rows.reduce((t, x) => t + x.notas, 0), peso: Math.round(rows.reduce((t, x) => t + x.peso, 0) * 10) / 10, mapas: rows };
+}
 const finalizadoWms = (p) => /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
 
 // As abas: 1 integrados sem e-mail do comercial, 2 integrados liberados pelo comercial (emitir as etiquetas), 3 em separação sem
@@ -91,12 +105,31 @@ async function abas(req, q = {}) {
   const { rows: prio } = await pool.query('SELECT numero_pedido, motivo FROM mesa_prioridades WHERE numero_pedido = ANY($1::text[])', [nums]).catch(() => ({ rows: [] }));
   const prioridade = new Map(prio.map((x) => [x.numero_pedido, x]));
 
-  // Capacidade (os volumes contam quando o pedido entra em separação no WMS).
+  // Controle de volumetria: o pedido passa a contar quando chega ao cartão 3 (a mesa imprimiu as etiquetas e ele entrou em
+  // separação no WMS) e só sai quando tem o número da nota fiscal E o número do mapa de carregamento (ou é cancelado).
+  // Pode liberar = capacidade configurada − volumes em processo. Conta sempre a lista inteira (a busca não muda o número).
   const caps = await require('./mesaOperacao').capacidades(hoje);
   const capacidade = caps.hoje ?? caps.padrao;
-  const naExpedicao = todos.filter((p) => ['Em separação', 'Em conferência'].includes(p.situacao));
-  const emAndamento = naExpedicao.reduce((t, p) => t + vol(p), 0);
+  const etapaVol = (p) => {
+    if (p.situacao === 'Cancelado' || (p.nf && p.mapa)) return null;
+    if (p.situacao === 'Em separação') return 'separacao';
+    if (p.situacao === 'Em conferência' || (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p))) return 'conferencia';
+    if (p.situacao === 'Separado') return p.nf ? 'mapa' : 'nota';
+    // Já com a nota e sem o mapa (ainda na empresa): Faturado, Em embarque, Coleta pedida. Coletado/entregue já saiu.
+    if (['Faturado', 'Em embarque', 'Coleta pedida'].includes(p.situacao) && (p.tem_wms || p.sep_inicio || p.etiquetas_em)) return p.nf ? 'mapa' : 'nota';
+    return null;
+  };
+  const ETAPAS_VOL = { separacao: 'Em separação', conferencia: 'Em conferência', nota: 'Aguardando a nota', mapa: 'Com nota, sem mapa' };
+  const volumetria = { etapas: Object.fromEntries(Object.keys(ETAPAS_VOL).map((k) => [k, { nome: ETAPAS_VOL[k], volumes: 0, pedidos: 0 }])), pedidos: [] };
+  for (const p of r.pedidos) {
+    const e = etapaVol(p); if (!e) continue;
+    volumetria.etapas[e].volumes += volVolumetria(p); volumetria.etapas[e].pedidos += 1;
+    volumetria.pedidos.push({ pedido: p.pedido, cliente: p.cliente || p.nome_curto, etapa: ETAPAS_VOL[e], volumes: volVolumetria(p) || null, nf: p.nf || null, mapa: p.mapa || null });
+  }
+  const emAndamento = Object.values(volumetria.etapas).reduce((t, x) => t + x.volumes, 0);
+  const naExpedicao = volumetria.pedidos;
   const podeMandar = capacidade == null ? null : capacidade - emAndamento;
+  const coletadoHoje = await coletadoNoDia(hoje);
 
   const linha = (aba, p, desde, extra = {}) => {
     const h = horas(desde, agora); const lim = cfg.limites[aba];
@@ -156,6 +189,7 @@ async function abas(req, q = {}) {
   for (const [aba, ls] of Object.entries(listas)) ls.forEach((l) => { l.entrou_em = mov.entrou.get(`${aba}:${l.pedido}`) || null; });
 
   return {
+    volumetria, coletado_hoje: coletadoHoje,
     agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
     abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
       volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0),

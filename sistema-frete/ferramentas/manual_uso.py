@@ -814,8 +814,15 @@ def parte_uso(g):
     s.append(P('Menu <b>Finanças › Faturamento › Mesa de operação</b> (ou Ctrl+K 408). É a tela de quem cuida dos pedidos: emite as '
         'etiquetas no WMS no ritmo da expedição e descobre por que um pedido não separou, não conferiu ou não faturou. Usa os mesmos dados '
         'da tela Pedidos (Timeline do ERP, planilhas do WMS, liberação comercial e observações) e se atualiza sozinha a cada 60 segundos. '
-        'No alto ficam o <b>Pode mandar para a expedição</b> (capacidade de hoje menos os volumes na expedição; engrenagem para a '
-        'capacidade padrão, de hoje e de amanhã) e a busca por cliente ou número do pedido. Embaixo, <b>7 abas</b>, cada uma com o número '
+        'No alto ficam o <b>Controle de volumetria</b>, o <b>Coletado hoje</b> e a busca por cliente ou número do pedido. O Controle de '
+        'volumetria conta os volumes <b>em processo</b>: o pedido entra quando chega ao cartão 3 (a mesa imprimiu as etiquetas e ele entrou '
+        'em separação no WMS) e só sai quando tem o número da <b>nota fiscal</b> e o número do <b>mapa de carregamento</b> (ou é cancelado). '
+        'O número grande é quanto <b>ainda pode liberar</b>: a capacidade configurada (engrenagem: padrão, de hoje e de amanhã) menos os '
+        'volumes em processo; "Cheia" quando passa. A barra e a legenda separam os volumes por etapa (Em separação, Em conferência, '
+        'Aguardando a nota, Com nota e sem mapa) e o "ver" lista os pedidos que estão contando, com a etapa, a NF e o mapa (clique no '
+        'pedido abre a ficha). Os volumes são as etiquetas do WMS; sem elas, os volumes da nota. A busca não muda essa conta. O '
+        '<b>Coletado hoje</b> soma os volumes de todas as notas dos mapas de carregamento com a data de hoje (a data de referência do '
+        'mapa, que vira a data da coleta); o "ver" mostra cada mapa com a descrição, a transportadora, as notas, os volumes e o peso. Embaixo, <b>7 abas</b>, cada uma com o número '
         'de pedidos e quantos estão atrasados (vermelho):'))
     s += lista([
         '<b>1 · Integrados sem e-mail do comercial</b>: pedidos no WMS (ou liberados ainda fora dele) que não vieram em nenhum e-mail '

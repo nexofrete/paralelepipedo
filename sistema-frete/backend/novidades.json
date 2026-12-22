@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação: o Pode mandar para a expedição virou Controle de volumetria. Conta os volumes do cartão 3 (etiquetas impressas, em separação) até o pedido ter a nota fiscal e o mapa de carregamento, mostra quanto ainda pode liberar pela capacidade configurada, separa por etapa e lista os pedidos. Novo cartão Coletado hoje: soma os volumes das notas dos mapas de carregamento do dia, com o detalhe por mapa.",
         "Mesa de operação, aba Integrados liberados: o botão Emiti da linha deu lugar ao botão WMS, que atualiza só aquele pedido no WMS na hora. O Emiti continua no lote (Emiti os selecionados).",
         "Ficha do pedido na Mesa: cabeçalho reorganizado, com a situação em destaque ao lado do número, os selos da expedição e do Mercus lado a lado, o cliente em negrito e o destino, o vendedor, os volumes, o peso e o WMS em etiquetas.",
         "Ficha do pedido na Mesa: o botão WhatsApp agora gera a Imagem do pedido (número, expedição, Mercus, cliente, vendedor, situação, etapas e observação), para copiar e colar na conversa, baixar o PNG ou compartilhar, com o texto do resumo para ajustar e copiar. Não abre mais o WhatsApp.",

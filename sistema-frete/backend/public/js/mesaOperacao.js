@@ -267,7 +267,9 @@
     };
     const parado = (l) => `<span class="${l.vermelho ? 'mx-txt-ruim' : ''}" style="font-weight:600;">${tempo(l.horas)}</span>${idade(l)}`;
     const icones = (l) => `<button class="mxa-ico" data-mxa-copiar="${esc(l.pedido)}" title="Copiar o pedido (nº, cliente, tempo e observação) para mandar a alguém">📋</button><button class="mxa-ico${l.prioridade != null ? ' on' : ''}" data-mxa-prio="${esc(l.pedido)}" title="${l.prioridade != null ? `Prioritário${l.prioridade ? `: ${esc(l.prioridade)}` : ''} · clique para tirar` : 'Marcar como prioritário'}">⚡</button>`;
-    const resolver = (l) => `<span class="mxa-acoes-l">${icones(l)}<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar) · tecla R">✓ Resolvido</button></span>`;
+    // Atualizar só este pedido no WMS (a mesma busca, só de leitura, do "🔎 buscar" da tela Pedidos), em todas as abas (na aba emitir, no lugar do antigo "Emiti" da linha).
+    const wmsBtn = (l) => (podeEditar() ? `<button class="mxa-btn mxa-wms" data-mxa-wms="${esc(l.pedido)}" title="Busca este pedido no WMS agora e atualiza a linha (situação, expedição, etiquetas)">🔄 WMS</button>` : '');
+    const resolver = (l) => `<span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}<button class="mxa-btn" data-mxa-resolver="${esc(l.chave)}" title="Some da lista (volta amanhã se continuar) · tecla R">✓ Resolvido</button></span>`;
     const vols = (l) => (l.volumes ? num(l.volumes) : '—');
     const vtd = (l) => (temValor ? `<td class="n">${l.valor ? num(l.valor) : '—'}</td>` : '');
     // Data da liberação do comercial e da impressão das etiquetas no WMS (com quem imprimiu); sem a do WMS, o "Emiti" da mesa.
@@ -277,8 +279,6 @@
     // Abre a linha: caixinha de marcar (todas as abas), foco do teclado, ficha aberta ao lado, NOVO e marcada.
     const abre = (l, cls = '') => `<tr data-ped="${esc(l.pedido)}" class="${[cls, novo(l) ? 'mxa-novo' : '', focoPed === String(l.pedido) ? 'mxa-foco' : '', fichaLateralAberta() && fichaAtual === String(l.pedido) ? 'mxa-aberta' : '', marcados.has(String(l.pedido)) ? 'mxa-marcada' : ''].filter(Boolean).join(' ')}">
       <td><input type="checkbox" data-mxa-marca="${esc(l.pedido)}" ${marcados.has(String(l.pedido)) ? 'checked' : ''} title="Marcar (Espaço)"></td>`;
-    // Atualizar só este pedido no WMS (a mesma busca, só de leitura, do "🔎 buscar" da tela Pedidos), no lugar do antigo "Emiti" da linha.
-    const wmsBtn = (l) => (podeEditar() ? `<button class="mxa-btn mxa-wms" data-mxa-wms="${esc(l.pedido)}" title="Busca este pedido no WMS agora e atualiza a linha (situação, expedição, etiquetas)">🔄 WMS</button>` : '');
     let corpo = '';
     if (abaAtual === 'emitir') {
       const livres = vis.filter((l) => !l.bloqueio && !l.emitido); const bloq = vis.filter((l) => l.bloqueio && !l.emitido); const emitidos = vis.filter((l) => l.emitido);
@@ -293,7 +293,7 @@
           <td><span class="mxa-bloq-tag">⚠ bloqueado</span>${obs(l)}</td><td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>`).join('') : '')
         + (emitidos.length ? `<tr class="mxa-sep"><td colspan="${ncol}">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `${abre(l, 'mxa-bloq')}
           <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
-          <td>${obs(l)}</td><td><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a></td></tr>`).join('') : '');
+          <td>${obs(l)}</td><td><span class="mxa-acoes-l"><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a>${wmsBtn(l)}</span></td></tr>`).join('') : '');
     } else if (abaAtual === 'sem_lib') {
       corpo = vis.map((l) => `${abre(l, l.vermelho ? 'mxa-verm' : '')}<td>${ped(l)}${l.agendado ? ' <span class="mxa-tag">agendado</span>' : ''}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td>${parado(l)}</td>
         <td>${esc(l.status_wms || '—')}</td><td>${obs(l)}</td><td>${resolver(l)}</td></tr>`).join('');
@@ -457,7 +457,7 @@
       if (!r.ok) throw new Error(j.erro || 'Não deu para consultar o WMS.');
       mostrarAlerta(j.msg || `Pedido ${pedido} atualizado.`, { tipo: j.achou ? 'sucesso' : 'aviso' });
       await carregar();
-      if (fichaLateralAberta() && String(fichaAtual) === String(pedido)) abrirFicha(pedido).catch(() => {});
+      if (!$('modalMesa')?.classList.contains('oculto') && String(fichaAtual) === String(pedido)) abrirFicha(pedido).catch(() => {});
     } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = antes; } }
   }
   const linhaDe = (pedido) => (dadosAbas?.linhas || []).find((l) => String(l.pedido) === String(pedido));
@@ -906,6 +906,7 @@
       <div class="mx-prio-linha">${prio ? `<span>⚡ Prioritário${prio.motivo ? `: ${esc(prio.motivo)}` : ''} <small>(${esc(prio.usuario_nome || '')} ${esc(dh(prio.em))})</small></span><button id="mxDesprio">Tirar a prioridade</button>`
         : '<button id="mxPrioBtn">⚡ Marcar como prioritário</button>'}
         ${p.id && p.nf ? `<button id="mxNota">Abrir a nota</button>` : ''}
+        ${podeEditar() ? `<button id="mxWmsFicha" data-mxa-wms="${esc(p.pedido)}" title="Busca este pedido no WMS agora e atualiza a ficha">🔄 Atualizar WMS</button>` : ''}
         <button id="mxCopiarResumo" title="Copia o resumo do pedido (situação, linha do tempo e observação) para colar onde quiser">📋 Copiar resumo</button>
         <button id="mxWhats" class="mx-whats" title="Imagem do pedido para colar (Ctrl+V) na conversa do WhatsApp, baixar ou compartilhar">💬 WhatsApp</button></div>
       <ol class="mx-linha">${passos.map(([nome, quando, extra, html], i) => `<li class="${quando ? 'feito' : i === proximo ? 'agora' : ''}"><b>${esc(nome)}</b><span>${quando ? esc(dh(quando)) : i === proximo ? 'próximo passo' : ''}</span>${extra ? `<small>${esc(extra)}</small>` : ''}${html || ''}</li>`).join('')}</ol>
@@ -965,6 +966,7 @@
         p.obs ? `\n📝 *Observação:* ${p.obs}${p.obs_em ? ` (${dh(p.obs_em)}${p.obs_por ? ` · ${p.obs_por}` : ''})` : ''}` : '',
       ].filter((x, i) => x !== '' || i === 4).join('\n').replace(/\n{3,}/g, '\n\n');
     const copiarResumo = async (btn) => { await copiarTexto(resumoPedido()); confirmar(btn, '✓ Copiado'); };
+    $('mxWmsFicha')?.addEventListener('click', (e) => atualizarWms(e.currentTarget).catch(erro));
     $('mxCopiarResumo')?.addEventListener('click', (e) => copiarResumo(e.currentTarget).catch(erro));
     // WhatsApp: abre a imagem do pedido (js/pedidoImagem.js) para copiar e colar na conversa, baixar ou compartilhar; não abre o WhatsApp.
     const dadosImagem = () => ({

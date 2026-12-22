@@ -832,7 +832,8 @@ def parte_uso(g):
         'amarelo claro e uma faixa amarela à esquerda), para ninguém deixar de olhar; ao anotar a observação, o destaque some.'
         ' A linha verde <b>até aqui cabe</b> mostra onde parar; <b>Marcar o que cabe</b> seleciona '
         'esses pedidos e <b>Emiti os selecionados</b> (marcar um pedido não tira a lista do lugar, ela continua onde você rolou) registra quem emitiu e quando; '
-        'na linha, no lugar do antigo Emiti, fica o botão <b>WMS</b> (para quem pode editar), que busca só aquele pedido no WMS na hora (a mesma '
+        'na linha, no lugar do antigo Emiti, fica o botão <b>WMS</b> (para quem pode editar; ele aparece também em todas as outras abas e, na '
+        'ficha do pedido, como <b>Atualizar WMS</b>), que busca só aquele pedido no WMS na hora (a mesma '
         'busca, só de leitura, do buscar da tela Pedidos) e atualiza a linha: situação, expedição e etiquetas; precisa da integração com o WMS ligada; os emitidos vão para o fim, em '
         '"Etiquetas já emitidas" (desfazer volta o pedido). Os volumes só contam na capacidade quando o pedido entra em separação no WMS. '
         'Pedidos com observação de pagamento, bloqueio ou "segurar" ficam em <b>Bloqueados</b> e não entram no lote.',

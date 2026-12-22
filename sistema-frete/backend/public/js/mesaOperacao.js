@@ -150,7 +150,7 @@
   }
 
   // Capacidade: a padrão e, nos dias diferentes (muito recebimento = menos separação), a de hoje e a de amanhã.
-  async function editarCapacidade(v = dados?.indicadores?.volumes) {
+  async function editarCapacidade(v = dados?.indicadores?.volumes || {}) {
     let m = $('modalMxCap');
     if (!m) {
       m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modalMxCap';
@@ -159,7 +159,7 @@
       m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-cap-fechar]')) m.classList.add('oculto'); });
     }
     m.classList.remove('oculto');
-    const hoje = dados.agora.slice(0, 10); const am = new Date(`${hoje}T12:00:00Z`); am.setUTCDate(am.getUTCDate() + 1); const amanha = am.toISOString().slice(0, 10);
+    const hoje = String(dados?.agora || dadosAbas?.agora || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })).slice(0, 10); const am = new Date(`${hoje}T12:00:00Z`); am.setUTCDate(am.getUTCDate() + 1); const amanha = am.toISOString().slice(0, 10);
     const campo = (id, rot, valor, motivo, ph) => `<div style="display:grid; grid-template-columns: 1fr 110px; gap:8px; align-items:end; margin-top:10px;">
         <label style="font-size:13px;">${rot}${motivo !== undefined ? `<input id="${id}Mot" placeholder="Motivo (ex.: muito recebimento)" value="${esc(motivo || '')}" style="display:block; width:100%; margin-top:3px;">` : ''}</label>
         <input id="${id}" type="number" min="0" placeholder="${ph}" value="${valor ?? ''}" style="width:100%;"></div>`;

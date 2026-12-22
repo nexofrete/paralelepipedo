@@ -280,8 +280,8 @@
 
   // Consulta rápida na Visão geral: digita NF, chave, CT-e, pedido, cliente ou transportadora e vê as notas
   // na hora (sem período), com a entrega; clique abre a nota; Enter (ou "ver todas") abre a Consulta de notas.
-  (() => {
-    const campo = $('vgBuscaNota'); const caixa = $('vgBuscaRes');
+  // A mesma consulta rápida fica também no alto da Mesa de operação (#mxNotaBusca).
+  const ligarBuscaNota = (campo, caixa) => {
     if (!campo || !caixa) return;
     let t; let seq = 0; let achadas = [];
     const fechar = () => caixa.classList.add('oculto');
@@ -326,8 +326,10 @@
       if (!montado) montar();
       detalhe(n.id, n);
     });
-    document.addEventListener('click', (e) => { if (!e.target.closest('.vg-busca')) fechar(); });
-  })();
+    document.addEventListener('click', (e) => { if (!campo.closest('.vg-busca')?.contains(e.target)) fechar(); });
+  };
+  ligarBuscaNota($('vgBuscaNota'), $('vgBuscaRes'));
+  ligarBuscaNota($('mxNotaBusca'), $('mxNotaRes'));
 
   function detalhe(id, nota) {
     const n = nota || (dados?.notas || []).find((x) => x.id === id);

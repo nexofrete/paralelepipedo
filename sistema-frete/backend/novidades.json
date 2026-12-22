@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação: campo Consultar nota no alto da tela. Digite a NF, a chave, o CT-e, o pedido, o cliente ou a transportadora e veja as notas na hora, com a entrega; o clique abre a nota sem sair da Mesa.",
         "Mesa de operação: o botão WMS (atualizar só aquele pedido no WMS) agora aparece em todas as abas, inclusive nos já emitidos, e na ficha do pedido (Atualizar WMS).",
         "Tema escuro mais legível: texto secundário mais claro, azul de links e números mais claro, botões azuis com texto branco mais nítido e as cores feitas para o fundo claro (observações, avisos, vermelho, roxo) com versões claras. Todas as telas e relatórios conferidos pelo contraste recomendado.",
         "Mesa de operação, aba Integrados liberados pelo comercial: os pedidos sem nada na observação ficam em destaque amarelo.",

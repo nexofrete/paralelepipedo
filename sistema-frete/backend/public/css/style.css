@@ -2804,3 +2804,7 @@ html.tema-claro .mxa-tab tr.mxa-sem-obs:hover td { background: #fef9c3; }
 html:not(.tema-claro) .mx-obs, html:not(.tema-claro) .mxa-obs, html:not(.tema-claro) .ant-obs a, html:not(.tema-claro) .ant-falta,
 html:not(.tema-claro) .mxa-bloq-tag { color: #fcd34d; }
 html:not(.tema-claro) .mxa-tab tr.mxa-nao-cabe td { opacity: .72; }
+
+/* Mesa de operação: abrir pedido e consultar nota lado a lado no alto. */
+.mx-topo-buscas { display: flex; flex-direction: row; flex: 1 1 760px; gap: 10px; flex-wrap: wrap; }
+.mx-topo-buscas .vg-busca { flex: 1 1 300px; width: auto; }

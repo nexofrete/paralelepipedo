@@ -2017,6 +2017,7 @@ const ROTULOS_ACAO = {
   redefinir_senha: 'Redefiniu senha (script)',
   atualizar_sistema: 'Atualizou o sistema',
   restaurar_backup: 'Restaurou um backup',
+  backup_enviado: 'Enviou um arquivo de backup',
   configurar_pasta_xml: 'Configurou a pasta monitorada de XML',
   importar_pasta_xml: 'Importou XML da pasta monitorada',
   importar_mapa_carregamento: 'Importou mapa de carregamento',
@@ -3251,10 +3252,30 @@ async function carregarBackups() {
 
 document.getElementById('btnAtualizarBackups').addEventListener('click', carregarBackups);
 
+// Restaurar de um arquivo escolhido no computador: envia o backup para a pasta de backups (aparece na lista como
+// backup_enviado_...) e segue o Restaurar de sempre (digitar RESTAURAR e, se tiver, a senha do backup).
+document.getElementById('btnRestaurarArquivo')?.addEventListener('click', () => document.getElementById('arquivoBackupRestaurar').click());
+document.getElementById('arquivoBackupRestaurar')?.addEventListener('change', async (e) => {
+  const arq = e.target.files[0]; e.target.value = '';
+  if (!arq) return;
+  if (!/\.(zip|nxbk|sql)$/i.test(arq.name)) { mostrarAlerta('Escolha um arquivo de backup do Nexofrete (.zip, .nxbk ou .sql).', { tipo: 'aviso' }); return; }
+  const botao = document.getElementById('btnRestaurarArquivo'); const antes = botao.textContent;
+  botao.disabled = true; botao.textContent = `⏳ Enviando ${formatoTamanho(arq.size)}…`;
+  try {
+    const r = await apiFetch(`/api/manutencao/backups/enviar?nome=${encodeURIComponent(arq.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: arq });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mostrarAlerta(d.erro || 'Não foi possível enviar o arquivo de backup.', { tipo: 'erro' }); return; }
+    await carregarBackups();
+    await restaurarBackup(d.nome, arq.name);
+  } catch (err) {
+    mostrarAlerta('Falha de conexão com o servidor ao enviar o arquivo.');
+  } finally { botao.disabled = false; botao.textContent = antes; }
+});
+
 // Volta o banco inteiro para um backup. Pede pra digitar RESTAURAR.
-async function restaurarBackup(nome) {
+async function restaurarBackup(nome, nomeOriginal) {
   const texto = await pedirTexto(
-    `O banco vai voltar a ficar EXATAMENTE como estava no backup "${nome}". Tudo o que foi feito depois dele se perde `
+    `O banco vai voltar a ficar EXATAMENTE como estava no backup "${nomeOriginal || nome}". Tudo o que foi feito depois dele se perde `
     + '(antes, o sistema faz um backup de segurança do jeito que está agora).\n\nPara confirmar, digite RESTAURAR:',
     { tipo: 'perigo', titulo: 'Restaurar este backup?', placeholder: 'RESTAURAR', textoOk: 'Restaurar o banco' });
   if (texto === null) return;

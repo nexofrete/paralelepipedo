@@ -4085,7 +4085,11 @@
         <div class="painel">
           <div class="painel-header">
             <h3>Backups salvos</h3>
-            <button class="btn btn-secundario" id="btnAtualizarBackups" style="width:auto; padding:6px 14px; font-size:12.5px;">Atualizar</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-secundario" id="btnRestaurarArquivo" style="width:auto; padding:6px 14px; font-size:12.5px;" title="Escolha no computador (outra pasta, pendrive, HD externo) um backup do Nexofrete (.zip, .nxbk ou .sql) para restaurar">📂 Restaurar de um arquivo…</button>
+              <button class="btn btn-secundario" id="btnAtualizarBackups" style="width:auto; padding:6px 14px; font-size:12.5px;">Atualizar</button>
+            </div>
+            <input type="file" id="arquivoBackupRestaurar" accept=".zip,.nxbk,.sql" class="oculto" />
           </div>
           <div style="overflow-x:auto;">
             <table id="tabelaBackups">

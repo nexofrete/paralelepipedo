@@ -406,6 +406,12 @@ def parte_admin(g):
     s += h2('Restaurar um backup')
     s.append(P('Na lista "Backups salvos", clique em <b>Restaurar</b> e digite RESTAURAR para confirmar. Antes de '
                'restaurar, o sistema faz um backup de segurança do banco do jeito que está, para dar para voltar atrás.'))
+    s.append(P('<b>Restaurar de um arquivo</b>: para usar um backup que não está na lista (guardado em outra pasta, num pendrive, '
+               'num HD externo ou baixado da nuvem), clique em <b>Restaurar de um arquivo...</b>, no alto da lista "Backups salvos", e '
+               'escolha o arquivo do backup no computador (.zip, .nxbk ou o .sql dos backups antigos). O sistema envia o arquivo, '
+               'confere se é mesmo um backup do Nexofrete e guarda uma cópia na lista, com o nome backup_enviado_ seguido da data e da hora. '
+               'Depois pede para digitar RESTAURAR e, se o backup tiver senha, a senha, como no Restaurar da lista. Se você desistir na '
+               'confirmação, nada muda no banco: o arquivo enviado só fica na lista, e dá para excluí-lo.'))
     s += aviso('importante', 'Restaurar substitui <b>todo</b> o banco pelo conteúdo do backup: tudo o que foi feito depois '
                              'dele se perde. Avise os usuários antes.')
     s += h2('Se aparecer "pg_dump não encontrado"')

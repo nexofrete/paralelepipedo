@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Manutenção, Backups: botão Restaurar de um arquivo, para escolher no computador (outra pasta, pendrive, HD externo) o backup que quer restaurar.",
         "Mesa de operação: Previsão do dia (no ritmo da separação de hoje, a que horas a fila zera ou quantos volumes ficam para amanhã).",
         "Mesa de operação: alertas de pedidos parados além do limite, agendados para hoje sem começar (data lida da observação) e faturados sem mapa há vários dias (que saem do controle de volumetria), na tela e no sino.",
         "Mesa de operação: aviso de que abriu espaço na expedição (no sino, na tela e no navegador).",

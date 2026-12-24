@@ -189,6 +189,41 @@ router.get('/backups', (req, res) => {
   }
 });
 
+// POST /api/manutencao/backups/enviar?nome=arquivo.zip — recebe um arquivo de backup escolhido no computador (pendrive, outra pasta)
+// e guarda na pasta de backups como backup_enviado_AAAAMMDD_HHMMSS.<ext>; depois ele é restaurado pelo Restaurar de sempre.
+// O corpo é o arquivo cru (application/octet-stream), gravado em partes (sem limite de memória). Confere o tipo pelo começo do arquivo.
+router.post('/backups/enviar', async (req, res) => {
+  const ext = (String(req.query.nome || '').toLowerCase().match(/\.(zip|nxbk|sql)$/) || [])[1];
+  if (!ext) return res.status(400).json({ erro: 'Escolha um arquivo de backup do Nexofrete (.zip, .nxbk ou .sql).' });
+  const p2 = (n) => String(n).padStart(2, '0'); const d = new Date();
+  const nome = `backup_enviado_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${ext}`;
+  const destino = path.join(backup.PASTA_BACKUPS, nome); const temp = path.join(backup.PASTA_BACKUPS, `.enviando_${Date.now()}`);
+  const LIMITE = 8 * 1024 * 1024 * 1024; let total = 0;
+  try {
+    fs.mkdirSync(backup.PASTA_BACKUPS, { recursive: true });
+    await new Promise((ok, falha) => {
+      const out = fs.createWriteStream(temp);
+      req.on('data', (c) => { total += c.length; if (total > LIMITE) { req.destroy(); out.destroy(); falha(Object.assign(new Error('Arquivo grande demais (máximo 8 GB).'), { status: 413 })); } });
+      req.on('error', falha); out.on('error', falha); out.on('finish', ok);
+      req.pipe(out);
+    });
+    if (!total) throw Object.assign(new Error('O arquivo está vazio.'), { status: 400 });
+    const cab = Buffer.alloc(16); const fd = fs.openSync(temp, 'r'); fs.readSync(fd, cab, 0, 16, 0); fs.closeSync(fd);
+    const ok = ext === 'zip' ? cab.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+      : ext === 'nxbk' ? cab.subarray(0, 5).toString() === 'NXBK1'
+        : !cab.includes(0);   // .sql: texto
+    if (!ok) throw Object.assign(new Error(`Esse arquivo não parece um backup do Nexofrete (.${ext}).`), { status: 400 });
+    fs.renameSync(temp, destino);
+    registrar({ usuarioId: req.usuario.id, usuarioNome: req.usuario.nome, acao: 'backup_enviado',
+      detalhes: `Enviou o arquivo de backup ${String(req.query.nome).slice(0, 120)} (${Math.round(total / 1048576)} MB), guardado como ${nome}` });
+    res.json({ nome, tamanho: total });
+  } catch (err) {
+    fs.rmSync(temp, { force: true });
+    if (!err.status) console.error(err);
+    if (!res.headersSent) res.status(err.status || 500).json({ erro: err.status ? err.message : 'Não foi possível receber o arquivo de backup.' });
+  }
+});
+
 // GET /api/manutencao/backups/:arquivo/download
 router.get('/backups/:arquivo/download', (req, res) => {
   const nome = path.basename(req.params.arquivo); // impede acessar outras pastas

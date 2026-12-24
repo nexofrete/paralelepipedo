@@ -149,8 +149,8 @@ O backup é um arquivo **.zip completo**, conferido depois de gravado, que leva:
 
 **Para restaurar num computador novo:**
 1. Instale o Nexofrete.
-2. Copie o .zip para `backend\dados\backups`.
-3. Em Manutenção → Backups salvos → **Restaurar**, digite RESTAURAR e a senha do backup.
+2. Em Manutenção → Backups salvos, clique em **📂 Restaurar de um arquivo…** e escolha o .zip (ou .nxbk / .sql); ou copie o arquivo para `backend\dados\backups` e use **Restaurar** na lista.
+3. Digite RESTAURAR e a senha do backup.
 4. Reinicie o servidor.
 
 Os backups antigos, que são só `.sql`, continuam restaurando normalmente.
@@ -179,6 +179,8 @@ Ligações: `contasPagar.completarCadastros()` liga o fornecedor (por id ou docu
 **Histórico de alterações** (`alteracoes`, gatilhos `registrar_alteracao()` em fretes, usuários, perfis, transportadoras, parceiros, clientes, tabelas de preço e faixas, faturas e contas a pagar): o `autenticar` guarda o usuário num `AsyncLocalStorage` (`src/contextoUsuario.js`); o `src/db.js`, nas gravações dessas tabelas, passa `app.usuario` ao PostgreSQL (e limpa ao devolver a conexão), e o gatilho anota campo, antes, depois, quem e quando — sem usuário (rotinas automáticas), nada é anotado. Senhas viram `***`. Tela: `public/js/alteracoes.js`; rota `GET /api/alteracoes`; também no histórico do frete.
 
 **LGPD** (`src/lgpd.js`, Manutenção » LGPD): consulta por titular (CPF/CNPJ, e-mail ou nome) em `FONTES`, exportação (JSON/Excel, registrada), anonimização por CPF só nos cadastros não obrigatórios (sem o usuário no contexto, para o histórico não guardar o que sai, e apagando o histórico daqueles registros), prazo de guarda (`configuracao_seguranca.lgpd_retencao_dias`: apaga `alteracoes` e os logs arquivados), aviso de privacidade (`GET /api/privacidade`, login e portal).
+
+**Restaurar de um arquivo** (`POST /api/manutencao/backups/enviar?nome=`, só administrador): o arquivo vai cru (`application/octet-stream`), gravado em partes (até 8 GB) num temporário, conferido pelo começo (`PK` no .zip, `NXBK1` no .nxbk, texto no .sql) e guardado como `backup_enviado_AAAAMMDD_HHMMSS.<ext>`; a tela segue para o `restaurarBackup()` de sempre (RESTAURAR e senha). Fica na auditoria como `backup_enviado`.
 
 **Backup inteiro com senha** (`configuracao_backup.criptografar_tudo`): o .zip vira `.nxbk` (scrypt + AES-256-GCM, gravado em partes: `NXBK1` + sal + iv + dados + etiqueta). Restaurar pede a senha e abre num .zip temporário antes de mexer no banco. O backup também passou a levar `dados/comprovantes-coleta`.
 

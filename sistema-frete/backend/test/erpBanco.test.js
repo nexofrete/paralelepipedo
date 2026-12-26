@@ -25,3 +25,26 @@ test('ligação com o banco do ERP: as linhas viram a planilha (datas no relógi
   const { dataHora } = require('../src/pedidosWms');
   assert.strictEqual(dataHora(l.DT_PEDIDO_LIBERADO), '2026-12-14 10:35:23');
 });
+
+test('ligação com o banco do ERP: trava de só leitura (só SELECT, transação sempre desfeita)', async () => {
+  const { consultarSomenteLeitura } = require('../src/erpBanco');
+  const log = [];
+  const fake = {
+    ConnectionPool: class { async connect() { log.push('connect'); } async close() { log.push('close'); } },
+    Transaction: class { async begin() { log.push('begin'); } async commit() { log.push('COMMIT'); } async rollback() { log.push('rollback'); } },
+    Request: class { async query(q) { log.push(q); if (/ERRO/.test(q)) throw new Error('falhou'); return { recordset: [{ a: 1 }] }; } },
+  };
+  const r = await consultarSomenteLeitura(fake, {}, ['SELECT TOP 3 * FROM [dbo].[vw_X]', 'SELECT * FROM [dbo].[PEDIDO_ANTECIPACAO]']);
+  assert.deepStrictEqual(r, [[{ a: 1 }], [{ a: 1 }]]);
+  assert.deepStrictEqual(log, ['connect', 'begin', 'SELECT TOP 3 * FROM [dbo].[vw_X]', 'SELECT * FROM [dbo].[PEDIDO_ANTECIPACAO]', 'rollback', 'close']);
+  // Erro no meio: desfaz do mesmo jeito; nunca grava (COMMIT).
+  log.length = 0;
+  await assert.rejects(consultarSomenteLeitura(fake, {}, ['SELECT * FROM [dbo].[ERRO]']));
+  assert.deepStrictEqual(log, ['connect', 'begin', 'SELECT * FROM [dbo].[ERRO]', 'rollback', 'close']);
+  // Qualquer coisa que não seja o SELECT simples é recusada antes de conectar.
+  for (const q of ['DELETE FROM [dbo].[X]', 'SELECT * FROM [dbo].[X]; DELETE FROM [dbo].[X]', 'UPDATE [dbo].[X] SET a = 1', 'SELECT * FROM [dbo].[X] --']) {
+    log.length = 0;
+    await assert.rejects(consultarSomenteLeitura(fake, {}, [q]), /só faz leitura/);
+    assert.deepStrictEqual(log, []);
+  }
+});

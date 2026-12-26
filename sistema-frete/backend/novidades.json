@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Ligação com o banco do Alterdata: trava de só leitura. Mesmo com a senha master (sa), cada leitura roda numa transação sempre desfeita e só a leitura das visões é aceita; nada é gravado nem apagado no ERP, nem quando você apaga dados no Nexofrete.",
         "Menu: a Consulta de notas passou para Finanças › Faturamento (ao lado da Mesa de operação, Pedidos e Pré-notas fiscais).",
         "Manutenção, Backups: botão Restaurar de um arquivo, para escolher no computador (outra pasta, pendrive, HD externo) o backup que quer restaurar.",
         "Mesa de operação: Previsão do dia (no ritmo da separação de hoje, a que horas a fila zera ou quantos volumes ficam para amanhã).",

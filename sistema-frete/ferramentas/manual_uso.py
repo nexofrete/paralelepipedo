@@ -640,7 +640,11 @@ def parte_uso(g):
         'escolher várias; cada uma vira uma visão). <b>Testar</b> lê só as 3 primeiras linhas de cada visão e mostra as colunas e no que ela vira, '
         'sem gravar nada. Opcional: <b>Ler sozinho</b> a cada X minutos, no horário escolhido. <b>Só leitura</b>: o Nexofrete só faz SELECT nas '
         'visões cadastradas (o nome aceita só letras, números e _). A senha fica guardada criptografada. Use um <b>usuário do SQL Server só de '
-        'leitura</b>, criado para o Nexofrete e liberado nessas visões; com o usuário SA (administrador do SQL Server) a tela avisa em vermelho. '
+        'leitura</b>, criado para o Nexofrete e liberado nessas visões, quando der. <b>Trava de só leitura:</b> mesmo com o usuário SA '
+        '(administrador do SQL Server, a senha master), cada leitura roda dentro de uma transação que é sempre desfeita no fim, e qualquer '
+        'comando que não seja a leitura simples de uma visão é recusado antes de conectar. Nada é gravado nem apagado no banco do Alterdata. '
+        'E apagar dados no Nexofrete (um pedido, uma nota, ou até Zerar o banco) não apaga nada no Alterdata: o Nexofrete nunca manda '
+        'nada para o banco do ERP, só lê. '
         'O servidor do Nexofrete precisa enxergar o servidor do banco na rede.',
         '<b>Pasta das planilhas</b> (<b>⋯ Mais › Pasta das planilhas</b>): em vez de escolher os arquivos toda vez, salve a Timeline de '
         'pedidos e os dois relatórios do WMS numa pasta e o Nexofrete carrega sozinho cada planilha <b>nova ou salva por cima</b> '

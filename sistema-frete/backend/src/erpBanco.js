@@ -2,7 +2,8 @@
 // Excel lia pelas conexões (.odc), como vw_IMPO_TIMELINE_PEDIDO e PEDIDO_ANTECIPACAO, monta a mesma tabela da planilha e passa por
 // pedidosPasta.processar() — o mesmo caminho de "Carregar planilhas" (Timeline, Antecipados, itens por referência, WMS). Assim não
 // precisa abrir o Excel nem exportar a planilha.
-// SÓ LEITURA: o único comando enviado ao banco é SELECT nas visões cadastradas (nome validado: letras, números e _). Use um usuário do
+// SÓ LEITURA: o único comando enviado ao banco é SELECT nas visões cadastradas (nome validado: letras, números e _), dentro de uma
+// transação sempre desfeita no fim (consultarSomenteLeitura). Use um usuário do
 // SQL Server só de leitura, liberado nessas visões. A senha fica criptografada (como a do WMS).
 const XLSX = require('xlsx');
 const cron = require('node-cron');
@@ -68,20 +69,33 @@ function opcoesConexao(c) {
     connectionTimeout: 20000, requestTimeout: 300000, pool: { max: 1, min: 0, idleTimeoutMillis: 5000 },
     options: { ...(s.instancia && !s.porta ? { instanceName: s.instancia } : {}), encrypt: false, trustServerCertificate: true, readOnlyIntent: true, useUTC: true } };
 }
-// Driver trocável nos testes: abre, roda cada SELECT e fecha.
+// Trava de só leitura: (1) só passa comando que é um SELECT simples (sem ; nem outro comando junto); (2) tudo roda dentro de uma
+// transação que é SEMPRE desfeita (ROLLBACK) no fim, dê certo ou errado. Assim, mesmo entrando com o sa, nada do que acontecer
+// nessa conexão fica gravado no banco do Alterdata. E nada que se apaga no Nexofrete é mandado ao ERP: não existe esse caminho.
+const SO_SELECT = /^SELECT (TOP \d+ )?\* FROM \[[A-Za-z0-9_]{1,128}\]\.\[[A-Za-z0-9_]{1,128}\]$/;
+async function consultarSomenteLeitura(sql, opcoes, selects) {
+  for (const q of selects) if (!SO_SELECT.test(q)) throw falha('Comando recusado: a ligação com o ERP só faz leitura (SELECT).', 500);
+  const conexao = new sql.ConnectionPool(opcoes);
+  await conexao.connect();
+  const tx = new sql.Transaction(conexao);
+  try {
+    await tx.begin();
+    const saida = [];
+    for (const q of selects) saida.push((await new sql.Request(tx).query(q)).recordset || []);
+    return saida;
+  } finally {
+    await tx.rollback().catch(() => {});
+    await conexao.close().catch(() => {});
+  }
+}
+// Driver trocável nos testes: abre, roda cada SELECT (com a trava acima) e fecha.
 const driver = {
   async consultar(c, selects) {
     let sql;
     try { sql = require('mssql'); } catch (e) {
       throw falha('Falta instalar o componente do SQL Server no servidor do Nexofrete: na pasta sistema-frete\\backend, rode "npm install" (ou o instalar.bat) e reinicie o sistema.', 500);
     }
-    const conexao = new sql.ConnectionPool(opcoesConexao(c));
-    await conexao.connect();
-    try {
-      const saida = [];
-      for (const q of selects) saida.push((await conexao.request().query(q)).recordset || []);
-      return saida;
-    } finally { await conexao.close().catch(() => {}); }
+    return consultarSomenteLeitura(sql, opcoesConexao(c), selects);
   },
 };
 
@@ -161,4 +175,4 @@ function agendar() {
   });
 }
 
-module.exports = { config, salvarConfig, testar, atualizar, agendar, andamento: () => andamento, lerVisao, lerServidor, paraPlanilha, opcoesConexao, driver };
+module.exports = { consultarSomenteLeitura, config, salvarConfig, testar, atualizar, agendar, andamento: () => andamento, lerVisao, lerServidor, paraPlanilha, opcoesConexao, driver };

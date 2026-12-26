@@ -636,7 +636,7 @@
         <button class="btn btn-secundario" id="peTestar" style="width:auto;" title="Lê as 3 primeiras linhas de cada visão e mostra as colunas; não grava nada">Testar</button>
         <button class="btn btn-secundario" id="peSalvar" style="width:auto;">Salvar</button>
         <button class="btn btn-primario" id="peSalvarAtualizar" style="width:auto;">Salvar e atualizar agora</button></div>`;
-    const avisoSa = () => { $('peAvisoSa').innerHTML = /^sa$/i.test($('peUsuario').value.trim()) ? '<p style="font-size:12.5px; color:var(--vermelho); margin:8px 0 0;">⚠ <b>SA</b> é o administrador do SQL Server (pode tudo no banco). Funciona, mas o certo é pedir ao TI um usuário <b>só de leitura</b> para o Nexofrete e trocar aqui.</p>' : ''; };
+    const avisoSa = () => { $('peAvisoSa').innerHTML = /^sa$/i.test($('peUsuario').value.trim()) ? '<p style="font-size:12.5px; color:var(--texto-fraco); margin:8px 0 0;">🔒 <b>SA</b> é o administrador do SQL Server (pode tudo no banco). Funciona com segurança: o Nexofrete só lê (SELECT) e cada leitura roda numa transação que é sempre desfeita no fim, então nada é gravado nem apagado no banco do ERP. Se puder, peça ao TI um usuário <b>só de leitura</b> e troque aqui.</p>' : ''; };
     $('peUsuario').addEventListener('input', avisoSa); avisoSa();
     const dados = () => ({ servidor: $('peServidor').value, banco: $('peBanco').value, usuario: $('peUsuario').value, senha: $('peSenha').value, visoes: $('peVisoes').value,
       ativo: $('peAtivo').checked, intervalo_min: $('peIntervalo').value, hora_inicio: $('peHoraIni').value, hora_fim: $('peHoraFim').value });

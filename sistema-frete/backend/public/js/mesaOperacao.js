@@ -186,9 +186,11 @@
   }
 
   // ---------- Visão em abas: as 5 tarefas da mesa (src/mesaAbas.js) ----------
+  const COR_ETAPA = { sem_lib: '#64748b', emitir: '#3d6ae6', sep_sem: '#f97316', sep_com: '#8b5cf6', nao_conferiu: '#0d9488', nao_faturou: '#16a34a', cancelados: '#dc2626' };
+  const NOME_CURTO = { sem_lib: 'Sem e-mail comercial', emitir: 'Liberados p/ emitir', sep_sem: 'Separação s/ separador', sep_com: 'Separação c/ separador', nao_conferiu: 'Em conferência', nao_faturou: 'Aguardando nota', cancelados: 'Cancelados' };
   const COLS = {
     sem_lib: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'No WMS há', 'Situação no WMS', 'Observação', ''],
-    emitir: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'Acumulado', 'Liberado há', 'Observação', ''],
+    emitir: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'Acumulado', 'Liberado há', 'Status', 'Observação', ''],
     sep_sem: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'Lib. comercial', 'Etiquetas impressas', 'Em separação há', 'Observação', ''],
     sep_com: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'Lib. comercial', 'Etiquetas impressas', 'Separando há', 'Separador', 'Observação', ''],
     nao_conferiu: ['Pedido', 'Cliente', 'Volumes', 'Valor', 'Etapa', 'Parado há', 'Separador', 'Conferente', 'Observação', ''],
@@ -255,6 +257,10 @@
     const ped = (l) => `<a href="#" data-mx-ped="${esc(l.pedido)}"><b>${l.prioridade != null ? '⚡ ' : ''}${esc(l.pedido)}</b></a>${novo(l) ? ` <span class="mxa-novo-selo" title="Entrou nesta aba hoje às ${esc(String(l.entrou_em).slice(11, 16))}">NOVO</span>` : ''}${relibEmail(l)}${reint(l.integracoes, l.expedicoes)}${l.mercus ? `<br><small class="mxa-curto" title="Pedido do Mercus (PEDIDO_CLIENTE da Timeline do ERP)">Mercus ${esc(l.mercus)}</small>` : ''}`;
     // Observação: clicar edita (quem edita registros); embaixo, a data, a hora e quem gravou (vermelha se parada há OBS_VELHA dias);
     // 🕘 N abre o histórico. Sem observação: as 3 primeiras frases da aba gravam com um clique.
+    // Status da linha (aba 2): selo colorido.
+    const selo = (l) => (l.emitido ? '<span class="mxa-st st-emit">Emitido</span>' : l.bloqueio ? '<span class="mxa-st st-bloq">Bloqueado</span>'
+      : l.prioridade != null ? '<span class="mxa-st st-prio">Prioritário</span>' : l.agenda ? '<span class="mxa-st st-ag">Agendado</span>'
+        : !l.lib_comercial && abaAtual !== 'emitir' ? '' : '<span class="mxa-st st-lib">Liberado</span>');
     const rapidas = (d.motivos?.[abaAtual] || []).slice(0, 3);
     const obs = (l) => {
       const dias = diasObs(l);
@@ -306,14 +312,14 @@
             <button class="mxa-btn" data-mxa-grupo="${esc(k)}" title="Marca os pedidos deste grupo, na ordem, até a capacidade livre">Marcar o que cabe do grupo</button></td></tr>`; };
       }
       corpo = livres.map((l, i) => `${cabGrupo(l)}${abre(l, [l.cabe || d.capacidade == null ? '' : 'mxa-nao-cabe', String(l.obs || '').trim() ? '' : 'mxa-sem-obs'].filter(Boolean).join(' '))}<td>${ped(l)}${tagAgenda(l)}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td>
-          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${obs(l)}</td>
+          <td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td class="n">${l.acumulado ? num(l.acumulado) : '—'}</td><td>${parado(l)}</td><td>${selo(l)}</td><td>${obs(l)}</td>
           <td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>
           ${i === ultimoCabe && cap != null ? `<tr class="mxa-linha-cabe"><td colspan="${ncol}">▲ até aqui cabe (${num(Math.max(0, pode))} vol. livres)</td></tr>` : ''}`).join('')
         + (bloq.length ? `<tr class="mxa-sep"><td colspan="${ncol}">🚫 Bloqueados — não entram no lote (${bloq.length})</td></tr>` + bloq.map((l) => `${abre(l, 'mxa-bloq')}
-          <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
+          <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td><td>${selo(l)}</td>
           <td><span class="mxa-bloq-tag">⚠ bloqueado</span>${obs(l)}</td><td><span class="mxa-acoes-l">${icones(l)}${wmsBtn(l)}</span></td></tr>`).join('') : '')
         + (emitidos.length ? `<tr class="mxa-sep"><td colspan="${ncol}">✓ Etiquetas já emitidas, aguardando entrar em separação no WMS (${emitidos.length})</td></tr>` + emitidos.map((l) => `${abre(l, 'mxa-bloq')}
-          <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td>
+          <td>${ped(l)}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td></td><td>${parado(l)}</td><td>${selo(l)}</td>
           <td>${obs(l)}</td><td><span class="mxa-acoes-l"><small>${esc(l.emitido.usuario_nome || '')} ${dh(l.emitido.em)}</small> <a href="#" data-mxa-desfazer="${esc(l.pedido)}" title="Desfaz o registro da emissão">desfazer</a>${wmsBtn(l)}</span></td></tr>`).join('') : '');
     } else if (abaAtual === 'sem_lib') {
       corpo = vis.map((l) => `${abre(l, l.vermelho ? 'mxa-verm' : '')}<td>${ped(l)}${tagAgenda(l)}${!l.no_wms ? ' <span class="mxa-tag cinza" title="Ainda não aparece no WMS">fora do WMS</span>' : ''}</td><td class="mxa-cli" title="${esc(l.cliente_completo || '')}">${cliCel(l)}</td><td class="n">${vols(l)}</td>${vtd(l)}<td>${parado(l)}</td>
@@ -336,14 +342,14 @@
     }
     const aba = d.abas.find((a) => a.id === abaAtual) || d.abas[0];
     const marcLin = d.linhas.filter((l) => marcados.has(String(l.pedido)));
-    const marcadosVol = marcLin.reduce((t, l) => t + (l.volumes || 0), 0);
+    const marcadosVol = marcLin.reduce((t, l) => t + (l.volumes || l.vol_prev || 0), 0);
     const desde = d.vistos_desde ? String(d.vistos_desde).slice(11, 16) : '';
     // Resumo da aba (todas as linhas da aba, sem os filtros rápidos).
     const L = d.linhas;
     const valorAba = L.reduce((t, l) => t + (Number(l.valor) || 0), 0);
     const maisAntigo = L.reduce((m, l) => (l.horas != null && l.horas > m ? l.horas : m), -1);
     const porVend = Object.entries(L.reduce((o, l) => { if (l.vendedor) o[l.vendedor] = (o[l.vendedor] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]);
-    const resumo = `<div class="mxa-resumo">
+    const resumo = `<div class="mxa-resumo"><span class="mxa-info" title="${esc(DICA[abaAtual])}">i</span>
         <span><b>${num(L.length)}</b> pedido(s)</span><span><b>${num(aba.volumes)}</b> vol.</span>
         ${valorAba ? `<span title="Soma do valor dos pedidos da aba (VALOR_FATURADO da Timeline do ERP)"><b>R$ ${num(valorAba)}</b> parados</span>` : ''}
         ${maisAntigo >= 0 ? `<span>mais antigo <b class="${maisAntigo > lim && lim > 0 ? 'mx-txt-ruim' : ''}">${tempo(maisAntigo)}</b></span>` : ''}
@@ -359,43 +365,48 @@
         ${filtroRap || vendSel ? `<span class="mxa-filtrando">mostrando ${num(vis.length)} de ${num(L.length)} · <a href="#" id="mxaSemFiltro">limpar</a></span>` : ''}
       </div>`;
     // Ações em lote: aparecem quando há pedidos marcados.
-    const lote = marcLin.length ? `<div class="mxa-lote"><b>${num(marcLin.length)} marcado(s)</b>${marcadosVol ? `<span>· ${num(marcadosVol)} vol.</span>` : ''}
+    const cabeSel = abaAtual === 'emitir' && cap != null ? (marcadosVol <= Math.max(0, pode) ? '<span class="mxa-lote-ok">cabe ✔</span>' : `<span class="mxa-lote-nao">passa ${num(marcadosVol - Math.max(0, pode))} vol. ✖</span>`) : '';
+    const lote = marcLin.length ? `<div class="mxa-lote"><b>${num(marcLin.length)} marcado(s)</b>${marcadosVol ? `<span>· ${num(marcadosVol)} vol.</span>` : ''}${cabeSel}
         <button data-mxa-lote="copiar" title="Copia a lista dos marcados (nº, cliente, tempo e observação) para colar no e-mail ou WhatsApp">📋 ${abaAtual === 'sem_lib' ? 'Cobrar o comercial' : abaAtual === 'nao_faturou' ? 'Cobrar o faturamento' : 'Copiar a lista'}</button>
         ${podeEditar() ? '<button data-mxa-lote="obs" title="Grava a mesma observação em todos os marcados">📝 Mesma observação</button>' : ''}
         <button data-mxa-lote="prio" title="Marca todos como prioritários">⚡ Priorizar</button>
         ${abaAtual !== 'emitir' ? '<button data-mxa-lote="resolver" title="Somem da lista (voltam amanhã se continuarem)">✓ Resolvido</button>' : ''}
-        <button data-mxa-lote="limpar" class="mxa-lote-fim">Desmarcar</button></div>` : '';
+        <button data-mxa-lote="limpar" class="mxa-lote-fim">Desmarcar</button>
+        ${abaAtual === 'emitir' ? `<button class="mxa-lote-emitir" id="mxaEmitirSel">Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button>` : ''}</div>` : '';
     const todosMarc = vis.length && vis.every((l) => marcados.has(String(l.pedido)));
     // Aviso do que mudou na última atualização automática (some em 2 minutos ou no ✕).
     const temAviso = aviso && Date.now() - aviso.em < 120000;
     const segs = Math.max(0, Math.ceil((proxima - Date.now()) / 1000));
     cont.innerHTML = `
+      <div class="mxa-cab">
+        <div class="mxa-cab-esq">
+          <div class="mxa-kpis">${cartaoVolumetria(d, cor)}${cartaoPrevisao(d)}${cartaoEmitidos(d)}</div>
+          <div class="mxa-abas mxa-fluxo">${d.abas.map((a, i) => `${i ? `<span class="mxa-seta">${a.id === 'cancelados' ? '' : '›'}</span>` : ''}<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" style="--cor-et:${COR_ETAPA[a.id] || 'var(--azul)'}" data-mxa-aba="${a.id}" title="${esc(a.nome)}. ${esc(DICA[a.id] || '')} ${a.limite ? `Vermelho: parado há mais de ${a.limite} h. ` : ''}Tecla ${i + 1}.${a.entraram_hoje != null ? ` Hoje${desde ? ` (desde ${desde})` : ''}: entraram ${a.entraram_hoje}, saíram ${a.sairam_hoje}.` : ''}">
+              <i class="mxa-et-n">${i + 1}</i><span>${esc(NOME_CURTO[a.id] || a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} ${a.id === 'cancelados' ? 'ativo(s) no WMS' : 'atrasado(s)'}</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}
+              ${a.entraram_hoje || a.sairam_hoje ? `<em class="mxa-mov">${a.entraram_hoje ? `<span class="ent" title="Entraram hoje">▲${num(a.entraram_hoje)}</span>` : ''}${a.sairam_hoje ? `<span class="sai" title="Saíram hoje">▼${num(a.sairam_hoje)}</span>` : ''}</em>` : ''}
+              <i class="mxa-et-barra"></i></button>`).join('')}</div>
+        </div>
+        ${alertasMesa(d, segs, temAviso)}
+      </div>
       <div class="mxa-topo">
-        ${cartaoVolumetria(d, cor)}${cartaoPrevisao(d)}
-        <span class="mxa-vivo" title="Atualizado às ${esc(d.agora.slice(11, 16))}. Atualiza sozinha a cada 60 segundos sem tirar você do lugar; pausa enquanto você edita uma observação."><i></i><span id="mxaVivoTxt">Ao vivo · atualiza em ${segs} s</span></span>
-        ${temAviso ? `<span class="mxa-aviso">🔔 ${aviso.html} <a href="#" id="mxaAvisoX" title="Fechar o aviso">✕</a></span>` : ''}
         <input id="mxaBusca" class="cte-entrada" placeholder="🔎 Cliente, pedido, Mercus ou vendedor  ( / )" title="Busca pelo cliente, nº do pedido, nº do pedido do Mercus ou vendedor" value="${esc(buscaAbas)}">
         <label class="mx-check" title="Só os pedidos liberados de novo: mais de um e-mail de liberação do comercial (selo roxo) ou nova Data Integração no WMS (selo laranja)"><input type="checkbox" id="mxaReint" ${soReint ? 'checked' : ''}> 🔁 Só 2ª liberação</label>
         <button class="btn btn-secundario mx-btn" id="mxaAtualizar">⟳ Atualizar</button>
-        <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="${selExp() ? `Exportar só os ${selExp()} pedido(s) marcados` : 'Exportar para o Excel'}">⬇ Excel${selExp() ? ` (${selExp()})` : ''}</button>
-          <div class="pd-menu oculto" id="mxaExcelMenu"><button id="mxaExcelAba">${selExp() ? `Só os ${selExp()} marcados` : 'Só esta aba'}</button><button id="mxaExcelTodas">Todas as abas (uma planilha por aba)</button></div></div>
-        <button class="btn btn-secundario mx-btn" id="mxaPdf" title="${selExp() ? `PDF só com os ${selExp()} pedido(s) marcados` : 'Abre a aba pronta para imprimir ou salvar em PDF'}">📄 PDF${selExp() ? ` (${selExp()})` : ''}</button>
-        ${podeEditar() ? '<button class="btn btn-secundario mx-btn" id="mxaConfig" title="Limite de horas de cada aba para o pedido ficar vermelho">⚙ Limites</button>' : ''}
-        <button class="btn btn-secundario mx-btn" id="mxaFechamento" title="O resumo do dia (emitidos, separados, conferidos, faturados, coletados e o que sobra) em imagem para o grupo">🗓 Fechamento do dia</button>
-        <button class="btn btn-secundario mx-btn" id="mxaTv" title="Tela cheia com letras grandes para um monitor na expedição; atualiza sozinha">📺 Modo TV</button>
-        <button class="btn btn-secundario mx-btn" id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
+        <div class="pd-mais"><button class="btn btn-secundario mx-btn" id="mxaExcelBtn" title="Excel, PDF, Limites, Fechamento do dia, Modo TV e Fluxo em colunas">⋯ Mais ▾</button>
+          <div class="pd-menu oculto" id="mxaExcelMenu">
+            <button id="mxaExcelAba">⬇ Excel: ${selExp() ? `só os ${selExp()} marcados` : 'esta aba'}</button><button id="mxaExcelTodas">⬇ Excel: todas as abas</button>
+            <button id="mxaPdf">📄 PDF${selExp() ? ` (${selExp()} marcados)` : ''}</button>
+            ${podeEditar() ? '<button id="mxaConfig" title="Limite de horas de cada aba para o pedido ficar vermelho">⚙ Limites</button>' : ''}
+            <button id="mxaFechamento" title="O resumo do dia em imagem para o grupo">🗓 Fechamento do dia</button>
+            <button id="mxaTv" title="Tela cheia com letras grandes para um monitor na expedição">📺 Modo TV</button>
+            <button id="mxaFluxo" title="Fluxo em colunas, indicadores e fila de exceções">▦ Fluxo em colunas</button>
+          </div></div>
       </div>
-      ${alertasMesa(d)}
-      <div class="mxa-abas">${d.abas.map((a, i) => `<button class="mxa-aba${a.menor ? ' menor' : ''}${a.id === abaAtual ? ' ativa' : ''}${a.vermelhos ? ' tem-verm' : ''}" data-mxa-aba="${a.id}" title="${a.limite ? `Vermelho: parado há mais de ${a.limite} h. ` : ''}Tecla ${i + 1}.${a.entraram_hoje != null ? ` Hoje${desde ? ` (desde ${desde})` : ''}: entraram ${a.entraram_hoje}, saíram ${a.sairam_hoje}.` : ''}">
-          <span>${i + 1} · ${esc(a.nome)}</span><b>${num(a.total)}</b>${a.vermelhos ? `<small>${num(a.vermelhos)} ${a.id === 'cancelados' ? 'ainda ativo(s) no WMS' : 'atrasado(s)'}</small>` : `<small>${a.volumes ? `${num(a.volumes)} vol.` : '&nbsp;'}</small>`}
-          ${a.entraram_hoje || a.sairam_hoje ? `<em class="mxa-mov">hoje ${a.entraram_hoje ? `<span class="ent" title="Entraram hoje">▲${num(a.entraram_hoje)}</span>` : ''}${a.sairam_hoje ? `<span class="sai" title="Saíram hoje">▼${num(a.sairam_hoje)}</span>` : ''}</em>` : ''}
-          ${a.total ? `<i class="mxa-mini" title="${num(a.vermelhos)} de ${num(a.total)} atrasado(s)"><i style="width:${Math.round((a.vermelhos / a.total) * 100)}%"></i></i>` : ''}</button>`).join('')}</div>
       <div class="painel mxa-lista">
-        <div class="mxa-dica">${esc(DICA[abaAtual])}</div>
         ${resumo}
         ${chips}
         ${abaAtual === 'emitir' ? `<div class="mxa-acoes"><button class="mxa-btn" id="mxaCabe" ${cap == null ? 'disabled title="Informe a capacidade (⚙ no alto) para o sistema saber o que cabe"' : ''}>Marcar o que cabe</button><button class="mxa-btn" id="mxaLimpar">Desmarcar</button>
-          <button class="btn btn-primario mx-btn" id="mxaEmitirSel" ${marcados.size ? '' : 'disabled'}>Emiti os selecionados (${marcados.size} · ${num(marcadosVol)} vol.)</button>
+          ${marcados.size ? '' : '<span class="mxa-dica-sel">marque os pedidos para emitir: a barra com "Emiti os selecionados" aparece embaixo</span>'}
           <label class="mxa-agrupar" title="Junta os pedidos do mesmo carregamento para emitir as etiquetas juntas">Agrupar por <select id="mxaAgrupar" class="cte-entrada"><option value="">— nada —</option><option value="transportadora" ${agrupar === 'transportadora' ? 'selected' : ''}>Transportadora</option><option value="cidade" ${agrupar === 'cidade' ? 'selected' : ''}>Cidade</option></select></label></div>` : ''}
         ${abaAtual === 'sem_lib' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCobrarTodos" title="Uma imagem e um texto com todos os pedidos desta aba (ou os marcados), para mandar ao comercial">📣 Cobrar o comercial (imagem e texto)</button></div>' : ''}
         ${abaAtual === 'nao_faturou' && d.linhas.length ? '<div class="mxa-acoes"><button class="mxa-btn" id="mxaCopiar">📋 Copiar lista para o faturamento</button></div>' : ''}
@@ -419,16 +430,26 @@
         : p.termina_em ? `<b>termina ~${esc(p.termina_em)}</b><small>${num(p.fila)} vol. na fila · ritmo ${num(p.ritmo, 1)} vol./h</small>`
           : p.encerrado ? `<b class="mx-txt-ruim">~${num(p.sobra)} vol. para amanhã</b><small>o expediente acabou às ${num(p.fim_expediente)}h · ritmo de hoje ${num(p.ritmo, 1)} vol./h</small>`
             : `<b class="mx-txt-ruim">sobram ~${num(p.sobra)} vol.</b><small>para amanhã (até as ${num(p.fim_expediente)}h) · fila ${num(p.fila)} · ritmo ${num(p.ritmo, 1)} vol./h</small>`;
-    return `<div class="mxa-coletado mxa-prev" title="${esc(`Ritmo = volumes com a separação terminada hoje ÷ horas desde a primeira separação do dia${p.inicio ? ` (${String(p.inicio).slice(11, 16)})` : ''}.\nFila = em separação (${p.fila_separacao} vol.) + liberados pelo comercial ainda não emitidos (${p.fila_emitir} vol.).\nFim do expediente: ${p.fim_expediente}h (⚙ Limites).`)}">
-        <span>📈 Previsão do dia</span>${txt}</div>`;
+    return `<div class="mxa-coletado mxa-prev mxa-kpi" data-ic="📈" style="--ic:#f97316" title="${esc(`Ritmo = volumes com a separação terminada hoje ÷ horas desde a primeira separação do dia${p.inicio ? ` (${String(p.inicio).slice(11, 16)})` : ''}.\nFila = em separação (${p.fila_separacao} vol.) + liberados pelo comercial ainda não emitidos (${p.fila_emitir} vol.).\nFim do expediente: ${p.fim_expediente}h (⚙ Limites).`)}">
+        <span>Previsão do dia</span>${txt}</div>`;
   }
-  // Faixa de alertas: atrasados (todas as abas), agendados para hoje sem começar e faturados sem mapa.
-  function alertasMesa(d) {
+  // Quadro de alertas (à direita do fluxo): atrasados, cancelados ainda ativos no WMS, agendados de hoje, pode liberar e sem mapa.
+  function alertasMesa(d, segs, temAviso) {
     const it = [];
-    if (d.atrasados_total) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="atrasados">⏱ <b>${num(d.atrasados_total)}</b> parado(s) além do limite</a>`);
-    if (d.agendados_hoje?.length) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="agendados">📅 <b>${num(d.agendados_hoje.length)}</b> agendado(s) para hoje sem começar</a>`);
-    if (d.sem_mapa?.length) it.push(`<a href="#" class="mxa-al medio" data-mxa-al="semmapa">🗺 <b>${num(d.sem_mapa.length)}</b> faturado(s) há +${num(d.ajustes?.dias_sem_mapa)} dias sem mapa</a>`);
-    return it.length ? `<div class="mxa-alertas">${it.join('')}</div>` : '';
+    const canc = d.abas.find((a) => a.id === 'cancelados');
+    if (d.atrasados_total) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="atrasados"><i>⏱</i><span><b>${num(d.atrasados_total)}</b> parado(s) além do limite <u>ver lista ›</u></span></a>`);
+    if (canc?.vermelhos) it.push(`<a href="#" class="mxa-al ruim" data-mxa-ir="cancelados"><i>🚫</i><span><b>${num(canc.vermelhos)}</b> cancelado(s) ainda ativo(s) no WMS <u>ver ›</u></span></a>`);
+    if (d.agendados_hoje?.length) it.push(`<a href="#" class="mxa-al ruim" data-mxa-al="agendados"><i>📅</i><span><b>${num(d.agendados_hoje.length)}</b> agendado(s) para hoje sem começar <u>ver ›</u></span></a>`);
+    if (d.aviso_liberar) it.push(`<a href="#" class="mxa-al bom" data-mxa-ir="emitir"><i>✅</i><span>Pode liberar <b>${num(d.pode_mandar)} vol.</b> <u>ver liberados ›</u></span></a>`);
+    if (d.sem_mapa?.length) it.push(`<a href="#" class="mxa-al medio" data-mxa-al="semmapa"><i>🗺</i><span><b>${num(d.sem_mapa.length)}</b> faturado(s) há +${num(d.ajustes?.dias_sem_mapa)} dias sem mapa <u>ver ›</u></span></a>`);
+    return `<div class="mxa-alertas${it.length ? '' : ' vazio'}"><h4>🔔 Alertas da Mesa ${it.length ? `<em>${it.length}</em>` : ''}</h4>
+      ${it.join('') || '<p class="mxa-al-ok">Nenhum alerta agora 👍</p>'}
+      ${temAviso ? `<div class="mxa-aviso">🔔 ${aviso.html} <a href="#" id="mxaAvisoX" title="Fechar o aviso">✕</a></div>` : ''}
+      <span class="mxa-vivo" title="Atualizado às ${esc(d.agora.slice(11, 16))}. Atualiza sozinha a cada 60 segundos sem tirar você do lugar; pausa enquanto você edita uma observação."><i></i><span id="mxaVivoTxt">Ao vivo · atualiza em ${segs} s</span></span></div>`;
+  }
+  function cartaoEmitidos(d) {
+    const f = d.fechamento; if (!f) return '';
+    return `<div class="mxa-coletado mxa-kpi-emit mxa-kpi" data-ic="✔" style="--ic:#22a35a" title="Pedidos com as etiquetas emitidas hoje (Emiti os selecionados)"><span>Emitidos hoje</span><b>${num(f.emitidos)}</b><small>separados hoje: ${num(f.separados.volumes)} vol.</small></div>`;
   }
   function verAlerta(qual) {
     const d = dadosAbas; if (!d) return;
@@ -508,16 +529,16 @@
     const barra = Object.entries(v.etapas).filter(([, x]) => x.volumes).map(([k, x]) => `<i style="width:${(x.volumes / base) * 100}%; background:${CORES_VOL[k]}" title="${esc(x.nome)}: ${num(x.volumes)} vol. (${num(x.pedidos)} ped.)"></i>`).join('');
     const leg = Object.entries(v.etapas).filter(([, x]) => x.pedidos).map(([k, x]) => `<span><i style="background:${CORES_VOL[k]}"></i>${esc(x.nome)} <b>${num(x.volumes)}</b></span>`).join('');
     const col = d.coletado_hoje;
-    return `<div class="mxa-pode mxa-vol ${cor}">
-        <span class="mxa-vol-tit">📦 Controle de volumetria</span>
+    return `<div class="mxa-pode mxa-vol ${cor} mxa-kpi" data-ic="📦" style="--ic:#16a34a">
+        <span class="mxa-vol-tit" title="Controle de volumetria">Pode liberar</span>
         <div class="mxa-vol-num"><b>${cap == null ? '—' : pode <= 0 ? 'Cheia' : `${num(pode)} vol.`}</b>${cap != null ? `<em>${pode <= 0 ? `passou ${num(-pode)} vol. da capacidade` : 'ainda pode liberar'}</em>` : ''}</div>
         <small>${cap == null ? 'informe a capacidade' : `capacidade ${num(cap)}${d.capacidade_do_dia ? ` (só hoje${d.capacidade_motivo ? `: ${esc(d.capacidade_motivo)}` : ''})` : ''}`} ${podeEditar() ? '<a href="#" id="mxaCap" title="Capacidade: padrão, hoje e amanhã">⚙</a>' : ''}
           · em processo <b>${num(total)} vol.</b> (${num(d.na_expedicao_pedidos)} ped.) <a href="#" id="mxaVolDet" title="Os pedidos que estão contando, por etapa">ver</a></small>
         ${cap != null ? `<div class="mxa-vol-barra" title="Em processo ${num(total)} de ${num(cap)} vol.">${barra}</div>` : ''}
         ${leg ? `<div class="mxa-vol-leg">${leg}</div>` : ''}
       </div>
-      <div class="mxa-coletado" title="Soma dos volumes das notas de cada mapa de carregamento com a data de hoje">
-        <span>🚚 Coletado hoje</span><b>${num(col?.volumes || 0)} vol.</b>
+      <div class="mxa-coletado mxa-kpi" data-ic="🚚" style="--ic:#3d6ae6" title="Soma dos volumes das notas de cada mapa de carregamento com a data de hoje">
+        <span>Coletado hoje</span><b>${num(col?.volumes || 0)} vol.</b>
         <small>${col?.mapas?.length ? `${num(col.mapas.length)} mapa(s) · ${num(col.notas)} nota(s)${col.peso ? ` · ${num(col.peso)} kg` : ''} <a href="#" id="mxaColDet">ver</a>` : 'nenhum mapa com a data de hoje'}</small>
       </div>`;
   }
@@ -624,7 +645,8 @@
     document.addEventListener('click', () => menuX?.classList.add('oculto'), { once: true });
     $('mxaExcelAba').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas([abaAtual]).catch(erro); });
     $('mxaExcelTodas').addEventListener('click', () => { menuX.classList.add('oculto'); exportarExcelAbas(ABAS_IDS).catch(erro); });
-    $('mxaPdf').addEventListener('click', () => exportarPdf());
+    $('mxaPdf').addEventListener('click', () => { menuX.classList.add('oculto'); exportarPdf(); });
+    menuX.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => menuX.classList.add('oculto')));
     cont.querySelectorAll('[data-mxa-ord]').forEach((th) => th.addEventListener('click', () => {
       const c = th.dataset.mxaOrd; const o = lerOrdem(abaAtual);
       const novoO = o?.col !== c ? { col: c, dir: 'asc' } : o.dir === 'asc' ? { col: c, dir: 'desc' } : null;

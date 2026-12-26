@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação com visual novo: números do dia com ícone, fluxo em etapas de 1 a 7, quadro de Alertas da Mesa ao lado, botão Mais com Excel, PDF, Limites, Fechamento, Modo TV e Fluxo, coluna Status nos liberados e a barra de seleção embaixo com Emiti os selecionados.",
         "Ligação com o banco do Alterdata: trava de só leitura. Mesmo com a senha master (sa), cada leitura roda numa transação sempre desfeita e só a leitura das visões é aceita; nada é gravado nem apagado no ERP, nem quando você apaga dados no Nexofrete.",
         "Menu: a Consulta de notas passou para Finanças › Faturamento (ao lado da Mesa de operação, Pedidos e Pré-notas fiscais).",
         "Manutenção, Backups: botão Restaurar de um arquivo, para escolher no computador (outra pasta, pendrive, HD externo) o backup que quer restaurar.",

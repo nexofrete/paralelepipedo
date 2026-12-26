@@ -41,7 +41,8 @@ def parte_operacao(g):
                'Os capítulos seguem a numeração de antes; use esta tabela para achá-los na ordem do menu.'))
     s.append(P('Cada tela aparece em um lugar só do menu. <b>Financeiro</b> é o dinheiro que entra e sai (contas a receber, boletos, '
                'régua de cobrança, contas a pagar, pagamento de fretes contratados, acertos, comissões, caixa e bancos); <b>Faturamento</b> '
-               'é só a emissão das faturas (faturas, CT-e a faturar e serviços extras). Os códigos de tela continuam os mesmos.'))
+               'tem a emissão das faturas (faturas, CT-e a faturar e serviços extras) e, para o embarcador, a Mesa de operação, os Pedidos, as '
+               'Pré-notas fiscais e a <b>Consulta de notas</b> (que saiu de Fretes contratados). Os códigos de tela continuam os mesmos.'))
     s += tabela(['Grupo do menu', 'Tela', 'Código', 'Capítulo'], [
         ['Início', 'Hoje (transportadora) ou Fretes contratados (visão geral)', '000, 400', '29, 11'],
         ['Início', 'Mensagens, Agenda', '500, 501', '21'],
@@ -53,7 +54,7 @@ def parte_operacao(g):
         ['Operar · Operação', 'EDI', '070', '38'],
         ['Operar · Operação', 'Relatórios: Rotas e operação', '328', '35'],
         ['Operar · Fretes contratados', 'Pedidos, Pré-notas fiscais', '405, 406', '14-A'],
-        ['Operar · Fretes contratados', 'Enviar XML, Consulta de notas, CT-e recebidos (Todos os registros, 402, só pelo Ctrl+K)', '401, 403, 404', '12, 14'],
+        ['Operar · Fretes contratados', 'Enviar XML, CT-e recebidos (Todos os registros, 402, só pelo Ctrl+K)', '401, 404', '12, 14'],
         ['Operar · Fretes contratados', 'Inconsistências NF-e x CT-e, Notas e seus CT-e', '322, 320', '13, 19'],
         ['Operar · Fretes contratados', 'Entregas previstas, Notas sem mapa, Consolidar rotas, Roteirizar entregas', '311, 312, 314, 315', '19'],
         ['Operar · Fretes contratados', 'Relatórios: Entregas e rastreamento, NF-e x CT-e', '324, 326', '19'],
@@ -68,7 +69,7 @@ def parte_operacao(g):
         ['Finanças · Financeiro', 'Contas a pagar, Pagamento de fretes contratados, Acerto de viagem, Comissões', '110, 130, 120, 125', '45, 18, 46'],
         ['Finanças · Financeiro', 'Caixa e bancos, Conciliação, Fluxo de caixa', '150 a 152', '44'],
         ['Finanças · Financeiro', 'Relatórios: Fretes a pagar e pagos, Centros de custo', '329, 302', '19, 47'],
-        ['Finanças · Faturamento', 'Pedidos e Pré-notas fiscais (embarcador), Faturas, A faturar (CT-e sem fatura), Serviços extras', '405, 406, 100, 105, 104', '14-A (Parte 2) e 41'],
+        ['Finanças · Faturamento', 'Mesa de operação, Pedidos, Pré-notas fiscais e Consulta de notas (embarcador), Faturas, A faturar (CT-e sem fatura), Serviços extras', '408, 405, 406, 403, 100, 105, 104', '14-A e 14 (Parte 2) e 41'],
         ['Finanças · Faturamento', 'Relatórios: Margem por CT-e e cliente', '301', '48'],
         ['Finanças · Fiscal e contábil', 'Livros fiscais e contabilidade, Notas de entrada, NF-e contra o CNPJ, GNRE, Pacote do contador', '140 a 144', '49'],
         ['Gestão · Pessoas (RH)', 'Painel de férias, Programação de férias, Funcionários', '270 a 272', '40-A'],

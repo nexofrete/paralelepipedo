@@ -454,6 +454,7 @@ def parte_uso(g):
         'No Montar relatório (BI) há os campos Endereço de entrega, Endereço do redespacho, Origem do endereço e Endereço a conferir.',
     ])
     s += h2('Consulta de notas (403)')
+    s.append(P('Fica no menu <b>Finanças › Faturamento › Consulta de notas</b> (ou Ctrl+K 403).'))
     s.append(P('Em <b>Documentos » Notas fiscais</b>, as NF-e importadas com todos os dados da nota: número e série, chave de '
                'acesso, emitente (nome e CNPJ), destinatário, valor dos produtos e total da nota, peso bruto e peso líquido, '
                'volumes, data de emissão, data e hora de saída, endereço de entrega (o local de entrega, quando a nota informa '

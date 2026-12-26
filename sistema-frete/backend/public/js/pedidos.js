@@ -72,10 +72,10 @@
     ${d.relib_comercial ? `<button class="pd-chip pd-chip-relib${st.relib ? ' ativo' : ''}" data-pd-relib title="Pedidos liberados mais de uma vez pelo comercial">${st.relib ? '✕ ' : ''}2ª liberação <b>${d.relib_comercial}</b></button>` : ''}
     ${d.sem_lib_comercial != null ? `<button class="pd-chip pd-chip-lib${st.semLib ? ' ativo' : ''}" data-pd-semlib title="Pedidos sem a data de liberação comercial (o e-mail do comercial não trouxe o pedido). Junta com a situação escolhida; clique de novo para tirar.">${st.semLib ? '✕ ' : ''}Sem liberação comercial <b>${d.sem_lib_comercial}</b></button>` : ''}</div>`;
   const ligar = (st, recarregar) => {
-    cont.querySelectorAll('[data-pd-sit]').forEach((b) => b.addEventListener('click', () => { st.situacao = b.dataset.pdSit; recarregar().catch(erro); }));
+    cont.querySelectorAll('[data-pd-sit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); st.situacao = b.classList.contains('mxa-aba') && st.situacao === b.dataset.pdSit ? '' : b.dataset.pdSit; recarregar().catch(erro); }));
     // Filtro "Sem liberação comercial" (o chip e o título da coluna ligam e desligam).
-    cont.querySelectorAll('[data-pd-semlib]').forEach((b) => b.addEventListener('click', () => { st.semLib = !st.semLib; recarregar().catch(erro); }));
-    cont.querySelectorAll('[data-pd-relib]').forEach((b) => b.addEventListener('click', () => { st.relib = !st.relib; recarregar().catch(erro); }));
+    cont.querySelectorAll('[data-pd-semlib]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); st.semLib = !st.semLib; recarregar().catch(erro); }));
+    cont.querySelectorAll('[data-pd-relib]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); st.relib = !st.relib; recarregar().catch(erro); }));
     cont.querySelectorAll('[data-pd-nota]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); window.abrirNotaDetalhe?.(Number(a.dataset.pdNota)); }));
   };
 
@@ -118,9 +118,38 @@
   // Pedido sem dados do WMS: "🔎 buscar" consulta só ele, na hora.
   const buscarWms = (p) => (!p.tem_wms && podeImportar() && /^\d+$/.test(String(p.pedido || ''))
     ? ` <a href="#" data-pd-wmsbuscar="${esc(p.pedido)}" style="font-size:11.5px; white-space:nowrap;" title="Procura este pedido no WMS agora">🔎 buscar</a>` : '');
+  // ---------- Ordenar: pelo título da coluna (1º clique crescente, 2º decrescente, 3º volta à ordem normal) ou pelo "Ordenar por".
+  // Guardado neste navegador; vale para a tela e para o Excel. Vazios sempre no fim.
+  const ORDEM_SIT = ['Aguardando nota', 'Integrado', 'Em separação', 'Em conferência', 'Separado', 'Faturado', 'Em embarque', 'Coleta pedida', 'Coletado / em trânsito', 'Entregue', 'Cancelado'];
+  const numOu = (v) => { const n = Number(String(v ?? '').replace(/\D/g, '')); return v == null || v === '' ? null : Number.isFinite(n) && /^\d+$/.test(String(v).trim()) ? n : String(v).toUpperCase(); };
+  const CHAVES = {
+    'Número Pedido': (p) => numOu(p.pedido), Situação: (p) => ORDEM_SIT.indexOf(p.situacao), Observações: (p) => (p.obs || '').toUpperCase() || null,
+    CNPJ: (p) => String(p.cnpj || '').replace(/\D/g, '') || null, Cliente: (p) => (p.cliente || '').toUpperCase() || null, 'Nome Curto': (p) => (p.nome_curto || '').toUpperCase() || null,
+    'Pedido Mercus': (p) => numOu(p.pedido_cliente), 'Liberação Erp': (p) => p.liberado_em || p.data_pedido || null, 'Dias parado': (p) => p.dias ?? null,
+    'Liberação comercial': (p) => p.lib_comercial || null, Peso: (p) => p.peso ?? null, Cubagem: (p) => p.cubagem ?? null,
+    'Situação Wms': (p) => (p.status_wms || '').toUpperCase() || null, 'Data Inicial Wms': (p) => p.data_inicial || null, 'Expedição Wms': (p) => (p.expedicao || '').toUpperCase() || null,
+    'Qtd. Etiquetas': (p) => p.qtd_etiquetas ?? null, 'Data/Imp. Etq': (p) => p.etiquetas_em || null, 'Usuário (imprimiu)': (p) => (p.usuario || '').toUpperCase() || null,
+    Separador: (p) => (p.separador || '').toUpperCase() || null, 'Início da Separação': (p) => p.sep_inicio || null, 'Final da Separação': (p) => p.sep_fim || null,
+    Conferente: (p) => (p.conferente || '').toUpperCase() || null, 'Início Conferência': (p) => p.conf_inicio || null, 'Fim Conferência': (p) => p.conf_fim || null,
+    'Cancelado Wms': (p) => (p.tem_wms ? (p.cancelado_wms ? 1 : 0) : null), 'Nota Fiscal': (p) => numOu(p.nf), 'Data de Emissão': (p) => p.emissao_nf || null,
+  };
+  let ordem = (() => { try { return JSON.parse(localStorage.getItem('nexofretePedidosOrdem') || 'null'); } catch (e) { return null; } })();
+  const salvarOrdem = () => { try { localStorage.setItem('nexofretePedidosOrdem', ordem ? JSON.stringify(ordem) : ''); } catch (e) { /* sem armazenamento */ } };
+  function ordenarLista(lista) {
+    const f = ordem && CHAVES[ordem.col]; if (!f) return lista;
+    const m = ordem.dir === 'desc' ? -1 : 1;
+    return lista.map((p, i) => [p, f(p), i]).sort((a, b) => {
+      const va = a[1]; const vb = b[1]; const na = va == null || va === -1 && ordem.col === 'Situação'; const nb = vb == null || vb === -1 && ordem.col === 'Situação';
+      if (na || nb) return na === nb ? a[2] - b[2] : na ? 1 : -1;
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * m || a[2] - b[2];
+      return String(va).localeCompare(String(vb), 'pt-BR', { numeric: true }) * m || a[2] - b[2];
+    }).map((x) => x[0]);
+  }
+  // Título que ordena (o nome tem que existir em CHAVES).
+  const th = (nome, extra = '', rot = nome) => `<th class="pd-ord${ordem?.col === nome ? ' ativa' : ''}${extra ? ` ${extra}` : ''}" data-pd-ord="${esc(nome)}" title="Clique para ordenar por ${esc(nome)} (de novo para inverter; a 3ª vez volta à ordem normal)">${rot} <span class="pd-ord-seta">${ordem?.col === nome ? (ordem.dir === 'desc' ? '▼' : '▲') : '⇅'}</span></th>`;
   function tabelaPedidos(d) {
     if (visao === 'resumida') return `<div class="painel nf-rolagem-painel" style="margin-top:10px;"><div class="nf-rolagem" style="max-height:calc(100vh - 240px);"><table class="tabela" style="font-size:12.5px; width:100%;"><thead><tr>
-        <th>Pedido</th><th>Situação</th><th>Cliente</th><th>Liberação Erp / expedição</th><th>Peso / cub.</th><th>Situação Wms</th><th>Etiquetas / separação</th><th>NF-e</th></tr></thead><tbody>
+        ${th('Número Pedido', '', 'Pedido')}${th('Situação')}${th('Cliente')}${th('Liberação Erp', '', 'Liberação Erp / expedição')}${th('Peso', '', 'Peso / cub.')}${th('Situação Wms')}${th('Data/Imp. Etq', '', 'Etiquetas / separação')}${th('Nota Fiscal', '', 'NF-e')}</tr></thead><tbody>
       ${d.pedidos.length ? d.pedidos.slice(0, 1000).map((p) => `<tr>
         <td><b>${esc(p.pedido)}</b>${p.pedido_cliente ? fraco(`Mercus ${esc(p.pedido_cliente)}`) : ''}</td>
         <td style="white-space:nowrap;">${sit(p.situacao)}${alertaCanc(p)}${p.obs || podeImportar() ? `<br><small style="white-space:normal; display:inline-block; max-width:200px;">📝 ${obsCel(p)}</small>` : ''}${p.embarque_id ? fraco(`embarque ${p.embarque_id}`) : ''}${p.ordem_id ? fraco(`ordem ${p.ordem_id}`) : ''}${p.data_entrega ? fraco(dia(p.data_entrega)) : ''}</td>
@@ -141,9 +170,8 @@
       </tbody></table></div>${d.pedidos.length > 1000 ? '<p style="font-size:12px; padding:6px 10px; margin:0;">Mostrando os 1.000 mais recentes (o Excel leva todos).</p>' : ''}</div>`;
     const sim = (b) => (b == null ? '—' : b ? 'S' : 'N');
     return `<div class="painel nf-rolagem-painel" style="margin-top:10px;"><div class="nf-rolagem" style="max-height:calc(100vh - 240px);"><table class="tabela pd-compacta"><thead><tr>
-        <th class="pd-fixa">Número Pedido</th><th>Situação</th><th>Observações</th><th>CNPJ</th><th>Cliente</th><th>Nome Curto</th><th>Pedido Mercus</th><th>Liberação Erp</th><th class="pd-th-filtro${estado.pedidos.semLib ? ' ativo' : ''}" data-pd-semlib title="Clique para ver só os pedidos sem liberação comercial (de novo para ver todos)">Liberação comercial ${estado.pedidos.semLib ? '✕' : '▾'}</th><th>Peso</th><th>Cubagem</th>
-        <th>Situação Wms</th><th>Data Inicial Wms</th><th>Expedição Wms</th><th>Qtd. Etiquetas</th><th>Data/Imp. Etq</th><th>Usuário (imprimiu)</th><th>Separador</th><th>Início da Separação</th><th>Final da Separação</th><th>Conferente</th><th>Início Conferência</th><th>Fim Conferência</th>
-        <th>Cancelado Wms</th><th>Nota Fiscal</th><th>Data de Emissão</th></tr></thead><tbody>
+        ${th('Número Pedido', 'pd-fixa')}${['Situação', 'Observações', 'CNPJ', 'Cliente', 'Nome Curto', 'Pedido Mercus', 'Liberação Erp'].map((c) => th(c)).join('')}${th('Liberação comercial')}${th('Peso')}${th('Cubagem')}
+        ${['Situação Wms', 'Data Inicial Wms', 'Expedição Wms', 'Qtd. Etiquetas', 'Data/Imp. Etq', 'Usuário (imprimiu)', 'Separador', 'Início da Separação', 'Final da Separação', 'Conferente', 'Início Conferência', 'Fim Conferência', 'Cancelado Wms', 'Nota Fiscal', 'Data de Emissão'].map((c) => th(c)).join('')}</tr></thead><tbody>
       ${d.pedidos.length ? d.pedidos.slice(0, 1000).map((p) => `<tr>
         <td class="pd-fixa"><b>${esc(p.pedido)}</b></td>${nw(`${sit(p.situacao)}${alertaCanc(p)}`)}<td title="${esc(p.obs || '')}"><div class="pd-flex" style="max-width:220px;">${obsCel(p)}</div></td>${nw(esc(cnpjF(p.cnpj) || '—'))}
         <td class="pd-corta" style="max-width:240px;" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}</td>
@@ -278,16 +306,43 @@
     const filtroTxt = d.filtro_erp?.filtrar
       ? `Status ERP <b>${esc(d.filtro_erp.estatus.join(', '))}</b>${d.filtro_erp.tipos.length ? ` · tipo <b>${esc(d.filtro_erp.tipos.join(', '))}</b>` : ''}`
       : 'Todos os pedidos do ERP';
-    cont.innerHTML = `<div class="nf-resumo pd-cartoes">
-        <div>Pedidos no período<b>${num(r.pedidos)}</b><span>${num(r.peso, 1)} kg${r.etiquetas ? ` · ${num(r.etiquetas)} etiquetas` : ''}</span></div>
-        <div>Aguardando nota<b>${num(r.aguardando_nota)}</b><span>${r.aguardando_mais_dias ? `${r.aguardando_mais_dias} há mais de 3 dias` : 'ainda não estão no WMS'}</span></div>
-        <div>Integrados<b>${num(r.integrados)}</b><span>${r.integrados_mais_dias ? `${r.integrados_mais_dias} há mais de 3 dias` : 'no WMS, a separar'}</span></div>
-        <div>Em separação / conferência<b>${num(r.em_separacao)}</b><span>no WMS</span></div>
-        <div>Separados<b>${num(r.separados)}</b><span>esperando a nota</span></div>
-        <div>Faturados<b>${num(d.contagem.Faturado + d.contagem['Em embarque'] + d.contagem['Coleta pedida'])}</b><span>ainda não saíram</span></div>
-        <div>Em trânsito / entregues<b>${num(d.contagem['Coletado / em trânsito'] + d.contagem.Entregue)}</b><span>${num(d.contagem.Entregue)} entregues</span></div></div>
+    // Ordena antes de desenhar (a tabela e o Excel usam a mesma ordem).
+    d.pedidos = ordenarLista(d.pedidos); ultimaLista = d.pedidos;
+    const faturados = d.contagem.Faturado + d.contagem['Em embarque'] + d.contagem['Coleta pedida'];
+    const parados = (r.aguardando_mais_dias || 0) + (r.integrados_mais_dias || 0);
+    const cancAtivos = d.pedidos.filter((p) => p.alerta_cancelado).length;
+    const semWms = d.pedidos.filter((p) => !p.tem_wms && ['Integrado', 'Em separação', 'Em conferência', 'Separado'].includes(p.situacao)).length;
+    // Fluxo do pedido em etapas (clique filtra pela situação; de novo, ou em Todos, volta a todos).
+    const COR_SIT = { 'Aguardando nota': '#64748b', Integrado: '#3d6ae6', 'Em separação': '#f97316', 'Em conferência': '#8b5cf6', Separado: '#0d9488', Faturado: '#16a34a', 'Em embarque': '#16a34a', 'Coleta pedida': '#16a34a', 'Coletado / em trânsito': '#0ea5e9', Entregue: '#22a35a', Cancelado: '#dc2626' };
+    const SUB = { 'Aguardando nota': r.aguardando_mais_dias ? `${num(r.aguardando_mais_dias)} há +3 dias` : 'não estão no WMS', Integrado: r.integrados_mais_dias ? `${num(r.integrados_mais_dias)} há +3 dias` : 'a separar', Separado: 'esperando a nota', Faturado: 'ainda não saíram', 'Coletado / em trânsito': 'a caminho', Entregue: 'no cliente' };
+    const sits = d.situacoes.filter((x) => d.contagem[x] || x === st.situacao);
+    const etapa = (nome, rot, qtd, sub, cor, i) => `<button class="mxa-aba${(st.situacao || '') === nome ? ' ativa' : ''}${nome === 'Cancelado' ? ' tem-verm' : ''}" style="--cor-et:${cor}" data-pd-sit="${esc(nome)}" title="${nome ? `Só os pedidos ${esc(nome.toLowerCase())}` : 'Todos os pedidos do período'}">
+        <i class="mxa-et-n">${i}</i><span>${esc(rot)}</span><b>${num(qtd)}</b><small>${esc(sub || '')}&nbsp;</small><i class="mxa-et-barra"></i></button>`;
+    const fluxo = `<div class="mxa-abas mxa-fluxo pd-fluxo">${etapa('', 'Todos', r.pedidos, `${num(r.peso, 0)} kg`, '#475569', '∑')}${sits.map((x, i) => `<span class="mxa-seta">${x === 'Cancelado' ? '' : '›'}</span>${etapa(x, x, d.contagem[x], SUB[x], COR_SIT[x] || '#3d6ae6', i + 1)}`).join('')}</div>`;
+    const al = [];
+    if (parados) al.push(`<a href="#" class="mxa-al ruim" data-pd-sit="${r.aguardando_mais_dias >= (r.integrados_mais_dias || 0) ? 'Aguardando nota' : 'Integrado'}"><i>⏱</i><span><b>${num(parados)}</b> parado(s) há mais de 3 dias <u>ver ›</u></span></a>`);
+    if (d.sem_lib_comercial) al.push(`<a href="#" class="mxa-al medio${st.semLib ? ' on' : ''}" data-pd-semlib><i>📧</i><span><b>${num(d.sem_lib_comercial)}</b> sem liberação comercial <u>${st.semLib ? 'tirar filtro ✕' : 'filtrar ›'}</u></span></a>`);
+    if (d.relib_comercial) al.push(`<a href="#" class="mxa-al${st.relib ? ' on' : ''}" data-pd-relib><i>🔁</i><span><b>${num(d.relib_comercial)}</b> com 2ª liberação <u>${st.relib ? 'tirar filtro ✕' : 'filtrar ›'}</u></span></a>`);
+    if (cancAtivos) al.push(`<a href="#" class="mxa-al ruim" data-pd-sit="Cancelado"><i>🚫</i><span><b>${num(cancAtivos)}</b> cancelado(s) no ERP ainda ativo(s) no WMS <u>ver ›</u></span></a>`);
+    if (semWms) al.push(`<a href="#" class="mxa-al medio" data-pd-sit="Integrado"><i>🔎</i><span><b>${num(semWms)}</b> sem dados do WMS <u>ver ›</u></span></a>`);
+    const opcoesOrd = Object.keys(CHAVES).map((c) => `<option value="${esc(c)}" ${ordem?.col === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    cont.innerHTML = `<div class="mxa-cab pd-cab">
+        <div class="mxa-cab-esq">
+          <div class="mxa-kpis">
+            <div class="mxa-coletado mxa-kpi" data-ic="📋" style="--ic:#3d6ae6"><span>Pedidos no período</span><b>${num(r.pedidos)}</b><small>${num(r.peso, 1)} kg${r.etiquetas ? ` · ${num(r.etiquetas)} etiquetas` : ''}</small></div>
+            <div class="mxa-coletado mxa-kpi" data-ic="⏱" style="--ic:${parados ? '#dc2626' : '#22a35a'}"><span>Parados há +3 dias</span><b class="${parados ? 'mx-txt-ruim' : ''}">${num(parados)}</b><small>${num(r.aguardando_mais_dias || 0)} sem nota · ${num(r.integrados_mais_dias || 0)} no WMS</small></div>
+            <div class="mxa-coletado mxa-kpi" data-ic="⚙" style="--ic:#f97316"><span>Separando</span><b>${num(r.em_separacao)}</b><small>${num(r.separados)} já separados</small></div>
+            <div class="mxa-coletado mxa-kpi" data-ic="🧾" style="--ic:#16a34a"><span>Faturados</span><b>${num(faturados)}</b><small>ainda não saíram</small></div>
+            <div class="mxa-coletado mxa-kpi" data-ic="🚚" style="--ic:#0ea5e9"><span>Em trânsito / entregues</span><b>${num(d.contagem['Coletado / em trânsito'] + d.contagem.Entregue)}</b><small>${num(d.contagem.Entregue)} entregues</small></div>
+          </div>
+          ${fluxo}
+        </div>
+        <div class="mxa-alertas${al.length ? '' : ' vazio'}"><h4>🔔 Atenção ${al.length ? `<em>${al.length}</em>` : ''}</h4>${al.join('') || '<p class="mxa-al-ok">Nada fora do normal 👍</p>'}</div>
+      </div>
       <div class="pd-barra">
-        ${chips(d, st)}
+        <div class="pd-ordenar" title="Ordenar a lista (também dá para clicar no título de qualquer coluna)">↕ Ordenar por
+          <select id="pdOrdCol" class="cte-entrada"><option value="">ordem normal</option>${opcoesOrd}</select>
+          <button id="pdOrdDir" class="btn btn-secundario pd-btn" ${ordem ? '' : 'disabled'} title="Inverter (crescente / decrescente)">${ordem?.dir === 'desc' ? '▼ decrescente' : '▲ crescente'}</button></div>
         <div class="pd-acoes">
           <span class="pd-periodo" title="Período (data do pedido)"><input type="date" id="pdDe" value="${esc(d.de)}"><span>até</span><input type="date" id="pdAte" value="${esc(d.ate)}"></span>
           <span class="pd-visao" title="Planilha: cada campo numa coluna. Resumida: campos agrupados.">
@@ -317,6 +372,11 @@
       ${tabelaPedidos(d)}`;
     ligar(st, desenharPedidos);
     ajustarRolagem();
+    cont.querySelectorAll('[data-pd-ord]').forEach((t) => t.addEventListener('click', () => {
+      const c = t.dataset.pdOrd; ordem = ordem?.col !== c ? { col: c, dir: 'asc' } : ordem.dir === 'asc' ? { col: c, dir: 'desc' } : null; salvarOrdem(); desenharPedidos().catch(erro);
+    }));
+    $('pdOrdCol')?.addEventListener('change', (e) => { ordem = e.target.value ? { col: e.target.value, dir: 'asc' } : null; salvarOrdem(); desenharPedidos().catch(erro); });
+    $('pdOrdDir')?.addEventListener('click', () => { if (!ordem) return; ordem = { ...ordem, dir: ordem.dir === 'desc' ? 'asc' : 'desc' }; salvarOrdem(); desenharPedidos().catch(erro); });
     const menu = $('pdMenu');
     $('pdMaisBtn')?.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('oculto'); });
     menu?.addEventListener('click', () => menu.classList.add('oculto'));

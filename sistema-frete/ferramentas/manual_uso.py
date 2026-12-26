@@ -595,6 +595,15 @@ def parte_uso(g):
                '(Importação do ERP), antes e depois da nota fiscal.'))
     s += h2('Pedidos (405)')
     s += lista([
+        '<b>Como a tela está organizada</b> (no mesmo formato da Mesa de operação): no alto, os números com ícone (Pedidos no período, '
+        'Parados há mais de 3 dias, Separando, Faturados e Em trânsito/entregues); embaixo, o <b>fluxo das situações</b> (Todos, Aguardando '
+        'nota, Integrado, Em separação, Em conferência, Separado, Faturado... Cancelado) com a quantidade de cada uma: clique numa etapa para '
+        'ver só ela e clique de novo para voltar a todos. À direita, o quadro <b>Atenção</b>: parados há mais de 3 dias, sem liberação '
+        'comercial e com 2ª liberação (estes dois ligam e desligam o filtro), cancelados no ERP ainda ativos no WMS e sem dados do WMS.',
+        '<b>Ordenar como quiser:</b> clique no título de qualquer coluna (Número Pedido, Cliente, Liberação Erp, Situação Wms, Separador, '
+        'Nota Fiscal...): o 1º clique ordena crescente (seta para cima), o 2º decrescente (seta para baixo) e o 3º volta à ordem normal. '
+        'Também dá para escolher em <b>Ordenar por</b>, acima da lista, com o botão crescente/decrescente. Os vazios ficam sempre no fim, '
+        'a ordem fica guardada no computador e o <b>Excel</b> sai na mesma ordem da tela.',
         'Cada pedido do período (data do pedido, padrão últimos 30 dias): os que já viraram nota e os que ainda estão só na planilha.',
         '<b>Topo da tela</b>: os cartões com os totais; uma barra com as situações (Todos, Aguardando nota...) à esquerda e, à direita, o '
         'período, Planilha/Resumida, <b>Atualizar do WMS</b>, <b>Excel</b> e o menu <b>⋯ Mais</b> (Liberação comercial em PDF, importar planilha do '

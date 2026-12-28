@@ -2969,3 +2969,22 @@ th.pd-ord { cursor: pointer; user-select: none; white-space: nowrap; }
 th.pd-ord:hover { color: var(--azul-texto); }
 th.pd-ord.ativa { color: var(--azul-texto); }
 .pd-ord-seta { font-size: 10px; opacity: .55; } th.pd-ord.ativa .pd-ord-seta { opacity: 1; }
+/* Mesa e Pedidos com pouco espaço (ficha do pedido aberta ao lado ou tela pequena): os blocos do alto se reorganizam
+   pela largura da própria área (container query), em vez de espremer o texto letra por letra. */
+#mxConteudo, #pdConteudo { container-type: inline-size; }
+@container (max-width: 1250px) {
+  .mxa-cab { flex-direction: column; }
+  .mxa-alertas, .pd-cab .mxa-alertas { width: auto; flex-direction: row !important; flex-wrap: wrap; column-gap: 18px; align-items: center; }
+  .mxa-alertas h4 { flex: 1 0 100%; }
+  .mxa-alertas .mxa-al { flex: 1 1 260px; border-top: 0 !important; }
+  .mxa-alertas .mxa-vivo { margin-top: 0; flex: 1 0 100%; }
+  .mxa-kpis { flex-wrap: wrap; }
+  .mxa-kpis > .mxa-kpi { flex: 1 1 190px; min-width: 190px; }
+  .mxa-kpis > .mxa-vol { flex: 1 1 100%; min-width: 300px; }
+  .mxa-fluxo { overflow-x: auto; }
+  .mxa-fluxo .mxa-aba { min-width: 104px; }
+}
+@container (max-width: 560px) {
+  .mxa-kpis > .mxa-kpi, .mxa-kpis > .mxa-vol { flex-basis: 100%; }
+  .mxa-seta { display: none; }
+}

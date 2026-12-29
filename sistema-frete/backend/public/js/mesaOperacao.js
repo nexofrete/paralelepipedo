@@ -1065,7 +1065,8 @@
       ['Fim da separação', p.sep_fim, ''],
       ['Início da conferência', p.conf_inicio, p.conferente ? `👤 ${p.conferente}` : '', blocoConf(p, lendo)],
       ['Fim da conferência', p.conf_fim, ''],
-      ['Nota fiscal', p.emissao_nf, p.nf ? `NF ${p.nf}` : ''],
+      // Com a nota no sistema, o número vira link para todas as informações da nota (protocolo, emitente, entrega, CT-e, eventos).
+      ['Nota fiscal', p.emissao_nf, p.nf && !p.id ? `NF ${p.nf}` : '', p.id && p.nf ? `<a href="#" class="mx-nf-link" data-mx-nf="${esc(p.id)}" title="Abre a nota com todas as informações">🧾 NF ${esc(p.nf)} <span>· ver tudo da nota ›</span></a>` : ''],
       ['Coleta / saída', p.data_saida, [p.transportadora, p.numero_cte ? `CT-e ${p.numero_cte}` : ''].filter(Boolean).join(' · ')],
       ['Entrega', p.data_entrega, p.previsao && !p.data_entrega ? `previsão ${dia(p.previsao)}${p.previsao < new Date().toISOString().slice(0, 10) ? ' (atrasada)' : ''}` : ''],
     ];
@@ -1132,7 +1133,8 @@
       await post('/prioridade', { pedido, ligar: true, motivo }).catch(erro); reabrir(); carregar().catch(() => {});
     });
     $('mxDesprio')?.addEventListener('click', async () => { await post('/prioridade', { pedido, ligar: false }).catch(erro); reabrir(); carregar().catch(() => {}); });
-    $('mxNota')?.addEventListener('click', () => { fecharFicha(); window.abrirNotaDetalhe?.(Number(p.id)); });
+    $('mxNota')?.addEventListener('click', () => window.abrirNotaDetalhe?.(Number(p.id)));
+    $('mxFicha').querySelectorAll('[data-mx-nf]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); window.abrirNotaDetalhe?.(Number(x.dataset.mxNf)); }));
     // Resumo do pedido para o WhatsApp (negrito com *): situação, expedição/Box, os passos feitos, o próximo e a observação.
     const etq = p.etiquetas_em || p.usuario ? `${p.impressao_tipo === 'mapa' ? 'Mapa impresso' : 'Etiquetas impressas'}${p.etiquetas_em ? ` em ${dh(p.etiquetas_em)}` : ''}${p.usuario ? ` por ${p.usuario}` : ''}${p.qtd_etiquetas != null && p.impressao_tipo !== 'mapa' ? ` (${p.qtd_etiquetas})` : ''}`
         : p.data_inicial && !p.cancelado ? 'Etiquetas (ou mapa) ainda não impressas' : '';

@@ -2989,3 +2989,5 @@ th.pd-ord.ativa { color: var(--azul-texto); }
   .mxa-seta { display: none; }
 }
 .pd-fora-filtro { margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: color-mix(in srgb, var(--azul) 10%, transparent); color: var(--texto); font-size: 12.5px; }
+.mx-linha .mx-nf-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--azul-texto); color: var(--azul-texto); font-weight: 600; font-size: 12.5px; text-decoration: none; }
+.mx-linha .mx-nf-link span { font-weight: 400; } .mx-linha .mx-nf-link:hover { background: color-mix(in srgb, var(--azul) 12%, transparent); }

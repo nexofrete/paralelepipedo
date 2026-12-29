@@ -400,8 +400,9 @@
       const c = ev.target.closest('[data-nf-corrigir]');
       if (c) corrigir(n, c.dataset.nfCorrigir, c.dataset.nfCorrigir === 'redespacho' ? (r || { nome: n.redespacho, cidade: n.cidade_redespacho }) : e, () => { fundo.remove(); carregar(paginaAtual).then(() => detalhe(id)); });
     });
-    const esc0 = (ev) => { if (ev.key === 'Escape' && document.body.contains(fundo)) { fundo.remove(); document.removeEventListener('keydown', esc0); } };
-    document.addEventListener('keydown', esc0);
+    // Esc fecha só a nota (aberta por cima da ficha da Mesa, a ficha continua); sem a nota na tela, o ouvinte sai.
+    const esc0 = (ev) => { if (!document.body.contains(fundo)) { document.removeEventListener('keydown', esc0, true); return; } if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); fundo.remove(); document.removeEventListener('keydown', esc0, true); } };
+    document.addEventListener('keydown', esc0, true);
     // Eventos da nota (cancelamento, Carta de Correção, Comprovante de Entrega...), com o XML de cada um.
     apiFetch(`/api/notas/${id}/eventos`).then((r) => (r.ok ? r.json() : [])).then((evs) => {
       const alvo = fundo.querySelector('#nfEventos');

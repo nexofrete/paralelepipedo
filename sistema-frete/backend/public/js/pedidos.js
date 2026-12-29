@@ -366,6 +366,7 @@
           ${pode ? '<input type="file" id="pdLibArq" accept=".pdf,application/pdf" multiple class="oculto"><input type="file" id="pdWmsArq" accept=".xlsx,.xls,.csv,.pdf" multiple class="oculto">' : ''}
         </div>
       </div>
+      ${d.fora_do_filtro ? '<div class="pd-fora-filtro">🔎 Achado fora do filtro (status do ERP e período): o pedido já mudou de status no ERP (por exemplo, faturado) ou é de antes do período. Clique no número para ver a nota, ou abra a ficha na Mesa de operação.</div>' : ''}
       <div class="pd-info"><span>${filtroTxt}</span><span id="pdErpSit"></span><span id="pdPastaSit"></span><span id="pdWmsSit"></span></div>
       <div id="pdWmsBarra" class="pd-wms-barra oculto"></div>
       <div id="pdWmsRes" style="font-size:12.5px; margin-top:6px;"></div>

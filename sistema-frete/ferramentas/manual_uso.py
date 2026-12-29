@@ -600,6 +600,8 @@ def parte_uso(g):
         'nota, Integrado, Em separação, Em conferência, Separado, Faturado... Cancelado) com a quantidade de cada uma: clique numa etapa para '
         'ver só ela e clique de novo para voltar a todos. À direita, o quadro <b>Atenção</b>: parados há mais de 3 dias, sem liberação '
         'comercial e com 2ª liberação (estes dois ligam e desligam o filtro), cancelados no ERP ainda ativos no WMS e sem dados do WMS.',
+        '<b>Busca que acha o pedido faturado:</b> se a busca não achar nada com o filtro de status do ERP e o período, o sistema procura de '
+        'novo em qualquer status e data (o pedido faturado no Alterdata muda de status) e avisa "Achado fora do filtro".',
         '<b>Ordenar como quiser:</b> clique no título de qualquer coluna (Número Pedido, Cliente, Liberação Erp, Situação Wms, Separador, '
         'Nota Fiscal...): o 1º clique ordena crescente (seta para cima), o 2º decrescente (seta para baixo) e o 3º volta à ordem normal. '
         'Também dá para escolher em <b>Ordenar por</b>, acima da lista, com o botão crescente/decrescente. Os vazios ficam sempre no fim, '
@@ -838,6 +840,9 @@ def parte_uso(g):
         'digite o número da NF, a chave, o CT-e, o pedido, o cliente ou a transportadora e as notas aparecem na hora, com a entrega; '
         'clique numa nota para ver a ficha dela sem sair da Mesa; Enter, ou "Abrir na Consulta de notas", abre a tela Consulta de notas '
         'com a busca). '
+        '<b>Pedido que já saiu da Mesa</b> (faturado, coletado ou entregue): digite o número em <b>Abrir pedido pelo número</b> e Enter. '
+        'A ficha abre com a linha do tempo inteira (até a nota, a coleta e a entrega), qualquer que seja o status do pedido no ERP e de '
+        'qualquer data; aceita também o número do Mercus. A busca da lista procura só na etapa aberta. '
         '<b>Como a tela está organizada:</b> no alto, os números do dia com ícone colorido (<b>Pode liberar</b>, que é o Controle de '
         'volumetria, Coletado hoje, Previsão do dia e <b>Emitidos hoje</b>); embaixo deles, o <b>fluxo em etapas</b> de 1 a 7 (Sem e-mail '
         'comercial, Liberados para emitir, Separação sem e com separador, Em conferência, Aguardando nota e Cancelados), cada etapa com o '

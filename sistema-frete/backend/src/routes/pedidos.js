@@ -9,7 +9,17 @@ const router = express.Router();
 const rota = (fn) => async (req, res) => {
   try { res.json(await fn(req)); } catch (err) { if (!err.status) console.error('[pedidos]', err.message); res.status(err.status || 500).json({ erro: err.status ? err.message : 'Erro ao carregar os pedidos.' }); }
 };
-router.get('/', autenticar, rota((req) => p.pedidos(req, req.query)));
+// Buscando por texto e nada achado com o filtro de status do ERP: procura de novo com qualquer status (o pedido faturado no
+// Alterdata muda de status e sumiria da busca), em qualquer data, e avisa com fora_do_filtro.
+router.get('/', autenticar, rota(async (req) => {
+  const q = { ...req.query, semFiltroErp: false };
+  const r = await p.pedidos(req, q);
+  if (!r.pedidos.length && String(q.busca || '').trim()) {
+    const r2 = await p.pedidos(req, { ...q, semFiltroErp: true, de: '2000-01-01', ate: '' });
+    if (r2.pedidos.length) return { ...r2, fora_do_filtro: true };
+  }
+  return r;
+}));
 router.get('/pre-notas', autenticar, rota((req) => p.prenotas(req, req.query)));
 // Filtro da tela Pedidos pelo status/tipo do pedido no ERP (quem edita registros muda).
 router.put('/config', autenticar, permitir('pode_editar_registros'), rota(async (req) => {

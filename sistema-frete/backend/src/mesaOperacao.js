@@ -157,9 +157,14 @@ async function painel(req, q = {}) {
 
 // Ficha do pedido: os dados da tela Pedidos, a prioridade e as tratativas.
 async function ficha(req, pedido) {
-  const r = await require('./pedidos').pedidos(req, { busca: String(pedido) });
-  const p = r.pedidos.find((x) => String(x.pedido) === String(pedido));
-  if (!p) throw Object.assign(new Error('Pedido não encontrado.'), { status: 404 });
+  // Qualquer status do ERP e qualquer data: depois de faturado, o pedido continua abrindo com a linha do tempo inteira.
+  const num = String(pedido).trim();
+  const r = await require('./pedidos').pedidos(req, { busca: num, de: '2000-01-01', semFiltroErp: true });
+  // Pelo nº do pedido; se não achar, pelo nº do Mercus (quando só um pedido tem esse número).
+  const mercus = r.pedidos.filter((x) => String(x.pedido_cliente || '').trim() === num);
+  const p = r.pedidos.find((x) => String(x.pedido) === num) || (mercus.length === 1 ? mercus[0] : null);
+  if (!p) throw Object.assign(new Error(`Pedido ${num} não encontrado: ele não veio na planilha do ERP (Timeline) nem no WMS. Confira o número.`), { status: 404 });
+  pedido = p.pedido;
   const prio = (await prioridades([String(pedido)])).get(String(pedido)) || null;
   const { rows: trat } = await pool.query(`SELECT chave, regra, status, responsavel_nome, to_char(assumido_em, 'YYYY-MM-DD HH24:MI') AS assumido_em,
       to_char(resolvido_em, 'YYYY-MM-DD HH24:MI') AS resolvido_em, resolvido_por, comentarios FROM mesa_tratativas WHERE numero_pedido = $1 ORDER BY criado_em DESC`, [String(pedido)]);

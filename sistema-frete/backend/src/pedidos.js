@@ -135,7 +135,8 @@ async function pedidos(req, q = {}) {
   // Sem data escolhida: os últimos 30 dias; buscando por texto, o último ano.
   const de = dataOk(q.de) || (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (String(q.busca || '').trim() ? 365 : 30)); return d.toISOString().slice(0, 10); })();
   const ate = dataOk(q.ate) || hoje;
-  const cfg = await config();
+  // semFiltroErp: a ficha de um pedido acha o pedido com qualquer status do ERP (faturado no Alterdata o status muda e sairia do filtro).
+  const cfg = q.semFiltroErp ? { ...(await config()), filtrar: false } : await config();
   // Busca: filtra já no banco (antes ia o ano inteiro e filtrava depois, lento e cortado no LIMIT). Os campos do WMS e a observação
   // são procurados antes, em pedidos_wms e pedidos_observacoes; o filtro final, mais abaixo, continua o mesmo.
   const busca = String(q.busca || '').trim().toUpperCase();

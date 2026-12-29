@@ -2988,3 +2988,4 @@ th.pd-ord.ativa { color: var(--azul-texto); }
   .mxa-kpis > .mxa-kpi, .mxa-kpis > .mxa-vol { flex-basis: 100%; }
   .mxa-seta { display: none; }
 }
+.pd-fora-filtro { margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: color-mix(in srgb, var(--azul) 10%, transparent); color: var(--texto); font-size: 12.5px; }

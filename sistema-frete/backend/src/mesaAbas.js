@@ -263,15 +263,48 @@ async function abas(req, q = {}) {
       livres: listas.emitir.filter((l) => !l.bloqueio && !l.emitido).length, dias_sem_mapa: diasSemMapa };
   }
 
+  // Cartão Todos: todos os pedidos, também os que já saíram das abas (faturados, coletados, entregues), com a etapa de cada um.
+  // Sem busca: os últimos 30 dias; com busca: qualquer data, por pedido, Mercus, cliente, CNPJ, NF, cidade, transportadora ou a chave
+  // da NF-e/CT-e (44 dígitos, lida pelo leitor). Qualquer status do ERP (o faturado muda de status no Alterdata), com os tipos escolhidos.
+  let todosLista = null; let todosTotal = null;
+  if (q.aba === 'todos') {
+    let termo = String(q.busca || '').trim();
+    if (buscaNum.length === 44) {
+      const { rows: [c] } = await pool.query(`SELECT numero_pedido FROM fretes WHERE (chave_nfe = $1 OR chave_cte = $1) AND NULLIF(TRIM(numero_pedido), '') IS NOT NULL LIMIT 1`, [buscaNum]).catch(() => ({ rows: [] }));
+      termo = c ? String(c.numero_pedido) : buscaNum;
+    }
+    const rt = await require('./pedidos').pedidos(req, termo ? { busca: termo, de: '2000-01-01', ate: hoje, semFiltroErp: 'status' } : { de: somarDias(hoje, -30), ate: hoje, semFiltroErp: 'status' });
+    const lista = rt.pedidos.filter((p) => q.reint !== '1' || (p.wms_integracoes || []).length > 1 || (p.lib_comercial_qtd || 0) > 1)
+      .sort((a, b) => String(b.data_pedido || '').localeCompare(String(a.data_pedido || '')) || String(b.pedido).localeCompare(String(a.pedido), 'pt-BR', { numeric: true }));
+    todosTotal = lista.length;
+    const nt = lista.slice(0, 500).map((p) => String(p.pedido)).filter((n) => !prioridade.has(n) || !emitido.has(n));
+    const { rows: pr2 } = await pool.query('SELECT numero_pedido, motivo FROM mesa_prioridades WHERE numero_pedido = ANY($1::text[])', [nt]).catch(() => ({ rows: [] }));
+    pr2.forEach((x) => prioridade.set(x.numero_pedido, x));
+    const { rows: em2 } = await pool.query(`SELECT numero_pedido, to_char(emitido_em, 'YYYY-MM-DD HH24:MI') AS em, usuario_nome FROM mesa_emissoes WHERE numero_pedido = ANY($1::text[])`, [nt]).catch(() => ({ rows: [] }));
+    em2.forEach((e) => emitido.set(e.numero_pedido, e));
+    // Em que aba o pedido está (a mesma regra do laço das abas); sem aba = já saiu da mesa (faturado, coletado, entregue...).
+    const abaDe = (p) => {
+      if (p.situacao === 'Cancelado') return p.tem_wms || p.sep_inicio || emitido.has(String(p.pedido)) ? 'cancelados' : null;
+      if (['Aguardando nota', 'Integrado'].includes(p.situacao) && !p.sep_inicio) return p.lib_comercial ? 'emitir' : 'sem_lib';
+      if (p.situacao === 'Em separação') return p.separador ? 'sep_com' : 'sep_sem';
+      if (p.situacao === 'Em conferência' || (p.situacao === 'Separado' && p.sep_fim && !p.conf_fim && !finalizadoWms(p))) return 'nao_conferiu';
+      if (p.situacao === 'Separado') return 'nao_faturou';
+      return null;
+    };
+    todosLista = lista.slice(0, 500).map((p) => linha('todos', p, p.data_pedido ? `${p.data_pedido} 00:00` : null, {
+      etapa_aba: abaDe(p), etapa: p.situacao || '—', data_pedido: p.data_pedido || null, tem_nota: !!p.tem_nota, emissao_nf: p.emissao_nf || null,
+      data_saida: p.data_saida || null, data_entrega: p.data_entrega || null, previsao: p.previsao || null, numero_cte: p.numero_cte || null }));
+  }
+
   return {
     ...extras,
-    volumetria, coletado_hoje: coletadoHoje,
+    volumetria, todos_total: todosTotal, pendentes_total: Object.values(listas).reduce((t, l) => t + l.length, 0), coletado_hoje: coletadoHoje,
     agora, capacidade, capacidade_do_dia: caps.hoje != null, capacidade_motivo: caps.motivo, capacidade_padrao: caps.padrao, capacidade_amanha: caps.amanha, na_expedicao: emAndamento, na_expedicao_pedidos: naExpedicao.length, pode_mandar: podeMandar,
     abas: ABAS.map((a) => ({ ...a, total: listas[a.id].length, vermelhos: listas[a.id].filter((l) => l.vermelho).length, limite: cfg.limites[a.id],
       volumes: listas[a.id].reduce((t, l) => t + (l.volumes || 0), 0),
       entraram_hoje: mov.valido ? mov.entraram[a.id] || 0 : null, sairam_hoje: mov.valido ? mov.sairam[a.id] || 0 : null })),
     vistos_desde: mov.desde,
-    linhas: listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'sem_lib'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
+    linhas: todosLista || listas[ABAS.some((a) => a.id === q.aba) ? q.aba : 'sem_lib'].slice(0, 500), motivos: cfg.motivos, limites: cfg.limites,
   };
 }
 

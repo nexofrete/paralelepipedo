@@ -2991,3 +2991,12 @@ th.pd-ord.ativa { color: var(--azul-texto); }
 .pd-fora-filtro { margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: color-mix(in srgb, var(--azul) 10%, transparent); color: var(--texto); font-size: 12.5px; }
 .mx-linha .mx-nf-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--azul-texto); color: var(--azul-texto); font-weight: 600; font-size: 12.5px; text-decoration: none; }
 .mx-linha .mx-nf-link span { font-weight: 400; } .mx-linha .mx-nf-link:hover { background: color-mix(in srgb, var(--azul) 12%, transparent); }
+.mxa-fluxo .mxa-todos .mxa-et-n { font-style: normal; }
+.mxa-seta-todos { width: 1px; align-self: stretch; margin: 8px 6px; background: var(--borda); }
+.mxa-tab .mxa-etapa { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none;
+  color: var(--cor-et); background: color-mix(in srgb, var(--cor-et) 13%, transparent); border: 1px solid color-mix(in srgb, var(--cor-et) 35%, transparent); }
+html.tema-claro .mxa-tab .mxa-etapa { color: color-mix(in srgb, var(--cor-et) 80%, #000); }
+.mxa-tab a.mxa-etapa:hover { background: color-mix(in srgb, var(--cor-et) 22%, transparent); }
+.mxa-tab .mxa-nf { color: var(--azul-texto); font-weight: 600; text-decoration: none; white-space: nowrap; } .mxa-tab .mxa-nf:hover { text-decoration: underline; }
+.mxa-tab .mxa-etapa { color: color-mix(in srgb, var(--cor-et) 65%, #fff); }
+html.tema-claro .mxa-tab .mxa-etapa { color: color-mix(in srgb, var(--cor-et) 80%, #000); }

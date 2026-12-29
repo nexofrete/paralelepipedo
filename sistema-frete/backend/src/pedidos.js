@@ -128,7 +128,7 @@ async function salvarConfig(b = {}, usuario) {
     ON CONFLICT (id) DO UPDATE SET filtrar = $1, estatus = $2, tipos = $3, atualizado_em = NOW(), usuario_nome = $4`, [b.filtrar !== false, estatus.length ? estatus : ['A'], tipos, usuario?.nome || null]);
   return config();
 }
-const passaFiltro = (cfg, estatus, tipo) => !cfg.filtrar || (!!estatus && cfg.estatus.includes(String(estatus).toUpperCase()) && (!cfg.tipos.length || (!!tipo && cfg.tipos.includes(String(tipo).toUpperCase()))));
+const passaFiltro = (cfg, estatus, tipo) => !cfg.filtrar || ((!cfg.estatus.length || (!!estatus && cfg.estatus.includes(String(estatus).toUpperCase()))) && (!cfg.tipos.length || (!!tipo && cfg.tipos.includes(String(tipo).toUpperCase()))));
 
 async function pedidos(req, q = {}) {
   const hoje = hojeSP();
@@ -136,7 +136,9 @@ async function pedidos(req, q = {}) {
   const de = dataOk(q.de) || (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (String(q.busca || '').trim() ? 365 : 30)); return d.toISOString().slice(0, 10); })();
   const ate = dataOk(q.ate) || hoje;
   // semFiltroErp: a ficha de um pedido acha o pedido com qualquer status do ERP (faturado no Alterdata o status muda e sairia do filtro).
-  const cfg = q.semFiltroErp ? { ...(await config()), filtrar: false } : await config();
+  // semFiltroErp 'status': qualquer status, mas mantém os tipos de pedido escolhidos (o cartão Todos da Mesa).
+  const cfg0 = await config();
+  const cfg = q.semFiltroErp === 'status' ? { ...cfg0, estatus: [] } : q.semFiltroErp ? { ...cfg0, filtrar: false } : cfg0;
   // Busca: filtra já no banco (antes ia o ano inteiro e filtrava depois, lento e cortado no LIMIT). Os campos do WMS e a observação
   // são procurados antes, em pedidos_wms e pedidos_observacoes; o filtro final, mais abaixo, continua o mesmo.
   const busca = String(q.busca || '').trim().toUpperCase();
@@ -161,7 +163,7 @@ async function pedidos(req, q = {}) {
       (f.nf_cancelada IS TRUE OR COALESCE(f.status, '') = 'Cancelado' OR UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C') AS cancelado, UPPER(COALESCE(f.erp_estatus_pedido, '')) = 'C' AS cancelado_erp
     FROM fretes f WHERE f.frete_principal_id IS NULL AND NULLIF(TRIM(f.numero_pedido), '') IS NOT NULL AND f.nf_entrada IS NOT TRUE
       AND COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) BETWEEN $1::date AND $2::date
-      AND (NOT $3::boolean OR ((UPPER(f.erp_estatus_pedido) = ANY($4::text[]) OR UPPER(f.erp_estatus_pedido) = 'C') AND (cardinality($5::text[]) = 0 OR UPPER(f.erp_tipo_pedido) = ANY($5::text[]))))
+      AND (NOT $3::boolean OR ((cardinality($4::text[]) = 0 OR UPPER(f.erp_estatus_pedido) = ANY($4::text[]) OR UPPER(f.erp_estatus_pedido) = 'C') AND (cardinality($5::text[]) = 0 OR UPPER(f.erp_tipo_pedido) = ANY($5::text[]))))
       AND ($6::text IS NULL OR f.numero_pedido = ANY($8::text[]) OR ($7::text <> '' AND f.cliente_documento LIKE '%' || $7 || '%')
         OR UPPER(concat_ws(' ', f.numero_pedido, f.pedido_mercus, f.cliente, f.cliente_nome_curto, f.cliente_documento, LTRIM(f.numero_nf, '0'), f.cidade, f.transportadora_cte, f.transportadora, f.transportadora_nfe)) LIKE $6)
     ORDER BY COALESCE(f.data_pedido, f.data_emissao_nf, f.criado_em::date) DESC, f.numero_pedido DESC LIMIT 5000`, [de, ate, cfg.filtrar, cfg.estatus, cfg.tipos, like, buscaDig, achados]).catch((e) => { console.error('[pedidos]', e.message); return { rows: [] }; });

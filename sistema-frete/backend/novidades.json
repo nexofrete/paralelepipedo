@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Mesa de operação: novo cartão Todos os pedidos no começo do fluxo, com todos os pedidos (também faturados, coletados e entregues) e a etapa de cada um; a busca acha em qualquer data pelo pedido, NF, chave da nota ou cliente, a NF abre a nota e a etapa leva à aba. Os campos Abrir pedido e Consultar nota saíram do alto da Mesa.",
         "Ficha do pedido (Mesa): o número da nota fiscal é clicável e abre todas as informações da nota por cima da ficha; Esc fecha só a nota.",
         "Pedido já faturado: o Abrir pedido pelo número da Mesa abre a ficha completa em qualquer status do ERP e data (também pelo nº do Mercus), e a busca da tela Pedidos acha o pedido fora do filtro de status, com aviso.",
         "Mesa de operação: com a ficha do pedido aberta ao lado (ou em tela menor), os números, o fluxo e os alertas se reorganizam em vez de ficarem espremidos.",

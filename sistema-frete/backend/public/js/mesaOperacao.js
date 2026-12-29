@@ -1186,5 +1186,11 @@
     });
     $('mxFicha').querySelectorAll('[data-mx-t]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.mxT, b.dataset.chave, async () => { await reabrir(); carregar().catch(() => {}); }).catch(erro)));
   }
+  // Ficha aberta fora da Mesa (ex.: Pré-notas): Esc fecha (com outra janela por cima, como a nota, ela fecha primeiro).
+  document.addEventListener('keydown', (e) => {
+    const m = $('modalMesa');
+    if (e.key !== 'Escape' || !m || m.classList.contains('oculto') || !sec.classList.contains('oculto') || document.querySelector('.nfd, .dlg-fundo, .mxa-editor, #mxaHistPop')) return;
+    e.preventDefault(); e.stopPropagation(); fecharFicha();
+  }, true);
   window.nexoMesa = { abrirFicha, alvo };
 })();

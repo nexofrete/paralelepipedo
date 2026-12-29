@@ -1144,6 +1144,15 @@ def parte_uso(g):
         'destino ou cliente); e Cancelada no ERP.',
         'Os cartões somam o valor esperando faturamento, as paradas, as faturadas com diferença e quantos dias, em média, vão do pedido à '
         'nota. A comparação completa, campo a campo, está no relatório 87 (Controle operacional).',
+        '<b>A lista cabe na tela</b>, sem rolar para o lado: a data do pedido fica com a data em que a planilha chegou embaixo (Datas), e o '
+        'cliente com o destino e a transportadora embaixo (Cliente / destino). A Situação aparece como selo colorido: vermelho para parada, '
+        'amarelo para a faturar, azul para NF sem XML, verde para faturada e confere, laranja para faturada e mudou, cinza para cancelada. '
+        'O título das colunas fica fixo ao rolar a lista.',
+        '<b>Ficha ao lado</b>: clique na linha para ver a pré-nota inteira à direita (situação, o que mudou, destino, transportadora, valor, '
+        'volumes, peso, datas, NF-e e os dias). As setas para cima e para baixo trocam a pré-nota; Esc ou o X fecham. Botões: <b>Ficha do '
+        'pedido</b> (a linha do tempo completa da Mesa de operação), <b>Ver a nota</b> (quando já faturada) e <b>Copiar</b>.',
+        '<b>Colunas</b> (no alto, à direita): marque e desmarque as colunas que quer ver (o Pedido fica sempre). <b>Compacta</b> deixa as '
+        'linhas mais baixas para caber mais pré-notas. As duas escolhas ficam guardadas neste computador.',
     ])
 
     s += h1('15. Tabelas de preço e o cálculo do frete')

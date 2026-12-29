@@ -813,25 +813,101 @@
     });
   }
 
+  // ---------- Pré-notas: a tabela cabe na tela (colunas juntadas), título fixo, selo colorido, ficha ao lado, Colunas e Compacta ----------
+  const PN_COLS = [
+    ['pedido', 'Pedido'], ['datas', 'Datas'], ['cliente', 'Cliente / destino'], ['valor', 'Valor'], ['vol', 'Vol. / peso'], ['nfe', 'NF-e'], ['dias', 'Dias'], ['situacao', 'Situação'],
+  ];
+  const lsPn = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofretePrenotas.${k}`); localStorage.setItem(`nexofretePrenotas.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
+  const pnOcultas = () => { try { return new Set(JSON.parse(lsPn('ocultas') || '[]')); } catch (e) { return new Set(); } };
+  const PN_COR = { 'A faturar': 'ambar', 'Parada sem faturar': 'vermelho', 'NF sem XML': 'azul', 'Faturada, confere': 'verde', 'Faturada, mudou': 'laranja', 'Cancelada no ERP': 'cinza' };
+  const pnSelo = (s) => `<span class="pn-st pn-st-${PN_COR[s] || 'cinza'}">${esc(s || '—')}</span>`;
+  const pnChave = (p) => String(p.id ? `nf${p.id}` : `pd${p.pedido}`);
+  let pnLista = []; let pnSel = null; let pnMenuAberto = false; let pnResumo = ''; let pnChips = '';
+  const pnDifValor = (p) => p.faturada && p.valor_nf != null && p.valor != null && Math.abs(p.valor_nf - p.valor) > 0.01;
+  const PN_CEL = {
+    pedido: (p) => `<b>${esc(p.pedido || '—')}</b>${p.pedido_cliente ? `<small>cliente ${esc(p.pedido_cliente)}</small>` : ''}`,
+    datas: (p) => `${dia(p.data_pedido)}<small>recebida ${p.recebida_em ? esc(dia(p.recebida_em).slice(0, 5)) : '—'}</small>`,
+    cliente: (p) => `<span class="pn-cli" title="${esc(p.cliente || '')}">${esc(p.cliente || '—')}</span><small>${esc([p.destino, p.transportadora].filter(Boolean).join(' · ') || '—')}</small>`,
+    valor: (p) => `${p.valor == null ? '—' : num(p.valor, 2)}${pnDifValor(p) ? `<small>NF ${num(p.valor_nf, 2)}</small>` : ''}`,
+    vol: (p) => `${p.volumes == null ? '—' : `${num(p.volumes)} vol.`}${p.peso ? `<small>${num(p.peso, 1)} kg</small>` : ''}`,
+    nfe: (p) => (p.id ? `<a href="#" data-pd-nota="${p.id}">${esc(p.numero_nf)}</a><small>${dia(p.emissao_nf)}</small>` : esc(p.numero_nf || '—')),
+    dias: (p) => (p.dias == null ? '—' : num(p.dias)),
+    situacao: (p) => `${pnSelo(p.situacao)}${p.divergencias?.length ? `<small>mudou: ${esc(p.divergencias.join(', '))}</small>` : ''}`,
+  };
+  const PN_NUM = new Set(['valor', 'vol', 'dias']);
+  function pnFicha(p) {
+    const lin = (r, v) => `<div class="pn-f-l"><span>${r}</span><b>${v}</b></div>`;
+    return `<div class="pn-f-cab"><div><h3>Pré-nota ${esc(p.pedido || '—')}</h3><small>${esc(p.cliente || '—')}</small></div><button type="button" class="pn-f-x" data-pn-fechar title="Fechar (Esc)">✕</button></div>
+      <div class="pn-f-dica">↑ ↓ trocam · Esc fecha</div>
+      ${lin('Situação', pnSelo(p.situacao))}
+      ${p.divergencias?.length ? lin('Mudou na nota', esc(p.divergencias.join(', '))) : ''}
+      ${p.pedido_cliente ? lin('Pedido do cliente', esc(p.pedido_cliente)) : ''}
+      ${lin('Destino', esc(p.destino || '—'))}${lin('Transportadora', esc(p.transportadora || '—'))}
+      ${lin('Valor', `${moeda(p.valor)}${pnDifValor(p) ? ` <small>(NF ${moeda(p.valor_nf)})</small>` : ''}`)}
+      ${lin('Volumes / peso', `${p.volumes == null ? '—' : `${num(p.volumes)} vol.`}${p.peso ? ` · ${num(p.peso, 1)} kg` : ''}`)}
+      ${p.cubagem ? lin('Cubagem', `${num(p.cubagem, 3)} m³`) : ''}${p.cif_fob ? lin('Frete', esc(p.cif_fob)) : ''}
+      ${lin('Pedido em', dia(p.data_pedido))}${lin('Recebida em', dia(p.recebida_em))}
+      ${lin('NF-e', p.numero_nf ? `${esc(p.numero_nf)}${p.emissao_nf ? ` <small>${dia(p.emissao_nf)}</small>` : ''}` : '—')}
+      ${lin(p.faturada ? 'Do pedido à nota' : 'Esperando há', p.dias == null ? '—' : `${num(p.dias)} dia(s)`)}
+      <div class="pn-f-bts">${p.pedido && window.nexoMesa ? '<button type="button" class="btn btn-secundario" data-pn-mesa>📋 Ficha do pedido</button>' : ''}${p.id ? `<button type="button" class="btn btn-secundario" data-pd-nota="${p.id}">🧾 Ver a nota</button>` : ''}<button type="button" class="btn btn-secundario" data-pn-copiar>Copiar</button></div>`;
+  }
   async function desenharPrenotas() {
     const st = estado.prenotas;
     const d = await pedirLista(`/pre-notas?${new URLSearchParams({ situacao: st.situacao, busca: st.busca })}`);
     if (!d) return;
+    pnLista = d.prenotas.slice(0, 1000);
+    if (pnSel && !pnLista.some((p) => pnChave(p) === pnSel)) pnSel = null;
     const r = d.resumo;
-    cont.innerHTML = `<div class="nf-resumo">
+    const resumo = `<div class="nf-resumo">
         <div>Esperando faturamento<b>${num(r.abertas)}</b><span>${moeda(r.valor_aberto)}</span></div>
         <div class="${r.paradas ? 'ex-alerta' : ''}">Paradas sem faturar<b>${num(r.paradas)}</b><span>há mais de ${d.dias_parada} dias</span></div>
         <div>Faturadas com diferença<b>${num(r.com_diferenca)}</b><span>últimos 60 dias</span></div>
-        <div>Do pedido à nota (média)<b>${r.dias_ate_faturar == null ? '—' : `${num(r.dias_ate_faturar, 1)} d`}</b><span>&nbsp;</span></div></div>
-      <div class="pa-topo" style="margin-top:12px;">${chips(d, st)}</div>
-      <div class="painel" style="padding:0; overflow-x:auto; margin-top:10px;"><table class="tabela"><thead><tr><th>Pedido</th><th>Data do pedido</th><th>Recebida em</th><th>Cliente</th><th>Destino</th><th>Valor</th><th>Vol. / peso</th><th>Transportadora</th><th>NF-e</th><th>Dias</th><th>Situação</th></tr></thead><tbody>
-      ${d.prenotas.length ? d.prenotas.slice(0, 1000).map((p) => `<tr><td><b>${esc(p.pedido || '—')}</b>${p.pedido_cliente ? `<br><small style="color:var(--texto-fraco);">cliente: ${esc(p.pedido_cliente)}</small>` : ''}</td><td>${dia(p.data_pedido)}</td><td>${dia(p.recebida_em)}</td>
-        <td>${esc(p.cliente)}</td><td>${esc(p.destino)}</td><td>${moeda(p.valor)}${p.faturada && p.valor_nf != null && p.valor != null && Math.abs(p.valor_nf - p.valor) > 0.01 ? `<br><small>NF: ${moeda(p.valor_nf)}</small>` : ''}</td><td>${num(p.volumes)} vol.<br><small>${num(p.peso, 1)} kg</small></td>
-        <td>${esc(p.transportadora || '—')}</td><td>${p.id ? `<a href="#" data-pd-nota="${p.id}">${esc(p.numero_nf)}</a><br><small>${dia(p.emissao_nf)}</small>` : esc(p.numero_nf || '—')}</td>
-        <td>${p.dias == null ? '—' : num(p.dias)}</td><td>${sit(p.situacao)}${p.divergencias?.length ? `<br><small>mudou: ${esc(p.divergencias.join(', '))}</small>` : ''}</td></tr>`).join('')
-        : '<tr><td colspan="11" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhuma pré-nota. Elas entram pela planilha do ERP (Importação do ERP).</td></tr>'}
-      </tbody></table></div>
-      <p style="font-size:12px; color:var(--texto-fraco);">Faturadas: "Dias" é do pedido até a nota. Esperando: "Dias" é desde o pedido (ou desde que a planilha chegou). A comparação completa está no relatório 87 (Controle operacional).</p>`;
-    ligar(st, desenharPrenotas);
+        <div>Do pedido à nota (média)<b>${r.dias_ate_faturar == null ? '—' : `${num(r.dias_ate_faturar, 1)} d`}</b><span>&nbsp;</span></div></div>`;
+    pnResumo = resumo; pnChips = chips(d, st);
+    pnDesenhar(st);
   }
+  function pnDesenhar(st) {
+    const ocultas = pnOcultas(); const cols = PN_COLS.filter(([k]) => k === 'pedido' || !ocultas.has(k));
+    const compacta = lsPn('compacta') === '1';
+    const rolagem = cont.querySelector('.pn-rol')?.scrollTop || 0;
+    const sel = pnLista.find((p) => pnChave(p) === pnSel);
+    const menu = `<div class="pd-mais pn-colunas"><button class="btn btn-secundario mx-btn" id="pnColBtn" title="Escolher as colunas da lista (fica guardado neste computador)">⚙ Colunas</button>
+        <div class="pd-menu ${pnMenuAberto ? '' : 'oculto'}" id="pnColMenu">${PN_COLS.filter(([k]) => k !== 'pedido').map(([k, t]) => `<label><input type="checkbox" data-pn-col="${k}" ${ocultas.has(k) ? '' : 'checked'}> ${esc(t)}</label>`).join('')}</div></div>
+      <button class="btn btn-secundario mx-btn${compacta ? ' ativo' : ''}" id="pnCompacta" title="Linhas mais baixas, para caber mais pré-notas na tela">↕ ${compacta ? 'Normal' : 'Compacta'}</button>`;
+    cont.innerHTML = `${pnResumo}
+      <div class="pa-topo pn-topo" style="margin-top:12px;">${pnChips}<div class="pn-topo-dir">${menu}</div></div>
+      <div class="pn-wrap${sel ? ' com-ficha' : ''}">
+        <div class="painel pn-lista"><div class="pn-rol"><table class="tabela pn-tab${compacta ? ' compacta' : ''}"><thead><tr>${cols.map(([k, t]) => `<th class="${PN_NUM.has(k) ? 'n' : ''}">${esc(t)}</th>`).join('')}</tr></thead><tbody>
+        ${pnLista.length ? pnLista.map((p) => `<tr data-pn="${esc(pnChave(p))}" class="${pnChave(p) === pnSel ? 'pn-sel' : ''}">${cols.map(([k]) => `<td class="pn-c-${k}${PN_NUM.has(k) ? ' n' : ''}">${PN_CEL[k](p)}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${cols.length}" style="text-align:center; padding:22px; color:var(--texto-fraco);">Nenhuma pré-nota. Elas entram pela planilha do ERP (Importação do ERP).</td></tr>`}
+        </tbody></table></div></div>
+        ${sel ? `<aside class="painel pn-ficha">${pnFicha(sel)}</aside>` : ''}
+      </div>
+      <p style="font-size:12px; color:var(--texto-fraco);">Clique na linha para ver a pré-nota ao lado. Faturadas: "Dias" é do pedido até a nota. Esperando: "Dias" é desde o pedido (ou desde que a planilha chegou). A comparação completa está no relatório 87 (Controle operacional).</p>`;
+    const rol = cont.querySelector('.pn-rol'); if (rol) rol.scrollTop = rolagem;
+    ligar(st, desenharPrenotas);
+    cont.querySelectorAll('tr[data-pn]').forEach((tr) => tr.addEventListener('click', (e) => { if (e.target.closest('a, button, input')) return; pnSel = pnSel === tr.dataset.pn ? null : tr.dataset.pn; pnDesenhar(st); }));
+    cont.querySelector('[data-pn-fechar]')?.addEventListener('click', () => { pnSel = null; pnDesenhar(st); });
+    cont.querySelector('[data-pn-mesa]')?.addEventListener('click', () => window.nexoMesa.abrirFicha(sel.pedido).catch(erro));
+    cont.querySelector('[data-pn-copiar]')?.addEventListener('click', async () => {
+      const t = [`Pré-nota ${sel.pedido || ''} · ${sel.cliente || ''}`, `Situação: ${sel.situacao}`, `Destino: ${sel.destino || '—'} · ${sel.transportadora || '—'}`, `Valor: ${moeda(sel.valor)} · ${num(sel.volumes)} vol.`, sel.numero_nf ? `NF-e ${sel.numero_nf}` : ''].filter(Boolean).join('\n');
+      try { await navigator.clipboard.writeText(t); mostrarAlerta('Copiado.', { tipo: 'sucesso' }); } catch (e) { erro(new Error('Não consegui copiar.')); }
+    });
+    $('pnColBtn').addEventListener('click', (e) => { e.stopPropagation(); pnMenuAberto = !pnMenuAberto; $('pnColMenu').classList.toggle('oculto', !pnMenuAberto); });
+    $('pnColMenu').addEventListener('click', (e) => e.stopPropagation());
+    cont.querySelectorAll('[data-pn-col]').forEach((c) => c.addEventListener('change', () => { const o = pnOcultas(); if (c.checked) o.delete(c.dataset.pnCol); else o.add(c.dataset.pnCol); lsPn('ocultas', JSON.stringify([...o])); pnDesenhar(st); }));
+    $('pnCompacta').addEventListener('click', () => { lsPn('compacta', lsPn('compacta') === '1' ? '0' : '1'); pnDesenhar(st); });
+    cont.querySelector('tr.pn-sel')?.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('click', () => { if (pnMenuAberto) { pnMenuAberto = false; $('pnColMenu')?.classList.add('oculto'); } });
+  // Teclado com a ficha aberta: ↑ ↓ trocam a pré-nota, Esc fecha (fora de campos e sem outra janela por cima).
+  document.addEventListener('keydown', (e) => {
+    if (aba !== 'prenotas' || !pnSel || !cont.querySelector('.pn-ficha') || cont.offsetParent === null) return;
+    const a = e.target; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+    if ([...document.querySelectorAll('.modal-overlay')].some((m) => !m.classList.contains('oculto') && getComputedStyle(m).display !== 'none')) return;
+    const i = pnLista.findIndex((p) => pnChave(p) === pnSel);
+    if (e.key === 'Escape') { e.preventDefault(); pnSel = null; pnDesenhar(estado.prenotas); }
+    else if (e.key === 'ArrowDown' && i < pnLista.length - 1) { e.preventDefault(); pnSel = pnChave(pnLista[i + 1]); pnDesenhar(estado.prenotas); }
+    else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); pnSel = pnChave(pnLista[i - 1]); pnDesenhar(estado.prenotas); }
+  });
 })();

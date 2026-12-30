@@ -5,6 +5,7 @@
       "versao": "1.74.0",
       "titulo": "Pátio e portaria",
       "itens": [
+        "Relatório 107 agora é Conferidos e ainda sem nota fiscal: só entram os pedidos com a conferência finalizada no WMS (antes entravam separados sem conferência); o tempo conta do fim da conferência, com o conferente e o status do WMS.",
         "Pré-notas fiscais: a lista cabe na tela sem rolar para o lado (colunas juntadas), com a situação em selo colorido, título fixo, ficha da pré-nota ao lado ao clicar na linha, escolha de colunas e modo compacto.",
         "Mesa de operação: novo cartão Todos os pedidos no começo do fluxo, com todos os pedidos (também faturados, coletados e entregues) e a etapa de cada um; a busca acha em qualquer data pelo pedido, NF, chave da nota ou cliente, a NF abre a nota e a etapa leva à aba. Os campos Abrir pedido e Consultar nota saíram do alto da Mesa.",
         "Ficha do pedido (Mesa): o número da nota fiscal é clicável e abre todas as informações da nota por cima da ficha; Esc fecha só a nota.",

@@ -2,7 +2,7 @@
 // Excel, PDF, impressão, totalizador, gráfico e drill-down das outras telas de relatórios); rota /api/relatorios-pedidos.
 // Os dados vêm da tela Pedidos (src/pedidos.js: planilha Timeline do ERP + WMS + liberação comercial + observações), com
 // o mesmo filtro de status/tipo do ERP e a mesma restrição de cliente do usuário.
-//  107 Separados e ainda sem nota fiscal          108 Em separação sem separador apontado
+//  107 Conferidos e ainda sem nota fiscal         108 Em separação sem separador apontado
 //  109 Liberados aguardando separação (fila)      110 Tempo de cada etapa (do pedido à coleta)
 //  111 Produtividade por separador                112 Pedidos parados além do limite (gargalos)
 //  113 Resumo por situação                        114 Pedidos com observação
@@ -49,17 +49,20 @@ module.exports = function criar() {
   // 107 ---------------------------------------------------------------------------------------------------------------
   async function separadosSemNota(req, q) {
     const agora = agoraSP();
-    const linhas = (await recentes(req, q)).filter((p) => p.situacao === 'Separado').map((p) => {
-      const fim = p.sep_fim || p.exp_fim || p.etiquetas_em || null; const h = horas(fim, agora);
+    // Só com a conferência finalizada: o fim da conferência lido do WMS ou o status CONFERIDO/FINALIZADO. O separado que ainda não
+    // conferiu (só com o fim da separação, ou com a situação vinda da impressão) fica de fora: ainda não está pronto para faturar.
+    const conferido = (p) => !!p.conf_fim || /CONFERIDO|FINALIZ/.test(norm(p.status_wms));
+    const linhas = (await recentes(req, q)).filter((p) => p.situacao === 'Separado' && conferido(p)).map((p) => {
+      const fim = p.conf_fim || p.exp_fim || p.sep_fim || null; const h = horas(fim, agora);
       const nfSemXml = !!p.nf;
-      return { ...base(p), separador: p.separador, sep_fim: p.sep_fim, etiquetas_em: p.etiquetas_em, qtd_etiquetas: p.qtd_etiquetas, nf: p.nf || null, horas: h, situacao: faixa(h),
-        decisao: nfSemXml ? 'NF emitida no ERP sem XML aqui: conferir a importação da nota' : h != null && h > 24 ? 'Cobrar o faturamento (separado há mais de 1 dia)' : 'Faturar' };
+      return { ...base(p), separador: p.separador, conferente: p.conferente || null, conf_fim: p.conf_fim || null, status_wms: p.status_wms || null, sep_fim: p.sep_fim, etiquetas_em: p.etiquetas_em, qtd_etiquetas: p.qtd_etiquetas, nf: p.nf || null, horas: h, situacao: faixa(h),
+        decisao: nfSemXml ? 'NF emitida no ERP sem XML aqui: conferir a importação da nota' : h != null && h > 24 ? 'Cobrar o faturamento (conferido há mais de 1 dia)' : 'Faturar' };
     }).sort((a, b) => (b.horas ?? -1) - (a.horas ?? -1));
     return {
-      colunas: [...COL_BASE, ['situacao', 'Parado há'], ['horas', 'Horas desde a separação', 'dec'], ['sep_fim', 'Fim da separação', 'datahora'], ['separador', 'Separador'],
+      colunas: [...COL_BASE, ['situacao', 'Parado há'], ['horas', 'Horas desde a conferência', 'dec'], ['conf_fim', 'Fim da conferência', 'datahora'], ['conferente', 'Conferente'], ['sep_fim', 'Fim da separação', 'datahora'], ['separador', 'Separador'], ['status_wms', 'Status no WMS'],
         ['qtd_etiquetas', 'Etiquetas', 'num'], ['nf', 'NF no ERP'], ['decisao', 'O que fazer'], ...COL_FIM],
       linhas,
-      resumo: [['Separados sem nota', linhas.length], ['Há mais de 24 h', linhas.filter((l) => (l.horas || 0) > 24).length], ['Com NF no ERP e sem XML', linhas.filter((l) => l.nf).length],
+      resumo: [['Conferidos sem nota', linhas.length], ['Há mais de 24 h', linhas.filter((l) => (l.horas || 0) > 24).length], ['Com NF no ERP e sem XML', linhas.filter((l) => l.nf).length],
         ['Peso parado (kg)', soma(linhas, 'peso'), 'dec'], ['Valor parado', soma(linhas, 'valor'), 'moeda'], ['Espera média (h)', media(linhas.map((l) => l.horas)), 'dec']],
     };
   }
@@ -304,8 +307,8 @@ module.exports = function criar() {
 
   const G1 = 'Para as equipes (o que fazer agora)'; const G2 = 'Para decisão (tempo e produtividade)'; const G3 = 'Acompanhamento';
   return {
-    107: { titulo: 'Separados e ainda sem nota fiscal', grupo: G1, tela: T, semPeriodo: true, rodar: separadosSemNota,
-      desc: 'Pedidos com a separação finalizada no WMS e sem NF-e, do mais antigo para o mais novo: quanto tempo estão parados, quem separou e o que fazer. Para o faturamento.' },
+    107: { titulo: 'Conferidos e ainda sem nota fiscal', grupo: G1, tela: T, semPeriodo: true, rodar: separadosSemNota,
+      desc: 'Pedidos com a conferência finalizada no WMS (fim da conferência ou status CONFERIDO/FINALIZADO) e sem NF-e, do mais antigo para o mais novo: há quanto tempo estão prontos, quem separou e conferiu e o que fazer. Para o faturamento.' },
     108: { titulo: 'Em separação sem separador apontado', grupo: G1, tela: T, semPeriodo: true, rodar: semSeparador,
       desc: 'Pedidos em separação ou conferência no WMS sem o nome do separador no apontamento de separação. Para o líder do armazém apontar (sem isso não há produtividade nem responsável).' },
     109: { titulo: 'Liberados e integrados aguardando separação (fila)', grupo: G1, tela: T, semPeriodo: true, rodar: filaSeparacao,

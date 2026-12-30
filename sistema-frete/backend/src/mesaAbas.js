@@ -109,7 +109,10 @@ async function salvarConfig(b, usuario) {
 // A visão em abas. q: aba (qual lista devolver inteira), busca (cliente, nº do pedido, nº do Mercus ou vendedor).
 async function abas(req, q = {}) {
   const hoje = hojeSP(); const agora = agoraSP();
-  const r = await require('./pedidos').pedidos(req, { de: somarDias(hoje, -60), ate: hoje });
+  // so_lista (busca no cartão Todos): só a lista achada, sem refazer as abas, os números do topo e os alertas (a tela mantém os
+  // da última leitura). Bem mais rápido para quem digita o número do pedido.
+  const soLista = q.so_lista === '1' && q.aba === 'todos' && !!String(q.busca || '').trim();
+  const r = soLista ? { pedidos: [] } : await require('./pedidos').pedidos(req, { de: somarDias(hoje, -60), ate: hoje });
   const busca = norm(q.busca);
   // Também pelo pedido do Mercus (PEDIDO_CLIENTE; o número, sem o texto) e pelo vendedor.
   const buscaNum = String(q.busca || '').trim().replace(/\D/g, '');
@@ -160,7 +163,7 @@ async function abas(req, q = {}) {
   const emAndamento = Object.values(volumetria.etapas).reduce((t, x) => t + x.volumes, 0);
   const naExpedicao = volumetria.pedidos;
   const podeMandar = capacidade == null ? null : capacidade - emAndamento;
-  const coletadoHoje = await coletadoNoDia(hoje);
+  const coletadoHoje = soLista ? { mapas: [], notas: 0, volumes: 0 } : await coletadoNoDia(hoje);
 
   const linha = (aba, p, desde, extra = {}) => {
     const h = horas(desde, agora); const lim = cfg.limites[aba];

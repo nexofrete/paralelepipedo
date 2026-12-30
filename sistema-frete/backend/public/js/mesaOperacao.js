@@ -32,7 +32,7 @@
   const api = async (c, op = {}) => { const r = await apiFetch(`/api/mesa${c}`, op); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Erro na mesa de operação.'); return j; };
   const post = (c, b) => api(c, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   const filtro = { cliente: '', transportadora: '', uf: '', so_prioridade: false, regra: '', minhas: false };
-  let dados = null; let timer = null; let carregando = false;
+  let dados = null; let timer = null; let carregando = false; let deNovo = false;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(`nexofreteMesa.${k}`); localStorage.setItem(`nexofreteMesa.${k}`, v); } catch (e) { /* sem armazenamento */ } return null; };
   let semFila = ls('semFila') === '1';
   // Visão: 'abas' (as 5 tarefas da mesa; padrão) ou 'fluxo' (colunas e fila de exceções).
@@ -47,11 +47,18 @@
   const podeEditar = () => usuario?.perfil === 'admin' || !!usuario?.pode_editar_registros;
 
   async function carregar({ auto = false } = {}) {
-    if (carregando) return; carregando = true;
+    // Já carregando (ex.: a atualização automática): a busca digitada roda logo depois, não se perde.
+    if (carregando) { if (!auto) deNovo = true; return; } carregando = true;
     try {
       proxima = Date.now() + 60000;
       if (modo === 'abas') {
         const antes = dadosAbas; const chave = `${buscaAbas}|${soReint}`;
+        // Busca no cartão Todos: pede só a lista (o resto da tela fica como está) — responde bem mais rápido.
+        if (!auto && abaAtual === 'todos' && buscaAbas && antes) {
+          const so = await api(`/abas?${new URLSearchParams({ aba: 'todos', busca: buscaAbas, reint: soReint ? '1' : '', so_lista: '1' })}`);
+          if (buscaAbas && abaAtual === 'todos') { dadosAbas = { ...antes, linhas: so.linhas, todos_total: so.todos_total, _chave: chave, _aba: 'todos' }; desenharAbas(); }
+          return;
+        }
         const novos = await api(`/abas?${new URLSearchParams({ aba: abaAtual, busca: buscaAbas, reint: soReint ? '1' : '' })}`);
         Object.assign(novos, { _chave: chave, _aba: abaAtual });
         // Na atualização automática: avisa o que entrou e saiu de cada aba desde a leitura anterior.
@@ -67,7 +74,7 @@
       const q = new URLSearchParams({ cliente: filtro.cliente, transportadora: filtro.transportadora, uf: filtro.uf, so_prioridade: filtro.so_prioridade ? '1' : '' });
       dados = await api(`/?${q}`);
       desenhar();
-    } finally { carregando = false; }
+    } finally { carregando = false; if (deNovo) { deNovo = false; carregar().catch(erro); } }
   }
   // Atualiza sozinha a cada 60 s enquanto a tela está aberta (contagem "Ao vivo" no alto das abas); pausa com uma observação em
   // edição ou a ficha aberta no meio da tela (a ficha ao lado não pausa).
@@ -634,6 +641,8 @@
     const d = dadosAbas;
     let t = null;
     $('mxaBusca').addEventListener('input', (e) => { buscaAbas = e.target.value.trim(); clearTimeout(t); t = setTimeout(() => carregar().catch(erro), 500); });
+    // Enter busca na hora (sem esperar a pausa da digitação).
+    $('mxaBusca').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); buscaAbas = e.target.value.trim(); carregar().catch(erro); } });
     $('mxaAtualizar').addEventListener('click', () => carregar().catch(erro));
     $('mxaReint').addEventListener('change', (e) => { soReint = e.target.checked; carregar().catch(erro); });
     $('mxaFluxo').addEventListener('click', () => { fecharFicha(); modo = 'fluxo'; ls('modo', 'fluxo'); carregar().catch(erro); });
